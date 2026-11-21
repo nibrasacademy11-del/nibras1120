@@ -25,6 +25,8 @@ const certificateSchema = new mongoose.Schema({
     kind: { type: String, enum: ['legacy', 'module', 'program', 'manual'], default: 'legacy', index: true },
     // course, master, phd, diploma or degree: which of the academy's designed sheets it is printed on
     docType: { type: String, default: '' },
+    // the bundle it was issued in, by hand with others (CB-00001), to open and download them again
+    batchNo: { type: String, default: '', index: true },
     customer: { type: ObjectId, ref: 'Customer', default: null, index: true },
     enrollment: { type: ObjectId, ref: 'Enrollment', default: null, index: true },
     module: { type: ObjectId, ref: 'ProgramModule', default: null },

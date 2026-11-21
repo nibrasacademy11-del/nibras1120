@@ -1468,3 +1468,25 @@ input[aria-invalid="true"] { border-color: #b42318 !important; box-shadow: 0 0 0
 .smart-search__box input { flex: 1; border: 0 !important; box-shadow: none !important; font-size: 1.02rem; padding: 10px 0; background: transparent; }
 .smart-search__icon { font-size: 1.3rem; color: var(--gold, #b98a35); }
 .smart-search tr.clickable { cursor: pointer; }
+
+/* issuing by hand: one, a bundle for one person, the same for many (21 Nov 2026) */
+.manual-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.manual-mode { display: grid; gap: 4px; text-align: start; padding: 14px 16px; border: 1.5px solid var(--border); border-radius: 14px; background: var(--card, #fff); cursor: pointer; font: inherit; color: inherit; transition: border-color .15s, box-shadow .15s, transform .15s; }
+.manual-mode:hover { border-color: var(--gold, #b98a35); transform: translateY(-1px); }
+.manual-mode.on { border-color: var(--wine, #5a020e); box-shadow: 0 0 0 3px rgba(90, 2, 14, .12); background: linear-gradient(180deg, #fff, #fbf3e3); }
+.manual-mode__icon { font-size: 1.3rem; color: var(--gold, #b98a35); }
+.manual-mode small { color: var(--muted, #6b5e63); line-height: 1.5; }
+@media (max-width: 720px) { .manual-modes { grid-template-columns: 1fr; } }
+.bundle-card { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; background: var(--bg); }
+.bundle-card__head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.bundle-quick { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.bundle-quick input[type="number"] { width: 70px; }
+.bundle-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.bundle-thumb { display: grid; gap: 4px; padding: 6px; border: 1px solid var(--border); border-radius: 10px; background: var(--card, #fff); cursor: zoom-in; font: inherit; }
+.bundle-thumb .cert-scaler { margin-bottom: 0; pointer-events: none; }
+.bundle-download { display: grid; gap: 8px; }
+.bundle-download .choice { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; }
+.bundle-download .choice span { display: grid; gap: 2px; }
+.bundle-form { display: flex; flex-direction: column; align-items: stretch; gap: 16px; max-width: none; margin-top: 0; }
+.bundle-form > .card, .bundle-form > .row { width: 100%; margin: 0; }
+.bundle-quick select { width: auto; min-width: 160px; }

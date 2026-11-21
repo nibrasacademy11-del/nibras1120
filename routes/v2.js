@@ -304,6 +304,9 @@ router.post('/certificates/issue-bulk', all('certificates.create'), handle(certs
 // a certificate written by hand (the owner and the assistant)
 router.get('/certificates/manual/types', all('certificates.create'), handle(certs.manualTypes));
 router.post('/certificates/manual', all('certificates.create'), handle(certs.issueManual));
+// bundles: several certificates by hand in one go (21 Nov 2026)
+router.post('/certificates/manual/bundle', all('certificates.create'), handle(certs.issueBundle));
+router.get('/certificates/bundle/:no', all('certificates.create'), handle(certs.bundle));
 router.post('/certificates/:id/link', validId(), all('certificates.create'), handle(certs.linkManual));
 router.get('/certificates', can('certificates.view'), handle(certs.list));
 router.get('/certificates/:id', validId(), handle(certs.get));

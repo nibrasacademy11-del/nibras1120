@@ -30,9 +30,8 @@ const verifyUrl = (num, lang = 'ar') => `${siteUrl()}/pages/${lang}/verify.html?
 // enrollment, or anything the system did not issue. Its number is the next in the series or one
 // they type, and it is verified on the website like any other.
 const MANUAL_NUMBER = /^[A-Za-z0-9][A-Za-z0-9-]{2,29}$/;
-exports.issueManual = async (req, res) => {
-    if (P.roleLevel(req.user.role) !== 'owner') throw new HttpError(403, 'المالك والمساعد فقط. / The owner and the assistant only.', 'FORBIDDEN');
-    const b = req.body || {};
+// Checks one hand-written certificate and returns what will be saved (no number yet)
+async function prepareManual(b) {
     const docType = str(b.docType, 20);
     const type = design.NIBRAS.DOC_TYPES[docType];
     if (!type) throw new HttpError(400, 'اختر نوع الشهادة. / Choose the kind of certificate.', 'BAD_TYPE');
@@ -65,16 +64,15 @@ exports.issueManual = async (req, res) => {
     // linked to a customer of the academy only when the owner ticks "an existing customer" and picks
     // one; otherwise it stays with no one, even if the name matches somebody
     const linkTo = b.linkCustomer === true ? await customerToLink(b.customer) : null;
-    let number = str(b.number, 30).toUpperCase();
-    if (b.numberMode === 'manual') {
-        if (!MANUAL_NUMBER.test(number)) throw new HttpError(400, 'رقم الشهادة: حروف إنجليزية وأرقام وشرطة فقط (3 إلى 30). / Certificate number: letters, digits and dashes (3 to 30).', 'BAD_NUMBER');
-        if (await Certificate.exists({ cert_num: number })) throw new HttpError(409, `الرقم ${number} مستخدم في شهادة أخرى. / The number ${number} is already used.`, 'DUPLICATE');
-    } else {
-        number = (await nextNumber('certificate')).number;
-    }
+    return { type, docType, name, nameEn, program, programEn, hours, transcript, date, linkTo, gender: b.gender };
+}
+
+// The certificate document of a prepared certificate with its number
+function manualDoc(req, p, number, batchNo = '') {
     const now = new Date();
-    const data = { kind: 'program', name, nameEn, program, programEn, date, number, hours, docType, gender: b.gender, transcript };
-    const cert = await Certificate.create({
+    const { type, docType, name, nameEn, program, programEn, hours, transcript, date, linkTo } = p;
+    const data = { kind: 'program', name, nameEn, program, programEn, date, number, hours, docType, gender: p.gender, transcript };
+    return {
         cert_num: number,
         trainee_name: name,
         nameEn,
@@ -90,11 +88,104 @@ exports.issueManual = async (req, res) => {
         issuedAt: now,
         issuedBy: req.user.id,
         design: design.buildDesign({ layout: 'nibras', name: 'nibras' }, data),
-        statusHistory: [{ status: 'Valid', reason: 'Issued by hand', by: req.user.id, byName: req.user.name, at: now }]
-    });
+        batchNo,
+        statusHistory: [{ status: 'Valid', reason: batchNo ? `Issued by hand (${batchNo})` : 'Issued by hand', by: req.user.id, byName: req.user.name, at: now }]
+    };
+}
+
+exports.issueManual = async (req, res) => {
+    if (P.roleLevel(req.user.role) !== 'owner') throw new HttpError(403, 'المالك والمساعد فقط. / The owner and the assistant only.', 'FORBIDDEN');
+    const b = req.body || {};
+    const p = await prepareManual(b);
+    const { name, program, linkTo } = p;
+    let number = str(b.number, 30).toUpperCase();
+    if (b.numberMode === 'manual') {
+        if (!MANUAL_NUMBER.test(number)) throw new HttpError(400, 'رقم الشهادة: حروف إنجليزية وأرقام وشرطة فقط (3 إلى 30). / Certificate number: letters, digits and dashes (3 to 30).', 'BAD_NUMBER');
+        if (await Certificate.exists({ cert_num: number })) throw new HttpError(409, `الرقم ${number} مستخدم في شهادة أخرى. / The number ${number} is already used.`, 'DUPLICATE');
+    } else {
+        number = (await nextNumber('certificate')).number;
+    }
+    const cert = await Certificate.create(manualDoc(req, p, number));
     await audit.record(req, { action: 'certificate.issued_manual', resource: 'certificates', resourceId: cert._id, summary: `${number}: ${name} · ${program}${linkTo ? ` → ${linkTo.customerNo}` : ''}` });
     if (linkTo) await addEvent(req, linkTo._id, 'certificate', `${number}: ${program} (issued by hand)`);
     res.status(201).json({ item: cert, verifyUrl: verifyUrl(number) });
+};
+
+// ---- bundles of hand-written certificates (21 Nov 2026) ----
+const MAX_BUNDLE = 60;
+
+// MT-M2511, 3 -> MT-M2511, MT-M2512, MT-M2513 (the digits at the end count up, keeping their width)
+function numbersFrom(start, count) {
+    const m = /^(.*?)(\d+)$/.exec(start);
+    if (!m) throw new HttpError(400, 'أول رقم لازم يخلص بأرقام (مثلاً MT-M2511). / The first number must end in digits (e.g. MT-M2511).', 'BAD_NUMBER');
+    const width = m[2].length;
+    return Array.from({ length: count }, (_, i) => `${m[1]}${String(Number(m[2]) + i).padStart(width, '0')}`);
+}
+
+exports.issueBundle = async (req, res) => {
+    if (P.roleLevel(req.user.role) !== 'owner') throw new HttpError(403, 'المالك والمساعد فقط. / The owner and the assistant only.', 'FORBIDDEN');
+    const b = req.body || {};
+    const shared = { date: b.date };
+    let forms;
+    if (b.mode === 'person') {
+        const person = b.person || {};
+        const items = Array.isArray(b.items) ? b.items : [];
+        forms = items.map((it) => ({ ...it, ...shared, name: person.name, nameEn: person.nameEn, gender: person.gender, linkCustomer: person.linkCustomer === true, customer: person.customer }));
+    } else if (b.mode === 'people') {
+        const people = Array.isArray(b.people) ? b.people : [];
+        forms = people.map((pp) => ({ ...(b.item || {}), ...shared, name: pp.name, nameEn: pp.nameEn, gender: pp.gender, linkCustomer: !!pp.customer, customer: pp.customer }));
+    } else {
+        throw new HttpError(400, 'اختر نوع الحزمة. / Choose the kind of bundle.', 'BAD_MODE');
+    }
+    if (!forms.length) throw new HttpError(400, 'أضف شهادة واحدة على الأقل. / Add at least one certificate.', 'EMPTY');
+    if (forms.length > MAX_BUNDLE) throw new HttpError(400, `الحد الأقصى ${MAX_BUNDLE} شهادة في الحزمة. / At most ${MAX_BUNDLE} certificates in a bundle.`, 'TOO_MANY');
+
+    // every certificate is checked before any is saved; the message says which one
+    const prepared = [];
+    for (let i = 0; i < forms.length; i += 1) {
+        try {
+            prepared.push(await prepareManual(forms[i]));
+        } catch (e) {
+            if (e instanceof HttpError) { e.message = `الشهادة ${i + 1}: ${e.message}`; e.index = i; }
+            throw e;
+        }
+    }
+    // the numbers: the next in the series, or counting up from one typed
+    let numbers;
+    const numbering = b.numbering || {};
+    if (numbering.mode === 'manual') {
+        const start = str(numbering.start, 30).toUpperCase();
+        if (!MANUAL_NUMBER.test(start)) throw new HttpError(400, 'أول رقم: حروف إنجليزية وأرقام وشرطة فقط. / First number: letters, digits and dashes.', 'BAD_NUMBER');
+        numbers = numbersFrom(start, prepared.length);
+        const taken = await Certificate.find({ cert_num: { $in: numbers } }).select('cert_num').lean();
+        if (taken.length) throw new HttpError(409, `الأرقام دي مستخدمة: ${taken.map((t) => t.cert_num).join('، ')} / Already used: ${taken.map((t) => t.cert_num).join(', ')}`, 'DUPLICATE');
+    } else {
+        numbers = [];
+        for (let i = 0; i < prepared.length; i += 1) numbers.push((await nextNumber('certificate')).number);
+    }
+    const batchNo = (await nextNumber('certbatch')).number;
+    // all or none
+    const session = await mongoose.startSession();
+    let made = [];
+    try {
+        await session.withTransaction(async () => {
+            made = await Certificate.create(prepared.map((p, i) => manualDoc(req, p, numbers[i], batchNo)), { session, ordered: true });
+        });
+    } finally {
+        await session.endSession();
+    }
+    await audit.record(req, { action: 'certificate.bundle_issued', resource: 'certificates', summary: `${batchNo}: ${made.length} certificates (${b.mode})`, meta: { batchNo, numbers } });
+    for (const c of made) if (c.customer) await addEvent(req, c.customer, 'certificate', `${c.cert_num}: ${c.program_name} (bundle ${batchNo})`);
+    res.status(201).json({ batchNo, items: made });
+};
+
+// A bundle again: its certificates, to download them together later
+exports.bundle = async (req, res) => {
+    if (P.roleLevel(req.user.role) !== 'owner') throw new HttpError(403, 'المالك والمساعد فقط. / The owner and the assistant only.', 'FORBIDDEN');
+    const no = str(req.params.no, 20).toUpperCase();
+    const items = await Certificate.find({ batchNo: no }).select('-pdf_data').sort({ cert_num: 1 }).lean();
+    if (!items.length) throw new HttpError(404, 'Not found.');
+    res.json({ batchNo: no, items });
 };
 
 // The customer a hand-written certificate is linked to (it then shows in their profile)

@@ -38,6 +38,7 @@ import Leads from './pages/Crm360.jsx';
 import MyLectures from './pages/MyLectures.jsx';
 import ProfileRequests from './pages/ProfileRequests.jsx';
 import Certificates, { CertificateDetail, MyCertificates } from './pages/Certificates.jsx';
+import { BundlePage } from './pages/CertificateBundle.jsx';
 import Payments, { AccountStatement, Accounts, Approvals, Currencies, Expenses, MyPayments, PaymentDetail, Periods } from './pages/Finance.jsx';
 
 function Guard({ permission, minScope = 'own', children }) {
@@ -112,6 +113,7 @@ export default function App() {
         <Route path="/insights" element={<Navigate to="/" replace />} />
         <Route path="/analytics" element={<Guard permission="reports.view" minScope="team"><Analytics /></Guard>} />
         <Route path="/certificates" element={<Guard permission="certificates.view"><Certificates /></Guard>} />
+        <Route path="/certificates/bundle/:no" element={<BundlePage />} />
         <Route path="/certificates/:id" element={<CertificateDetail />} />
         <Route path="/commissions" element={<Guard permission="commissions.view"><Commissions /></Guard>} />
         <Route path="/finance" element={<Guard permission="accounts.view" minScope="all"><FinanceHub /></Guard>} />

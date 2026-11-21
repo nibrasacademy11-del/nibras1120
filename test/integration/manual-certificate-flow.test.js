@@ -149,6 +149,50 @@ test('manual certificate flow', { skip }, async (t) => {
             await Customer.collection.deleteOne({ _id: new mongoose.Types.ObjectId(cust.id) });
         });
 
+        await t.test('a bundle for one person: several certificates, numbers counting up, all or none (21 Nov 2026)', async () => {
+            const start = `BN-${tag.slice(-4).toUpperCase()}0001`;
+            const person = { name: form.name, nameEn: form.nameEn, gender: 'female' };
+            const items = [
+                { docType: 'diploma', program: 'دبلوم التخطيط الاستراتيجي', programEn: 'Diploma in Strategic Planning', hours: 60 },
+                { docType: 'diploma', program: 'دبلوم إدارة المشاريع', programEn: 'Diploma in Project Management', hours: 60 },
+                { docType: 'degree', program: 'ماجستير إدارة الأعمال', programEn: 'Master of Business Administration', specialization: 'Business Administration', degree: 'Master', rows: [{ module: 'Strategy', percentage: 95 }] }
+            ];
+            // one wrong certificate: nothing is issued, and the message says which
+            const bad = await asOwner('POST', '/api/v2/certificates/manual/bundle', { mode: 'person', person, items: [items[0], { ...items[1], programEn: '' }], date: '2026-11-21', numbering: { mode: 'manual', start } });
+            assert.equal(bad.status, 400);
+            assert.match(bad.data.message, /الشهادة 2/);
+            assert.equal(await Certificate.countDocuments({ cert_num: start }), 0, 'all or none');
+            const r = await asOwner('POST', '/api/v2/certificates/manual/bundle', { mode: 'person', person, items, date: '2026-11-21', numbering: { mode: 'manual', start } });
+            assert.equal(r.status, 201, JSON.stringify(r.data));
+            made.push(...r.data.items.map((c) => c._id));
+            assert.match(r.data.batchNo, /^CB-\d{5}$/);
+            assert.deepEqual(r.data.items.map((c) => c.cert_num), [start, start.replace(/1$/, '2'), start.replace(/1$/, '3')]);
+            assert.deepEqual(r.data.items.map((c) => c.docType), ['diploma', 'diploma', 'degree']);
+            assert.ok(r.data.items.every((c) => c.trainee_name === form.name && c.batchNo === r.data.batchNo));
+            assert.equal((await asOwner('POST', '/api/v2/certificates/manual/bundle', { mode: 'person', person, items: [items[0]], numbering: { mode: 'manual', start } })).data.code, 'DUPLICATE', 'numbers already used');
+            const again = await asOwner('GET', `/api/v2/certificates/bundle/${r.data.batchNo}`);
+            assert.equal(again.data.items.length, 3);
+            assert.equal((await asStaff('POST', '/api/v2/certificates/manual/bundle', { mode: 'person', person, items })).status, 403);
+        });
+
+        await t.test('the same certificate for several people: customers linked, others not (21 Nov 2026)', async () => {
+            const Customer = require('../../models/Customer');
+            const cust = (await asOwner('POST', '/api/v2/customers', { nameAr: 'منى حسن علي', nameEn: 'Mona Hassan Ali', contact: { phone: `0108${String(Date.now()).slice(-7)}` } })).data.item;
+            const r = await asOwner('POST', '/api/v2/certificates/manual/bundle', {
+                mode: 'people', date: '2026-11-21', numbering: { mode: 'auto' },
+                item: { docType: 'course', program: 'دورة إدارة الموارد البشرية', programEn: 'Human Resources Management Course', hours: 30 },
+                people: [{ customer: cust.id, name: 'منى حسن علي', nameEn: 'Mona Hassan Ali', gender: 'female' }, { name: 'خالد سعيد', nameEn: 'Khaled Saeed', gender: 'male' }]
+            });
+            assert.equal(r.status, 201, JSON.stringify(r.data));
+            made.push(...r.data.items.map((c) => c._id));
+            assert.equal(r.data.items.length, 2);
+            assert.equal(String(r.data.items[0].customer), cust.id, 'the customer is linked');
+            assert.equal(r.data.items[1].customer, null, 'the other is not');
+            assert.equal(r.data.items[1].design.gender, 'male');
+            assert.ok(r.data.items.every((c) => c.program_name === 'دورة إدارة الموارد البشرية'));
+            await Customer.collection.deleteOne({ _id: new mongoose.Types.ObjectId(cust.id) });
+        });
+
         await t.test('an issued manual certificate keeps its content', async () => {
             const c = await Certificate.findById(made[0]);
             c.trainee_name = 'Someone else';

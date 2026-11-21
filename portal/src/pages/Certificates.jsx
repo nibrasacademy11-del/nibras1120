@@ -8,6 +8,7 @@ import { ErrorBox, Field, Loading, Modal, Pager, Pill, useAction, useLoad } from
 import { owed } from './GroupCertificates.jsx';
 import { loadCertKit } from '../certKit.js';
 import { rulesOk } from '../rules.js';
+import { BundleIssue } from './CertificateBundle.jsx';
 
 const PAPER_TONE = { none: 'muted', printed: 'info', ready: 'gold', shipped: 'info', delivered: 'ok' };
 const NEXT_STEPS = { none: ['printed'], printed: ['ready', 'shipped'], ready: ['delivered'], shipped: ['delivered'], delivered: [] };
@@ -207,6 +208,7 @@ export function CertificateDetail() {
               <h1 className="page-title"><span dir="ltr">{c.cert_num}</span> <Pill tone={TONE[c.status]}>{t(`cs_${c.status}`)}</Pill></h1>
               {c.replacedBy && <p>{t('replacedBy')}: <Link to={`/certificates/${c.replacedBy._id}`} dir="ltr">{c.replacedBy.cert_num}</Link></p>}
               {c.replaces && <p className="muted">{t('reissueOf')}: <span dir="ltr">{c.replaces.cert_num}</span></p>}
+              {c.batchNo && <p className="no-print"><Link to={`/certificates/bundle/${c.batchNo}`}>{t('bd_partOf')} <span dir="ltr">{c.batchNo}</span></Link></p>}
             </div>
             <div className="row">
               {c.kind !== 'legacy' && c.status === 'Valid' && <button type="button" className="btn btn--primary" onClick={() => window.print()}>{t('printPdf')}</button>}
@@ -338,7 +340,7 @@ export default function Certificates() {
 
 // ---- linking a hand-written certificate to a customer ----
 // Search every customer by name, mobile, email or number, and pick one
-function CustomerPicker({ value, onPick }) {
+export function CustomerPicker({ value, onPick }) {
   const { t } = useI18n();
   const [q, setQ] = useState('');
   const [found, setFound] = useState({ loading: false, items: [] });
@@ -414,7 +416,28 @@ function LinkCard({ c, onChanged }) {
 
 // ---- a certificate written by hand: the owner and the assistant ----
 const today = () => new Date().toISOString().slice(0, 10);
+// Three ways to issue by hand: one certificate, a bundle for one person, one certificate for many
+const MANUAL_MODES = [['single', '①', 'mm_single', 'mm_singleHint'], ['person', '②', 'mm_person', 'mm_personHint'], ['people', '③', 'mm_people', 'mm_peopleHint']];
 function ManualIssue() {
+  const { t } = useI18n();
+  const [mode, setMode] = useState('single');
+  return (
+    <>
+      <div className="manual-modes" role="tablist">
+        {MANUAL_MODES.map(([k, icon, label, hint]) => (
+          <button key={k} type="button" role="tab" aria-selected={mode === k} className={`manual-mode${mode === k ? ' on' : ''}`} onClick={() => setMode(k)}>
+            <span className="manual-mode__icon">{icon}</span>
+            <strong>{t(label)}</strong>
+            <small>{t(hint)}</small>
+          </button>
+        ))}
+      </div>
+      {mode === 'single' ? <ManualSingle /> : <BundleIssue key={mode} mode={mode} />}
+    </>
+  );
+}
+
+function ManualSingle() {
   const { t, lang } = useI18n();
   const navigate = useNavigate();
   const types = useLoad('/api/v2/certificates/manual/types', []);
