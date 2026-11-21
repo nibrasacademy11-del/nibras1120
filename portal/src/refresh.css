@@ -1458,3 +1458,7 @@ html:has(dialog[open]), html:has(dialog[open]) body { overflow: hidden; }
 .acc-pick.on { border-color: var(--primary); background: rgba(112, 26, 43, 0.05); }
 .acc-modules { margin-top: 18px; }
 .acc-modules h3 { font-size: 0.98rem; margin: 0 0 6px; }
+
+/* the input rules (21 Nov 2026): the message under a field written in the wrong letters */
+label[data-rule-msg]::after { content: attr(data-rule-msg); display: block; margin-top: 4px; font-size: .8rem; font-weight: 500; line-height: 1.5; color: #b42318; }
+input[aria-invalid="true"] { border-color: #b42318 !important; box-shadow: 0 0 0 3px rgba(180, 35, 24, .12) !important; }

@@ -14,6 +14,7 @@ import { CustomerGroups } from './Groups.jsx';
 import { Summary360, WhatsAppButton } from './Crm360.jsx';
 import { PrintButton, PrintHeader } from '../components/Print.jsx';
 import { AccountCard } from './CustomerAccounts.jsx';
+import { rulesOk } from '../rules.js';
 
 // Programs on the card: each enrollment with its status and the status of each module
 export function ProgramSummary({ programs }) {
@@ -115,6 +116,7 @@ function EditCustomer({ c, onClose, onSaved }) {
 
   const submit = (e) => {
     e.preventDefault();
+    if (!rulesOk(e.currentTarget)) return;
     const body = { __v: c.__v };
     if (p.canEdit) Object.assign(body, { nameAr: f.nameAr, nameEn: f.nameEn, country: f.country, source: f.source, sourceDetail: f.sourceDetail, status: f.status, lostReason: f.lostReason, segment: f.segment, tags: f.tags.split(/[,،]/).map((x) => x.trim()).filter(Boolean) });
     if (p.canEditSection.contact) body.contact = { phone: f.phone, phone2: f.phone2, whatsapp: f.whatsapp, email: f.email, address: f.address, city: f.city };
@@ -134,8 +136,8 @@ function EditCustomer({ c, onClose, onSaved }) {
         {p.canEdit && (
           <>
             <h3 className="field--wide">{t('generalData')}</h3>
-            <Field label={t('nameAr')}><input required value={f.nameAr} onChange={set('nameAr')} /></Field>
-            <Field label={t('nameEn')}><input dir="ltr" value={f.nameEn} onChange={set('nameEn')} /></Field>
+            <Field label={t('nameAr')}><input required data-rule="nameAr" value={f.nameAr} onChange={set('nameAr')} /></Field>
+            <Field label={t('nameEn')}><input dir="ltr" data-rule="nameEn" value={f.nameEn} onChange={set('nameEn')} /></Field>
             <Field label={t('status')}><EnumSelect group="status" options={STATUSES} value={f.status} onChange={set('status')} /></Field>
             {f.status === 'lost' && <Field label={t('lostReason')}><input required value={f.lostReason} onChange={set('lostReason')} /></Field>}
             <Field label={t('source')}><EnumSelect group="source" options={SOURCES} value={f.source} onChange={set('source')} /></Field>
@@ -148,10 +150,10 @@ function EditCustomer({ c, onClose, onSaved }) {
         {p.canEditSection.contact && (
           <>
             <h3 className="field--wide">{t('contactData')}</h3>
-            <Field label={t('phone')}><input dir="ltr" value={f.phone} onChange={set('phone')} /></Field>
-            <Field label={t('phone2')}><input dir="ltr" value={f.phone2} onChange={set('phone2')} /></Field>
-            <Field label={t('whatsapp')}><input dir="ltr" value={f.whatsapp} onChange={set('whatsapp')} /></Field>
-            <Field label={t('email')}><input dir="ltr" type="email" value={f.email} onChange={set('email')} /></Field>
+            <Field label={t('phone')}><input dir="ltr" data-rule="phone" value={f.phone} onChange={set('phone')} /></Field>
+            <Field label={t('phone2')}><input dir="ltr" data-rule="phone" value={f.phone2} onChange={set('phone2')} /></Field>
+            <Field label={t('whatsapp')}><input dir="ltr" data-rule="phone" value={f.whatsapp} onChange={set('whatsapp')} /></Field>
+            <Field label={t('email')}><input dir="ltr" type="email" data-rule="email" value={f.email} onChange={set('email')} /></Field>
             <Field label={t('city')}><input value={f.city} onChange={set('city')} /></Field>
             <Field label={t('address')}><input value={f.address} onChange={set('address')} /></Field>
           </>
@@ -160,8 +162,8 @@ function EditCustomer({ c, onClose, onSaved }) {
           <>
             <h3 className="field--wide">{t('identityData')}</h3>
             <Field label={t('nationality')}><CountrySelect value={f.nationality} onChange={set('nationality')} /></Field>
-            <Field label={t('nationalId')} hint={c.identity?.nationalId || ''}><input dir="ltr" autoComplete="off" value={f.nationalId} onChange={set('nationalId')} placeholder="••••" /></Field>
-            <Field label={t('passport')} hint={c.identity?.passport || ''}><input dir="ltr" autoComplete="off" value={f.passport} onChange={set('passport')} placeholder="••••" /></Field>
+            <Field label={t('nationalId')} hint={c.identity?.nationalId || ''}><input dir="ltr" autoComplete="off" data-rule="nationalId" value={f.nationalId} onChange={set('nationalId')} placeholder="••••" /></Field>
+            <Field label={t('passport')} hint={c.identity?.passport || ''}><input dir="ltr" autoComplete="off" data-rule="passport" value={f.passport} onChange={set('passport')} placeholder="••••" /></Field>
             <Field label={t('birthDate')}><input type="date" value={f.birthDate} onChange={set('birthDate')} /></Field>
             <Field label={t('gender')}>
               <select value={f.gender} onChange={set('gender')}><option value="">—</option><option value="male">{t('male')}</option><option value="female">{t('female')}</option></select>

@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261130" />
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261121" />
 </head>
 <body>
 
@@ -86,20 +86,20 @@
 <form class="auth-form" id="registerForm">
 <div class="form-group">
 <label for="regNameEn">Full name in English, as in your passport</label>
-<input id="regNameEn" placeholder="Full name" required="" type="text" autocomplete="name" pattern="[A-Za-z][A-Za-z .'\-]{3,}" title="English letters only"/>
+<input id="regNameEn" data-rule="nameEn" placeholder="Full name" required="" type="text" autocomplete="name" pattern="[A-Za-z][A-Za-z .'\-]{3,}" title="English letters only"/>
 </div>
 <div class="form-group">
 <label for="regNameAr">Full name in Arabic, as on your ID</label>
-<input id="regNameAr" placeholder="الاسم بالعربي" required="" type="text" dir="rtl" minlength="5"/>
+<input id="regNameAr" data-rule="nameAr" placeholder="الاسم بالعربي" required="" type="text" dir="rtl" minlength="5"/>
 <small class="form-hint"><i class="fas fa-award"></i> Your certificates show your name exactly as written here.</small>
 </div>
 <div class="form-group">
 <label>e-mail</label>
-<input id="regEmail" placeholder="example@email.com" required="" type="email"/>
+<input id="regEmail" data-rule="email" placeholder="example@email.com" required="" type="email"/>
 </div>
 <div class="form-group">
 <label>Mobile number</label>
-<input id="regPhone" placeholder="05xxxxxxxx" required="" type="tel"/>
+<input id="regPhone" data-rule="phone" placeholder="05xxxxxxxx" required="" type="tel"/>
 </div>
 <div class="form-group">
 <label>password</label>
@@ -184,6 +184,7 @@
   <script src="/assets/js/site-content.js?v=20261130"></script>
 
   <script src="/assets/js/specialties.js?v=20261101"></script>
-  <script src="/assets/js/script.js?v=20261130"></script>
+  <script src="/assets/js/input-rules.js?v=20261121"></script>
+  <script src="/assets/js/script.js?v=20261121"></script>
 </body>
 </html>

@@ -20,6 +20,12 @@ function readContact(body) {
         country: clean(body.country, 80)
     };
     if (!contact.name || !contact.phone) return { error: 'الاسم ورقم الجوال حقول مطلوبة.' };
+    // the input rules (21 Nov 2026): the mobile is digits, the name is letters
+    const rules = require('../assets/js/input-rules');
+    const phone = rules.check('phone', contact.phone);
+    if (!phone.ok) return { error: phone.message.ar };
+    contact.phone = phone.value;
+    if (/[0-9٠-٩]/.test(contact.name)) return { error: 'الاسم حروف بس من غير أرقام.' };
     if (contact.email && !EMAIL_PATTERN.test(contact.email)) return { error: 'صيغة البريد الإلكتروني غير صحيحة.' };
     return { contact };
 }

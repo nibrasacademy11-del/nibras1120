@@ -37,8 +37,9 @@ exports.issueManual = async (req, res) => {
     const type = design.NIBRAS.DOC_TYPES[docType];
     if (!type) throw new HttpError(400, 'اختر نوع الشهادة. / Choose the kind of certificate.', 'BAD_TYPE');
     if (!type.sheet) throw new HttpError(400, 'تصميم هذا النوع لم يُرفع بعد. / This kind has no design yet.', 'NO_DESIGN');
-    const name = str(b.name, 160);
-    const nameEn = str(b.nameEn, 160);
+    const { clean } = require('../../lib/inputCheck');
+    const name = clean('nameAr', str(b.name, 160));
+    const nameEn = clean('nameEn', str(b.nameEn, 160));
     const program = str(b.program, 200);
     const programEn = str(b.programEn, 200);
     if (!name || !nameEn) throw new HttpError(400, 'اكتب الاسم بالعربي والإنجليزي. / Write the name in Arabic and English.', 'NAME_REQUIRED');

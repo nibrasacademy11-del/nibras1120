@@ -118,8 +118,11 @@ test('CRM flow', { skip }, async (t) => {
             assert.equal(dupPhone.data.code, 'POSSIBLE_DUPLICATE');
             assert.equal(dupPhone.data.matches[0].customerNo, cust.customerNo);
             assert.equal(dupPhone.data.matches[0].nameAr, undefined, 'no private data in duplicate warnings');
-            const dupId = await emp2('POST', '/api/v2/customers', { nameAr: 'نفس الهوية', contact: { phone: '0555' }, identity: { nationalId: `2980101${num}999` }, confirmNotDuplicate: true });
+            const dupId = await emp2('POST', '/api/v2/customers', { nameAr: 'نفس الهوية', contact: { phone: '0555123456' }, identity: { nationalId: `2980101${num}999` }, confirmNotDuplicate: true });
             assert.equal(dupId.data.code, 'DUPLICATE');
+            // the input rules (21 Nov 2026): an Arabic name in English letters, a mobile with letters
+            assert.equal((await emp2('POST', '/api/v2/customers', { nameAr: 'Sara Ali', contact: { phone: '01012345670' } })).data.code, 'INVALID_INPUT');
+            assert.equal((await emp2('POST', '/api/v2/customers', { nameAr: 'سارة علي', contact: { phone: '0101234567x' } })).data.code, 'INVALID_INPUT');
         });
 
         await t.test('another employee: not in their list; a search shows the name and who the customer is with, and asks for the rest', async () => {
@@ -191,7 +194,7 @@ test('CRM flow', { skip }, async (t) => {
             const rev = await admin('POST', `/api/v2/customers/${cust.id}/reveal-identity`, {});
             assert.equal(rev.data.nationalId, `2980101${num}999`);
 
-            const dup = await emp2('POST', '/api/v2/customers', { nameAr: 'عميل تجريبي مكرر', contact: { phone: '0100' + num.slice(-3) + '1234', whatsapp: '0100' }, confirmNotDuplicate: true, tags: ['vip'] });
+            const dup = await emp2('POST', '/api/v2/customers', { nameAr: 'عميل تجريبي مكرر', contact: { phone: '0100' + num.slice(-3) + '1234', whatsapp: '01001234567' }, confirmNotDuplicate: true, tags: ['vip'] });
             assert.equal(dup.status, 201);
             created.customers.push(dup.data.item.id);
             const groups = await admin('GET', '/api/v2/customers/duplicates');

@@ -7,6 +7,7 @@ import { useI18n } from '../i18n.jsx';
 import { EnumSelect, ErrorBox, Field, Loading, Modal, Pager, Pill, StaffSelect, useAction, useLoad, useStaff } from '../components/ui.jsx';
 import CountrySelect from '../components/CountrySelect.jsx';
 import { ProfileRequestsBanner } from './ProfileRequests.jsx';
+import { rulesOk } from '../rules.js';
 
 const STATUSES = ['lead', 'interested', 'customer', 'lost', 'inactive'];
 const SOURCES = ['website', 'facebook', 'instagram', 'tiktok', 'whatsapp', 'phone', 'referral', 'walk_in', 'corporate', 'event', 'other'];
@@ -66,12 +67,12 @@ export function CustomerForm({ onClose, onCreated }) {
 
   return (
     <Modal title={t('newCustomer')} onClose={onClose} wide>
-      <form className="form-grid" onSubmit={(e) => { e.preventDefault(); submit(false); }}>
-        <Field label={`${t('nameAr')} *`}><input required value={f.nameAr} onChange={set('nameAr')} /></Field>
-        <Field label={t('nameEn')}><input dir="ltr" value={f.nameEn} onChange={set('nameEn')} /></Field>
-        <Field label={t('phone')}><input dir="ltr" inputMode="tel" value={f.phone} onChange={set('phone')} /></Field>
-        <Field label={t('email')}><input dir="ltr" type="email" value={f.email} onChange={set('email')} /></Field>
-        <Field label={t('whatsapp')}><input dir="ltr" value={f.whatsapp} onChange={set('whatsapp')} /></Field>
+      <form className="form-grid" onSubmit={(e) => { e.preventDefault(); if (rulesOk(e.currentTarget)) submit(false); }}>
+        <Field label={`${t('nameAr')} *`}><input required data-rule="nameAr" value={f.nameAr} onChange={set('nameAr')} /></Field>
+        <Field label={t('nameEn')}><input dir="ltr" data-rule="nameEn" value={f.nameEn} onChange={set('nameEn')} /></Field>
+        <Field label={t('phone')}><input dir="ltr" inputMode="tel" data-rule="phone" value={f.phone} onChange={set('phone')} /></Field>
+        <Field label={t('email')}><input dir="ltr" type="email" data-rule="email" value={f.email} onChange={set('email')} /></Field>
+        <Field label={t('whatsapp')}><input dir="ltr" data-rule="phone" value={f.whatsapp} onChange={set('whatsapp')} /></Field>
         <Field label={t('country')}><CountrySelect value={f.country} onChange={set('country')} /></Field>
         <Field label={t('city')}><input value={f.city} onChange={set('city')} /></Field>
         <Field label={t('source')}><EnumSelect group="source" options={SOURCES} value={f.source} onChange={set('source')} /></Field>
@@ -80,8 +81,8 @@ export function CustomerForm({ onClose, onCreated }) {
         {canIdentity && (
           <>
             <Field label={t('nationality')}><CountrySelect value={f.nationality} onChange={set('nationality')} /></Field>
-            <Field label={t('nationalId')}><input dir="ltr" autoComplete="off" value={f.nationalId} onChange={set('nationalId')} /></Field>
-            <Field label={t('passport')}><input dir="ltr" autoComplete="off" value={f.passport} onChange={set('passport')} /></Field>
+            <Field label={t('nationalId')}><input dir="ltr" autoComplete="off" data-rule="nationalId" value={f.nationalId} onChange={set('nationalId')} /></Field>
+            <Field label={t('passport')}><input dir="ltr" autoComplete="off" data-rule="passport" value={f.passport} onChange={set('passport')} /></Field>
           </>
         )}
         {canAssign && <Field label={t('owner')}><StaffSelect value={f.owner} onChange={set('owner')} allowEmpty /></Field>}

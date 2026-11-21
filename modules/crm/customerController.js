@@ -144,12 +144,15 @@ exports.revealIdentity = async (req, res) => {
 
 // ---- create and update ----
 
+// Names, mobiles, the email and ID numbers follow the input rules (21 Nov 2026): Arabic names in
+// Arabic letters, English names in English letters, numbers as digits
 function readInput(body) {
     const contact = body.contact || {};
     const identity = body.identity || {};
+    const { clean } = require('../../lib/inputCheck');
     return {
-        nameAr: body.nameAr !== undefined ? str(body.nameAr) : undefined,
-        nameEn: body.nameEn !== undefined ? str(body.nameEn) : undefined,
+        nameAr: body.nameAr !== undefined ? clean('nameAr', str(body.nameAr)) : undefined,
+        nameEn: body.nameEn !== undefined ? clean('nameEn', str(body.nameEn)) : undefined,
         country: body.country !== undefined ? str(body.country, 80) : undefined,
         source: Customer.SOURCES.includes(body.source) ? body.source : undefined,
         sourceDetail: body.sourceDetail !== undefined ? str(body.sourceDetail) : undefined,
@@ -158,17 +161,17 @@ function readInput(body) {
         segment: body.segment !== undefined ? str(body.segment, 60) : undefined,
         tags: Array.isArray(body.tags) ? [...new Set(body.tags.map((t) => str(String(t), 40)).filter(Boolean))].slice(0, 30) : undefined,
         contact: {
-            phone: contact.phone !== undefined ? str(contact.phone, 30) : undefined,
-            phone2: contact.phone2 !== undefined ? str(contact.phone2, 30) : undefined,
-            whatsapp: contact.whatsapp !== undefined ? str(contact.whatsapp, 30) : undefined,
-            email: contact.email !== undefined ? data.normalizeEmail(contact.email) || '' : undefined,
+            phone: contact.phone !== undefined ? clean('phone', str(contact.phone, 30)) : undefined,
+            phone2: contact.phone2 !== undefined ? clean('phone', str(contact.phone2, 30), 'phone2') : undefined,
+            whatsapp: contact.whatsapp !== undefined ? clean('phone', str(contact.whatsapp, 30), 'whatsapp') : undefined,
+            email: contact.email !== undefined ? data.normalizeEmail(clean('email', str(contact.email, 200))) || '' : undefined,
             address: contact.address !== undefined ? str(contact.address, 400) : undefined,
             city: contact.city !== undefined ? str(contact.city, 80) : undefined
         },
         identity: {
             nationality: identity.nationality !== undefined ? str(identity.nationality, 80) : undefined,
-            nationalId: identity.nationalId !== undefined ? String(identity.nationalId || '') : undefined,
-            passport: identity.passport !== undefined ? String(identity.passport || '') : undefined,
+            nationalId: identity.nationalId !== undefined ? clean('nationalId', String(identity.nationalId || '')) : undefined,
+            passport: identity.passport !== undefined ? clean('passport', String(identity.passport || '')) : undefined,
             birthDate: identity.birthDate !== undefined ? (identity.birthDate ? new Date(identity.birthDate) : null) : undefined,
             gender: ['', 'male', 'female'].includes(identity.gender) ? identity.gender : undefined
         }

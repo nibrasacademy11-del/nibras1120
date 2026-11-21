@@ -45,18 +45,25 @@ function currentValues(customer, user) {
     };
 }
 
+const rules = require('../../assets/js/input-rules');
+
 // One value checked and cleaned; throws with a message the customer understands
 function cleanValue(field, raw) {
     const v = str(raw, 200);
     const bad = (ar, en) => { throw new HttpError(400, `${ar} / ${en}`, 'INVALID_VALUE'); };
     switch (field) {
-        case 'nameAr':
-            if (v.length < 5 || !/[؀-ۿ]/.test(v) || /[A-Za-z0-9]/.test(v)) bad('اكتب الاسم بالعربي كاملاً كما في الهوية', 'Write the full name in Arabic, as on the ID');
-            return v.replace(/\s+/g, ' ');
-        case 'nameEn':
-            if (!/^[A-Za-z][A-Za-z .'-]{3,199}$/.test(v)) bad('اكتب الاسم بالحروف الإنجليزية كما في الجواز', 'Write the full name in English letters, as in the passport');
-            return v.replace(/\s+/g, ' ');
+        case 'nameAr': {
+            const r = rules.check('nameAr', v);
+            if (!r.ok || r.value.length < 5) bad('اكتب الاسم بالعربي كاملاً كما في الهوية (حروف عربي بس)', 'Write the full name in Arabic letters, as on the ID');
+            return r.value;
+        }
+        case 'nameEn': {
+            const r = rules.check('nameEn', v);
+            if (!r.ok || r.value.length < 4) bad('اكتب الاسم بالحروف الإنجليزية كما في الجواز', 'Write the full name in English letters, as in the passport');
+            return r.value;
+        }
         case 'phone': {
+            if (!rules.check('phone', v).ok) bad('رقم الموبايل أرقام بس', 'The mobile number is digits only');
             const digits = data.normalizePhone(v);
             if (digits.length < 7 || digits.length > 16) bad('رقم الموبايل غير صحيح', 'The mobile number is not valid');
             return v.slice(0, 30);

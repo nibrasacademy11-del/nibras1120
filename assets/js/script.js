@@ -312,12 +312,58 @@ function afterLoginUrl(user, isEN) {
     return profilePage(isEN);
 }
 
+// ---- the input rules (21 Nov 2026, assets/js/input-rules.js) ----
+// Any field with data-rule="nameAr|nameEn|phone|nationalId|passport|email|digits": a wrong letter
+// shows a message under it while typing, and leaving the field cleans it (Arabic digits become
+// 0-9, extra spaces go, an English name gets its capitals). checkRules(form) before sending.
+function ruleMessage(el, text) {
+    let box = el.parentElement.querySelector(':scope > .rule-msg');
+    if (!text) { if (box) box.remove(); el.removeAttribute('aria-invalid'); return; }
+    if (!box) {
+        box = document.createElement('small');
+        box.className = 'rule-msg';
+        el.insertAdjacentElement('afterend', box);
+    }
+    box.textContent = text;
+    el.setAttribute('aria-invalid', 'true');
+}
+function ruleText(msg) { return document.documentElement.lang === 'en' ? msg.en : msg.ar; }
+document.addEventListener('input', (e) => {
+    const el = e.target;
+    const kind = el && el.dataset && el.dataset.rule;
+    if (!kind || !window.NibrasRules) return;
+    const block = window.NibrasRules.blocks[kind];
+    ruleMessage(el, block && block.test(el.value) ? ruleText(window.NibrasRules.MESSAGES[kind]) : '');
+});
+document.addEventListener('focusout', (e) => {
+    const el = e.target;
+    const kind = el && el.dataset && el.dataset.rule;
+    if (!kind || !window.NibrasRules || !el.value) return;
+    const r = window.NibrasRules.check(kind, el.value);
+    if (r.ok) el.value = r.value;
+    ruleMessage(el, r.ok ? '' : ruleText(r.message));
+});
+// true when every rule field of the form is right; otherwise shows the message and focuses it
+function checkRules(form) {
+    if (!window.NibrasRules || !form) return true;
+    let first = null;
+    form.querySelectorAll('[data-rule]').forEach((el) => {
+        if (!el.value) return;
+        const r = window.NibrasRules.check(el.dataset.rule, el.value);
+        if (r.ok) { el.value = r.value; ruleMessage(el, ''); } else { ruleMessage(el, ruleText(r.message)); first = first || el; }
+    });
+    if (first) { first.focus(); return false; }
+    return true;
+}
+window.checkRules = checkRules;
+
 function initPublicAuth(isEN) {
     const registerForm = document.getElementById('registerForm');
     const loginForm = document.getElementById('loginForm');
     if (registerForm) {
         registerForm.addEventListener('submit', async (e) => {
             e.preventDefault();
+            if (!checkRules(registerForm)) return;
             const name = (document.getElementById('regNameAr') || document.getElementById('regName'))?.value.trim();
             const nameEn = document.getElementById('regNameEn')?.value.trim() || '';
             const email = document.getElementById('regEmail')?.value.trim();
@@ -1139,6 +1185,7 @@ async function initCheckout(isEN) {
 
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (!checkRules(form)) return;
         const value = (id) => document.getElementById(id).value.trim();
         const original = button.innerHTML;
         button.disabled = true;

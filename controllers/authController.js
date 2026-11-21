@@ -70,10 +70,19 @@ exports.register = async (req, res) => {
         if (zones.isStaffZone(zones.zoneOf(req))) {
             return res.status(403).json({ message: 'حسابات الموظفين بيعملها المدير. / Staff accounts are created by the admin.', code: 'WRONG_PORTAL' });
         }
-        const { email, phone, password } = req.body;
+        const { email, password } = req.body;
+        const isEN = req.body.lang === 'en';
         // The name as on the identity card, in Arabic and in English: it goes on the certificates
-        const name = typeof req.body.nameAr === 'string' ? req.body.nameAr : req.body.name;
-        const nameEn = typeof req.body.nameEn === 'string' ? req.body.nameEn.trim().slice(0, 200) : '';
+        const rules = require('../assets/js/input-rules');
+        const rawName = typeof req.body.nameAr === 'string' ? req.body.nameAr : req.body.name;
+        const rawNameEn = typeof req.body.nameEn === 'string' ? req.body.nameEn.trim().slice(0, 200) : '';
+        // the input rules (21 Nov 2026): the Arabic name in Arabic letters, the English in English, the mobile in digits
+        const checks = [['nameAr', rawName], ['nameEn', rawNameEn], ['phone', req.body.phone]].map(([k, v]) => [k, typeof v === 'string' ? rules.check(k, v) : { ok: true, value: v }]);
+        const bad = checks.find(([, r]) => !r.ok);
+        if (bad) return res.status(400).json({ message: isEN ? bad[1].message.en : bad[1].message.ar, code: 'INVALID_INPUT', field: bad[0] });
+        const name = typeof rawName === 'string' ? checks[0][1].value : rawName;
+        const nameEn = checks[1][1].value || '';
+        const phone = typeof req.body.phone === 'string' ? checks[2][1].value : req.body.phone;
         if (typeof name !== 'string' || typeof email !== 'string' || typeof password !== 'string'
             || !name.trim() || !email.trim() || !password) {
             return res.status(400).json({ message: 'Name, email and password are required.' });

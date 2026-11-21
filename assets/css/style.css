@@ -737,3 +737,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); widt
   .mc__cell { padding-top: 6px; }
   .mc__cell::before { content: attr(data-label); display: block; font-size: 0.82rem; font-weight: 700; color: #8a7b7d; margin-bottom: 2px; }
 }
+
+/* the input rules (21 Nov 2026): the message under a field written in the wrong letters */
+.rule-msg { display: block; margin-top: 4px; font-size: .82rem; line-height: 1.5; color: #b42318; }
+input[aria-invalid="true"] { border-color: #b42318 !important; box-shadow: 0 0 0 3px rgba(180, 35, 24, .12) !important; }

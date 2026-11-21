@@ -228,7 +228,7 @@
                         <label class="pf-label">${h(T.idKind)}
                             <select id="c_idKind"><option value="nationalId">${h(T.idNational)}</option><option value="passport">${h(T.idPassport)}</option></select>
                         </label>
-                        <label class="pf-label">${h(T.idNumber)}<input id="c_idNumber" dir="ltr" autocomplete="off" inputmode="text" maxlength="30" /></label>
+                        <label class="pf-label">${h(T.idNumber)}<input id="c_idNumber" dir="ltr" autocomplete="off" inputmode="text" maxlength="30" data-rule="nationalId" /></label>
                     </div>` : ''}
                     <label class="pf-check"><input type="checkbox" id="c_confirm" /> <span>${h(T.confirmCheck)}</span></label>
                     <button type="submit" class="pf-btn">${h(T.save)}</button>
@@ -269,8 +269,12 @@
             </div>`;
 
         const form = $('pfComplete');
+        // the ID number follows the kind chosen: digits for a national ID, letters and digits for a passport
+        const idKind = $('c_idKind');
+        if (idKind && $('c_idNumber')) idKind.addEventListener('change', () => { $('c_idNumber').dataset.rule = idKind.value === 'passport' ? 'passport' : 'nationalId'; });
         if (form) form.addEventListener('submit', async (ev) => {
             ev.preventDefault();
+            if (window.checkRules && !window.checkRules(form)) return;
             const values = {};
             for (const x of openPlain) values[x.field] = $(`c_${x.field}`).value.trim();
             if (needsId && $('c_idNumber').value.trim()) values[$('c_idKind').value] = $('c_idNumber').value.trim();
@@ -300,8 +304,10 @@
             return `<label class="pf-label">${h(T.fields[field])}<input id="${id}" list="pfCountries" maxlength="80"${ph} />${tip}</label>`;
         }
         const ltr = ['nameEn', 'email', 'phone', 'nationalId', 'passport'].includes(field) ? ' dir="ltr"' : '';
+        // the input rules: Arabic / English letters, digits
+        const rule = ['nameAr', 'nameEn', 'phone', 'nationalId', 'passport', 'email'].includes(field) ? ` data-rule="${field}"` : '';
         const type = field === 'email' ? 'email' : field === 'phone' ? 'tel' : 'text';
-        return `<label class="pf-label">${h(T.fields[field])}<input type="${type}" id="${id}"${ltr} maxlength="200"${ph} />${tip}</label>`;
+        return `<label class="pf-label">${h(T.fields[field])}<input type="${type}" id="${id}"${ltr}${rule} maxlength="200"${ph} />${tip}</label>`;
     }
 
     const changesList = (changes) => `<ul class="pf-changes">${changes.map((c) => `<li><b>${h(T.fields[c.field] || c.field)}:</b> <bdi class="pf-from">${h(c.from || '—')}</bdi> <i class="fas fa-arrow-${isEN ? 'right' : 'left'}" aria-hidden="true"></i> <bdi class="pf-to">${h(c.to)}</bdi></li>`).join('')}</ul>`;
@@ -326,6 +332,7 @@
         dlg.addEventListener('close', () => dlg.remove());
         dlg.querySelector('[data-close]').addEventListener('click', () => dlg.close());
         dlg.querySelector('form').addEventListener('submit', async (ev) => {
+            if (window.checkRules && !window.checkRules(ev.target)) { ev.preventDefault(); return; }
             ev.preventDefault();
             const changes = {};
             for (const x of locked) {

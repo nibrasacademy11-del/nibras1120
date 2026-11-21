@@ -7,6 +7,7 @@ import { useI18n } from '../i18n.jsx';
 import { ErrorBox, Field, Loading, Modal, Pager, Pill, useAction, useLoad } from '../components/ui.jsx';
 import { owed } from './GroupCertificates.jsx';
 import { loadCertKit } from '../certKit.js';
+import { rulesOk } from '../rules.js';
 
 const PAPER_TONE = { none: 'muted', printed: 'info', ready: 'gold', shipped: 'info', delivered: 'ok' };
 const NEXT_STEPS = { none: ['printed'], printed: ['ready', 'shipped'], ready: ['delivered'], shipped: ['delivered'], delivered: [] };
@@ -431,6 +432,7 @@ function ManualIssue() {
   const ready = (types.data?.items || []).find((x) => x.key === f.docType)?.ready;
   const save = (e) => {
     e.preventDefault();
+    if (!rulesOk(e.currentTarget)) return;
     run(() => api('/api/v2/certificates/manual', { method: 'POST', body: { ...f, hours: Number(f.hours) || 0, ...(isDegree ? { rows } : {}), linkCustomer: linked && !!customer, customer: linked && customer ? customer.id : null } })).then((r) => navigate(`/certificates/${r.item._id}`)).catch(() => {});
   };
   const preview = {
@@ -453,8 +455,8 @@ function ManualIssue() {
           {linked && <CustomerPicker value={customer} onPick={pick} />}
         </div>
         <Field label={t('gender')} hint={t('genderWordingHint')}><select required value={f.gender} onChange={set('gender')}><option value="" disabled>{t('choose')}</option><option value="male">{t('male')}</option><option value="female">{t('female')}</option></select></Field>
-        <Field label={`${t('name')} (AR)`}><input required value={f.name} onChange={set('name')} /></Field>
-        <Field label={`${t('name')} (EN)`}><input required dir="ltr" value={f.nameEn} onChange={set('nameEn')} /></Field>
+        <Field label={`${t('name')} (AR)`}><input required data-rule="nameAr" value={f.name} onChange={set('name')} /></Field>
+        <Field label={`${t('name')} (EN)`}><input required dir="ltr" data-rule="nameEn" value={f.nameEn} onChange={set('nameEn')} /></Field>
         <Field label={`${t('program')} (AR)`} hint={t('manualProgramHint')}><input required value={f.program} onChange={set('program')} placeholder="دورة إدارة الموارد البشرية" /></Field>
         <Field label={`${t('program')} (EN)`}><input required dir="ltr" value={f.programEn} onChange={set('programEn')} placeholder="Human Resources Management Course" /></Field>
         {!isDegree && <Field label={t('trainingHours')}><input type="number" min="0" max="5000" value={f.hours} onChange={set('hours')} /></Field>}
