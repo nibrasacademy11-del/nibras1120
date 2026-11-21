@@ -15,6 +15,7 @@ import { Summary360, WhatsAppButton } from './Crm360.jsx';
 import { PrintButton, PrintHeader } from '../components/Print.jsx';
 import { AccountCard } from './CustomerAccounts.jsx';
 import { rulesOk } from '../rules.js';
+import { NumberCheck } from './Customers.jsx';
 
 // Programs on the card: each enrollment with its status and the status of each module
 export function ProgramSummary({ programs }) {
@@ -471,10 +472,44 @@ function UploadDialog({ c, doc, onClose, onDone }) {
 
 // ---- page ----
 
+// Changing a customer's number: two warnings, then the new number typed again
+function NumberDialog({ c, onClose, onDone }) {
+  const { t } = useI18n();
+  const [step, setStep] = useState(1);
+  const [no, setNo] = useState('');
+  const [again, setAgain] = useState('');
+  const [reason, setReason] = useState('');
+  const { busy, error, run } = useAction();
+  const clean = (v) => v.trim().toUpperCase();
+  const save = () => run(() => api('/api/v2/customers/' + c.id + '/number', { method: 'POST', body: { customerNo: clean(no), reason, confirm: true } })).then(onDone).catch(() => {});
+  return (
+    <Modal title={t('changeNumber')} onClose={onClose}>
+      {step === 1 && (
+        <div className="stack">
+          <div className="alert alert--warn">⚠ {t('changeNumberWarn1')}</div>
+          <Field label={t('currentNumber')}><input dir="ltr" value={c.customerNo} disabled /></Field>
+          <Field label={t('newNumber')}><input dir="ltr" data-rule="customerNo" value={no} onChange={(e) => setNo(e.target.value)} /><NumberCheck value={no} except={c.id} /></Field>
+          <Field label={t('reason')}><input required value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+          <div className="row"><button type="button" className="btn btn--primary" disabled={!no.trim() || !reason.trim() || clean(no) === c.customerNo} onClick={() => setStep(2)}>{t('continue')}</button><button type="button" className="btn btn--ghost" onClick={onClose}>{t('cancel')}</button></div>
+        </div>
+      )}
+      {step === 2 && (
+        <div className="stack">
+          <div className="alert alert--error">⚠ {t('changeNumberWarn2').replace('{from}', c.customerNo).replace('{to}', clean(no))}</div>
+          <Field label={t('typeNumberAgain')}><input dir="ltr" value={again} onChange={(e) => setAgain(e.target.value)} placeholder={clean(no)} /></Field>
+          <ErrorBox error={error} />
+          <div className="row"><button type="button" className="btn btn--danger" disabled={busy || clean(again) !== clean(no)} onClick={save}>{t('changeNumberDo')}</button><button type="button" className="btn btn--ghost" onClick={() => setStep(1)}>{t('back')}</button></div>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
 export default function CustomerDetail() {
   const { id } = useParams();
   const { t, en } = useI18n();
-  const { can } = useAuth();
+  const { can, me } = useAuth();
+  const ownsNumbers = ['super_admin', 'assistant'].includes(me?.user?.role);
   const state = useLoad(`/api/v2/customers/${id}`, [id]);
   const [tab, setTab] = useState('overview');
   const [dialog, setDialog] = useState(null);
@@ -506,6 +541,7 @@ export default function CustomerDetail() {
                 <div className="row no-print">
                   <WhatsAppButton c={c} />
                   <PrintButton what={`customer:${c.customerNo}`} title={c.customerNo} />
+                  {ownsNumbers && <button type="button" className="btn btn--ghost" onClick={() => setDialog('number')}>{t('changeNumber')}</button>}
                   {(c.permissions.canEdit || c.permissions.canEditSection.contact || c.permissions.canEditSection.identity) && <button type="button" className="btn btn--primary" onClick={() => setDialog('edit')}>{t('edit')}</button>}
                   {c.permissions.canManage && <button type="button" className="btn btn--ghost" onClick={() => setDialog('transfer')}>{t('transfer')}</button>}
                   {can('customers.manage', 'all') && <button type="button" className="btn btn--ghost" onClick={() => setDialog('merge')}>{t('merge')}</button>}
@@ -531,6 +567,7 @@ export default function CustomerDetail() {
             {tab === 'documents' && <Documents c={c} />}
 
             {dialog === 'edit' && <EditCustomer c={c} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); reload(); }} />}
+            {dialog === 'number' && <NumberDialog c={c} onClose={() => setDialog(null)} onDone={() => { setDialog(null); reload(); }} />}
             {dialog === 'transfer' && (
               <ReasonDialog title={t('transfer')} onClose={() => setDialog(null)} onSubmit={(reason) => api(`/api/v2/customers/${c.id}/transfer`, { method: 'POST', body: { to: transferTo, reason } }).then(reload)}>
                 <Field label={t('transferTo')}><StaffSelect value={transferTo} onChange={setTransferTo} exclude={c.owner ? [c.owner.id] : []} required /></Field>

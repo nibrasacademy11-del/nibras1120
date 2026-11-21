@@ -135,6 +135,43 @@ test('roles flow', { skip }, async (t) => {
             await Employee.deleteMany({ user: owner2._id });
         });
 
+        await t.test('customer numbers by hand: typed, refused when taken, changed after confirming (21 Nov 2026)', async () => {
+            const typed = `MT-${tag.slice(-5).toUpperCase()}`;
+            const made = await O('POST', '/api/v2/customers', { nameAr: 'عميل برقم يدوي', contact: { phone: `0102${String(Date.now()).slice(-7)}` }, customerNo: typed.toLowerCase() });
+            assert.equal(made.status, 201, JSON.stringify(made.data));
+            assert.equal(made.data.item.customerNo, typed);
+            const free = await O('GET', `/api/v2/customers/number-free?no=${typed}`);
+            assert.equal(free.data.free, false);
+            assert.equal((await O('POST', '/api/v2/customers', { nameAr: 'عميل تاني', contact: { phone: `0103${String(Date.now()).slice(-7)}` }, customerNo: typed })).data.code, 'NUMBER_TAKEN');
+            const E1 = await login(emp1);
+            assert.equal((await E1('POST', '/api/v2/customers', { nameAr: 'عميل موظف', contact: { phone: `0104${String(Date.now()).slice(-7)}` }, customerNo: `${typed}9` })).status, 403, 'an employee does not type numbers');
+            // changing it needs the confirmation; the old number still finds the file
+            const id = made.data.item.id;
+            assert.equal((await O('POST', `/api/v2/customers/${id}/number`, { customerNo: `${typed}-2` })).data.code, 'CONFIRM_REQUIRED');
+            const ch = await A('POST', `/api/v2/customers/${id}/number`, { customerNo: `${typed}-2`, confirm: true, reason: 'test' });
+            assert.equal(ch.status, 200, JSON.stringify(ch.data));
+            assert.deepEqual(ch.data.previousNumbers, [typed]);
+            const found = await O('GET', `/api/v2/customers/search?q=${encodeURIComponent(typed)}`);
+            assert.ok(found.data.items.some((c) => c.id === id && c.match === 'exact'), 'the old number finds it');
+            await Customer.collection.deleteOne({ _id: new mongoose.Types.ObjectId(id) });
+        });
+
+        await t.test('the flexible search: a close number or a name spelled another way; what each role sees (21 Nov 2026)', async () => {
+            // the customer of the team: عميل الأدوار, mobile 01099988877, with emp1 in the leader's team
+            const byName = await O('GET', `/api/v2/customers/search?q=${encodeURIComponent('عميل الادوار')}`);
+            const hit = byName.data.items.find((c) => c.id === String(cust._id));
+            assert.ok(hit, 'found with ا for أ');
+            assert.equal(hit.contact.phone, '01099988877', 'the owner sees the data');
+            const close = await O('GET', '/api/v2/customers/search?q=01099988878');
+            assert.ok(close.data.items.some((c) => c.id === String(cust._id) && c.match === 'close'), 'one digit off: close');
+            const L = await login(leader);
+            const asLeader = await L('GET', '/api/v2/customers/search?q=0109998887');
+            assert.equal(asLeader.status, 200);
+            assert.ok(asLeader.data.items.some((c) => c.id === String(cust._id)), 'a team leader finds it too');
+            const E2 = await login(emp2);
+            assert.equal((await E2('GET', '/api/v2/customers/search?q=01099988877')).status, 403, 'not for employees (they keep the exact lookup)');
+        });
+
         await t.test('an employee finds a customer by mobile: the name and who they are with; the request reaches four people', async () => {
             const E2 = await login(emp2);
             const look = await E2('GET', '/api/v2/customers/lookup?q=01099988877');

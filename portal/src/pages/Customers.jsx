@@ -1,5 +1,5 @@
 import { BulkActions, ReadyLists } from './Crm360.jsx';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
@@ -35,10 +35,29 @@ export function DuplicateList({ matches }) {
   );
 }
 
+// While the owner types a number: is it free? (asked half a second after typing stops)
+export function NumberCheck({ value, except }) {
+  const { t } = useI18n();
+  const [state, setState] = useState(null);
+  useEffect(() => {
+    setState(null);
+    if (!value.trim()) return undefined;
+    let live = true;
+    const q = new URLSearchParams({ no: value, except: except || '' });
+    const timer = setTimeout(() => {
+      api('/api/v2/customers/number-free?' + q).then((r) => live && setState(r)).catch((e) => live && setState({ free: false, message: e.message }));
+    }, 500);
+    return () => { live = false; clearTimeout(timer); };
+  }, [value, except]);
+  if (!state) return null;
+  return state.free ? <small className="ok">✓ {t('numberFree')} <span dir="ltr">{state.number}</span></small> : <small className="error-text">{state.message}</small>;
+}
+
 export function CustomerForm({ onClose, onCreated }) {
   const { t, en } = useI18n();
-  const { can } = useAuth();
-  const [f, setF] = useState({ nameAr: '', nameEn: '', phone: '', email: '', whatsapp: '', country: '', city: '', source: 'phone', sourceDetail: '', status: 'lead', nationality: '', nationalId: '', passport: '', owner: '' });
+  const { can, me } = useAuth();
+  const typesNumber = ['super_admin', 'assistant'].includes(me?.user?.role);
+  const [f, setF] = useState({ customerNo: '', nameAr: '', nameEn: '', phone: '', email: '', whatsapp: '', country: '', city: '', source: 'phone', sourceDetail: '', status: 'lead', nationality: '', nationalId: '', passport: '', owner: '' });
   const [dups, setDups] = useState(null);
   const { busy, error, setError, run } = useAction();
   const set = (k) => (e) => setF({ ...f, [k]: e.target ? e.target.value : e });
@@ -53,6 +72,7 @@ export function CustomerForm({ onClose, onCreated }) {
         contact: { phone: f.phone, email: f.email, whatsapp: f.whatsapp, city: f.city },
         identity: canIdentity ? { nationality: f.nationality, nationalId: f.nationalId, passport: f.passport } : undefined,
         owner: f.owner || undefined,
+        customerNo: typesNumber && f.customerNo.trim() ? f.customerNo.trim() : undefined,
         confirmNotDuplicate: confirm === true
       };
       const d = await run(() => api('/api/v2/customers', { method: 'POST', body }));
@@ -68,6 +88,7 @@ export function CustomerForm({ onClose, onCreated }) {
   return (
     <Modal title={t('newCustomer')} onClose={onClose} wide>
       <form className="form-grid" onSubmit={(e) => { e.preventDefault(); if (rulesOk(e.currentTarget)) submit(false); }}>
+        {typesNumber && <Field label={t('customerNo')} hint={t('customerNoHint')}><input dir="ltr" data-rule="customerNo" value={f.customerNo} onChange={set('customerNo')} placeholder={t('customerNoAuto')} /><NumberCheck value={f.customerNo} /></Field>}
         <Field label={`${t('nameAr')} *`}><input required data-rule="nameAr" value={f.nameAr} onChange={set('nameAr')} /></Field>
         <Field label={t('nameEn')}><input dir="ltr" data-rule="nameEn" value={f.nameEn} onChange={set('nameEn')} /></Field>
         <Field label={t('phone')}><input dir="ltr" inputMode="tel" data-rule="phone" value={f.phone} onChange={set('phone')} /></Field>
@@ -142,9 +163,60 @@ function StaffMulti({ value, onChange }) {
   );
 }
 
+// The flexible search (21 Nov 2026): every customer, found even when what is typed is a little
+// off; each result says whether it matches exactly or is close. A file the searcher cannot open
+// shows the name, the number and who the customer is with, and asks for access from the file.
+function SmartSearch() {
+  const { t } = useI18n();
+  const navigate = useNavigate();
+  const [q, setQ] = useState('');
+  const [state, setState] = useState({ loading: false, items: null });
+  useEffect(() => {
+    const text = q.trim();
+    if (text.length < 2) { setState({ loading: false, items: null }); return undefined; }
+    let live = true;
+    setState((s) => ({ ...s, loading: true }));
+    const timer = setTimeout(() => {
+      api('/api/v2/customers/search?' + new URLSearchParams({ q: text })).then((r) => live && setState({ loading: false, items: r.items })).catch(() => live && setState({ loading: false, items: [] }));
+    }, 300);
+    return () => { live = false; clearTimeout(timer); };
+  }, [q]);
+  const on = { customerNo: t('ss_onNumber'), phone: t('ss_onPhone'), name: t('ss_onName'), email: t('ss_onEmail'), identity: t('ss_onIdentity') };
+  return (
+    <section className="card smart-search">
+      <label className="smart-search__box">
+        <span className="smart-search__icon" aria-hidden="true">⌕</span>
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('ss_placeholder')} autoComplete="off" />
+        {state.loading && <small className="muted">…</small>}
+      </label>
+      <p className="muted"><small>{t('ss_hint')}</small></p>
+      {state.items && (!state.items.length ? <p className="muted">{t('noResults')}</p> : (
+        <div className="table-wrap">
+          <table className="table">
+            <thead><tr><th>{t('customerNo')}</th><th>{t('name')}</th><th>{t('phone')} / {t('email')}</th><th>{t('owner')}</th><th>{t('ss_match')}</th><th /></tr></thead>
+            <tbody>
+              {state.items.map((c) => (
+                <tr key={c.id} className="clickable" onClick={() => navigate('/customers/' + c.id)}>
+                  <td dir="ltr" className="nowrap">{c.customerNo}</td>
+                  <td><strong>{c.name}</strong>{c.nameEn ? <><br /><small className="muted" dir="ltr">{c.nameEn}</small></> : null}</td>
+                  <td>{c.contact ? <span dir="ltr">{[c.contact.phone, c.contact.email].filter(Boolean).join(' · ') || '—'}</span> : <small className="muted">{t('ss_hidden')}</small>}</td>
+                  <td>{c.owner ? c.owner.name : t('unassigned')}{c.team?.name ? <><br /><small className="muted">{c.team.name}</small></> : null}</td>
+                  <td><span className={'pill ' + (c.match === 'exact' ? 'pill--ok' : 'pill--gold')}>{c.match === 'exact' ? t('ss_exact') : t('ss_close')}</span> <small className="muted">{on[c.matchedOn] || ''}</small></td>
+                  <td>{c.access === 'basic' ? <span className="btn btn--small btn--ghost">{t('requestAccess')}</span> : <span className="btn btn--small btn--ghost">{t('open_file')}</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 export default function Customers() {
   const { t, en, fmtDay } = useI18n();
-  const { can } = useAuth();
+  const { can, me } = useAuth();
+  const searchesAll = ['super_admin', 'assistant', 'team_leader'].includes(me?.user?.role);
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState(params.get('q') || '');
@@ -174,6 +246,7 @@ export default function Customers() {
         {can('customers.create') && <button type="button" className="btn btn--primary" onClick={() => setCreating(true)}>+ {t('newCustomer')}</button>}
       </div>
       <ProfileRequestsBanner />
+      {searchesAll && <SmartSearch />}
 
       <form className="card filters" onSubmit={(e) => { e.preventDefault(); setParam('q', q.trim()); }}>
         <Field label={t('search')}><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('searchHint')} /></Field>

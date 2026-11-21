@@ -1462,3 +1462,9 @@ html:has(dialog[open]), html:has(dialog[open]) body { overflow: hidden; }
 /* the input rules (21 Nov 2026): the message under a field written in the wrong letters */
 label[data-rule-msg]::after { content: attr(data-rule-msg); display: block; margin-top: 4px; font-size: .8rem; font-weight: 500; line-height: 1.5; color: #b42318; }
 input[aria-invalid="true"] { border-color: #b42318 !important; box-shadow: 0 0 0 3px rgba(180, 35, 24, .12) !important; }
+
+/* the flexible customer search (21 Nov 2026) */
+.smart-search__box { display: flex; align-items: center; gap: 10px; border: 1.5px solid var(--gold, #b98a35); border-radius: 12px; padding: 4px 12px; background: var(--card, #fff); }
+.smart-search__box input { flex: 1; border: 0 !important; box-shadow: none !important; font-size: 1.02rem; padding: 10px 0; background: transparent; }
+.smart-search__icon { font-size: 1.3rem; color: var(--gold, #b98a35); }
+.smart-search tr.clickable { cursor: pointer; }

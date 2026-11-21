@@ -208,6 +208,44 @@ async function assertAssignable(req, scope, ownerId) {
     }
 }
 
+// A customer number typed by the owner or the assistant: the rules, and nobody else's (now or before)
+async function freeCustomerNo(req, raw, exceptId = null) {
+    if (P.roleLevel(req.user.role) !== 'owner') throw new HttpError(403, 'رقم العميل بيكتبه المالك أو المساعد بس. / Only the owner or the assistant types a customer number.', 'FORBIDDEN');
+    const no = require('../../lib/inputCheck').clean('customerNo', String(raw));
+    if (!no) throw new HttpError(400, 'اكتب رقم العميل. / Write the customer number.', 'INVALID_INPUT');
+    const taken = await Customer.findOne({ $or: [{ customerNo: no }, { previousNumbers: no }], ...(exceptId ? { _id: { $ne: exceptId } } : {}) }).select('customerNo').lean();
+    if (taken) throw new HttpError(409, `الرقم ${no} مستخدم لعميل تاني (${taken.customerNo}). / The number ${no} belongs to another customer.`, 'NUMBER_TAKEN');
+    return no;
+}
+
+// Is a number free? (the form asks while the owner types)
+exports.numberFree = async (req, res) => {
+    try {
+        const no = await freeCustomerNo(req, req.query.no, oid(req.query.except));
+        res.json({ free: true, number: no });
+    } catch (e) {
+        if (e instanceof HttpError && e.status !== 403) return res.json({ free: false, message: e.message, code: e.code });
+        throw e;
+    }
+};
+
+// Changing the number of an existing file: the owner or the assistant, after two warnings in the
+// portal (the request carries confirm: true). The old number is kept and still finds the file.
+exports.changeNumber = async (req, res) => {
+    const customer = await Customer.findById(req.params.id);
+    if (!customer || customer.status === 'merged') throw new HttpError(404, 'Not found.');
+    if (req.body.confirm !== true) throw new HttpError(400, 'لازم تأكيد تغيير الرقم. / The change must be confirmed.', 'CONFIRM_REQUIRED');
+    const no = await freeCustomerNo(req, req.body.customerNo, customer._id);
+    const before = customer.customerNo;
+    if (no === before) return res.json({ customerNo: before, unchanged: true });
+    customer.previousNumbers = [...new Set([...(customer.previousNumbers || []), before])].filter((x) => x !== no);
+    customer.customerNo = no;
+    await customer.save();
+    await addEvent(req, customer._id, 'number', `Customer number ${before} → ${no}`);
+    await audit.record(req, { action: 'customer.number_changed', resource: 'customers', resourceId: customer._id, summary: `${before} → ${no}`, reason: str(req.body.reason, 300), changes: { customerNo: { from: before, to: no } } });
+    res.json({ customerNo: no, previousNumbers: customer.previousNumbers });
+};
+
 exports.create = async (req, res) => {
     const input = readInput(req.body);
     if (!input.nameAr) throw new HttpError(400, 'اسم العميل مطلوب. / The customer name is required.');
@@ -227,7 +265,9 @@ exports.create = async (req, res) => {
     const ownerId = oid(req.body.owner) || (P.isStaffRole(req.user.role) ? oid(req.user.id) : null);
     if (ownerId) await assertAssignable(req, req.scope === 'all' ? 'all' : P.scopeFor(req.user.grants, 'customers.manage') || 'own', ownerId);
     const team = ownerId ? await teamOf(ownerId) : null;
-    const { number } = await nextNumber('customer');
+    // the owner or the assistant may type the number (21 Nov 2026); empty: the next in the series
+    const typed = req.body.customerNo ? await freeCustomerNo(req, req.body.customerNo) : '';
+    const number = typed || (await nextNumber('customer')).number;
 
     const c = new Customer({
         customerNo: number,
@@ -372,7 +412,7 @@ exports.lookup = async (req, res) => {
     const q = String(req.query.q || '').trim().slice(0, 60);
     if (q.length < 4) throw new HttpError(400, 'أدخل رقم العميل أو الموبايل أو الإيميل أو رقم الهوية. / Enter a customer number, mobile, email or ID number.');
     // exact matches only (number, mobile, email, ID, passport): nobody browses other people's customers
-    const or = [{ customerNo: q.toUpperCase() }];
+    const or = [{ customerNo: q.toUpperCase() }, { previousNumbers: q.toUpperCase() }];
     if (/^\d+$/.test(q)) or.push({ customerNo: `NB-${q.padStart(6, '0')}` });
     or.push({ 'identity.nationalIdIdx': fieldCrypto.blindIndex(q, 'national_id') });
     or.push({ 'identity.passportIdx': fieldCrypto.blindIndex(q, 'passport') });
@@ -390,6 +430,46 @@ exports.lookup = async (req, res) => {
     }
     const kind = /^NB-/i.test(q) || /^\d{1,6}$/.test(q) ? 'customer_no' : 'identity';
     await audit.record(req, { action: 'customer.lookup', resource: 'customers', summary: `Lookup by ${kind}: ${items.length} found`, meta: { kind, results: items.map((i) => i.customerNo) } });
+    res.json({ items });
+};
+
+// ---- the flexible search (21 Nov 2026): the owner, the assistant and team leaders ----
+// Finds a customer even when what was typed is a little off (lib/fuzzySearch): a part of the
+// number, a digit wrong, the name spelled another way. Everyone searching sees every customer;
+// the data shown follows the file: the owner and the assistant see it all, a team leader sees the
+// files of their teams in full and anyone else's name, number and who they are with, and can ask.
+exports.search = async (req, res) => {
+    if (!['owner', 'manager'].includes(P.roleLevel(req.user.role))) throw new HttpError(403, 'Forbidden.');
+    const q = String(req.query.q || '').trim().slice(0, 80);
+    if (q.length < 2) return res.json({ items: [] });
+    const fuzzy = require('../../lib/fuzzySearch');
+    const pool = await Customer.find({ status: { $ne: 'merged' } })
+        .select('customerNo previousNumbers nameAr nameEn contact.phone contact.phoneNorm contact.phone2 contact.whatsapp contact.email')
+        .lean();
+    const ranked = fuzzy.rank(q, pool, { limit: 30 });
+    // an ID or passport number typed in full finds its customer too (they are stored encrypted)
+    const idHits = q.length >= 5 ? await Customer.find({ status: { $ne: 'merged' }, $or: [{ 'identity.nationalIdIdx': fieldCrypto.blindIndex(q, 'national_id') }, { 'identity.passportIdx': fieldCrypto.blindIndex(q, 'passport') }] }).select('_id').lean() : [];
+    const scores = new Map(ranked.map((r) => [String(r.c._id), { score: r.score, on: r.on }]));
+    for (const h of idHits) scores.set(String(h._id), { score: 100, on: 'identity' });
+    const ids = [...scores.keys()];
+    const docs = await Customer.find({ _id: { $in: ids } }).populate(POPULATE);
+    const items = [];
+    for (const c of docs) {
+        const access = await accessFor(req, c);
+        const m = scores.get(String(c._id));
+        const card = { ...basicCard(c, access, { namePolicy: 'full' }), match: m.score >= 100 ? 'exact' : 'close', matchedOn: m.on, score: m.score };
+        if (access.level !== 'basic') {
+            card.nameEn = c.nameEn || '';
+            card.team = card.team || (c.team ? { id: String(c.team._id || c.team), name: c.team.nameAr || '' } : null);
+            if (access.sections.contact) card.contact = { phone: c.contact.phone, whatsapp: c.contact.whatsapp, email: c.contact.email };
+        } else {
+            card.team = c.team ? { id: String(c.team._id || c.team), name: c.team.nameAr || '' } : null;
+            card.canRequestAccess = !!P.scopeFor(req.user.grants, 'access_requests.create');
+        }
+        items.push(card);
+    }
+    items.sort((a, b) => b.score - a.score);
+    await audit.record(req, { action: 'customer.search', resource: 'customers', summary: `Search: ${items.length} found`, meta: { results: items.slice(0, 10).map((i) => i.customerNo) } });
     res.json({ items });
 };
 

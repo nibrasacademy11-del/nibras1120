@@ -18,6 +18,8 @@ const ownershipSchema = new mongoose.Schema({
 // and the last four digits for the masked display. A customer can hold many enrollments (phase 2).
 const customerSchema = new mongoose.Schema({
     customerNo: { type: String, required: true, unique: true },         // NB-000001, shown to people
+    // numbers the file had before the owner changed it (21 Nov 2026): still found by a search
+    previousNumbers: { type: [String], default: [], index: true },
     internalId: { type: String, required: true, unique: true },         // never changes, for integrations
     nameAr: { type: String, required: true, trim: true, maxlength: 200 },
     nameEn: { type: String, default: '', trim: true, maxlength: 200 },

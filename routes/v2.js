@@ -128,10 +128,15 @@ router.post('/employees/:id/offboard', validId(), all('employees.manage'), handl
 // ---- customers ----
 router.get('/customers/meta', customerReader, handle(customers.meta));
 router.get('/customers/lookup', lookupLimit, can('customer_lookup.view'), handle(customers.lookup));
+// the flexible search: the owner, the assistant and team leaders (21 Nov 2026)
+router.get('/customers/search', rateLimit({ windowMs: 15 * 60 * 1000, max: 600, message: tooMany, keyBy: 'user' }), can('customers.view'), handle(customers.search));
 router.post('/customers/check-duplicates', can('customers.create'), handle(customers.checkDuplicates));
 router.get('/customers/duplicates', all('customers.manage'), handle(customers.duplicateGroups));
 router.post('/customers/assign', can('customers.manage', 'team'), handle(customers.assign));
 router.get('/customers', can('customers.view'), handle(customers.list));
+// customer numbers by hand (the owner and the assistant)
+router.get('/customers/number-free', can('customers.create'), handle(customers.numberFree));
+router.post('/customers/:id/number', validId(), sensitive, all('customers.manage'), handle(customers.changeNumber));
 // customer service and the owner: every customer's sign-in account, and a temporary password
 router.get('/customer-accounts', all('customer_accounts.view'), handle(customerAccounts.list));
 router.get('/customers/:id/account', validId(), all('customer_accounts.view'), handle(customerAccounts.ofCustomer));
