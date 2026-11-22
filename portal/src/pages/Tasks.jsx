@@ -37,7 +37,7 @@ export function TaskForm({ customer, task, onClose, onSaved }) {
         <Field label={t('priority')}>
           <select value={f.priority} onChange={set('priority')}>{['low', 'normal', 'high'].map((p) => <option key={p} value={p}>{t(p)}</option>)}</select>
         </Field>
-        {canAssign && <Field label={t('assignee')}><StaffSelect value={f.assignee} onChange={set('assignee')} /></Field>}
+        {canAssign && <Field label={t('assignee')}><StaffSelect value={f.assignee} onChange={set('assignee')} teamIds={can('tasks.create', 'all') ? undefined : (me.user.teamIds || [])} meId={me.user.id} /></Field>}
         <ErrorBox error={error} />
         <div className="row"><button className="btn btn--primary" disabled={busy}>{t('save')}</button><button type="button" className="btn btn--ghost" onClick={onClose}>{t('cancel')}</button></div>
       </form>

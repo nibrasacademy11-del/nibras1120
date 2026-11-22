@@ -155,7 +155,7 @@ export default function Employees() {
                     <tr key={e._id}>
                       <td dir="ltr">{e.employeeNo}</td>
                       <td><strong>{label({ ar: e.nameAr, en: e.nameEn })}</strong><br /><small className="muted" dir="ltr">{e.user?.email}</small></td>
-                      <td>{en('role', e.user?.role)} {e.user?.twoFactor?.enabled && <Pill tone="ok">2FA</Pill>}</td>
+                      <td>{en('role', e.user?.role)}</td>
                       <td>{e.jobTitle || '—'}</td>
                       <td>{e.department ? label({ ar: e.department.nameAr, en: e.department.nameEn }) : '—'}</td>
                       <td>{e.team ? label({ ar: e.team.nameAr, en: e.team.nameEn }) : '—'}</td>

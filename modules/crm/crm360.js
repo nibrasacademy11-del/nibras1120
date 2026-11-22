@@ -131,6 +131,8 @@ exports.bulkTasks = async (req, res) => {
     if (fixed) {
         const u = await User.findById(fixed).select('status role');
         if (!u || u.status === 'disabled' || !P.isStaffRole(u.role)) throw new HttpError(400, 'الموظف غير نشط. / The employee is not active.');
+        // the same rule as one task: yourself, your team (team leader), anyone (all)
+        await require('./activityController')._assertTaskAssignee(req, fixed);
     }
     const dueAt = parseDate(req.body.dueAt);
     const customers = await Customer.find({ _id: { $in: ids } }).select('owner team customerNo');

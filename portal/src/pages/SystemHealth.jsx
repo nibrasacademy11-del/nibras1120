@@ -14,7 +14,7 @@ export default function SystemHealth() {
             <div className="grid grid--4">
               <div className="card stat"><small>{t('database')}</small><strong className={d.database.ok ? 'ok' : 'warn'}>{d.database.ok ? `✓ ${d.database.latencyMs} ms` : '✗'}</strong><small className="muted">{d.database.name}</small></div>
               <div className="card stat"><small>{t('appVersion')}</small><strong dir="ltr">{d.version.commit}</strong><small className="muted" dir="ltr">{d.version.node} {d.version.region}</small></div>
-              <div className="card stat"><small>{t('adminsWithout2fa')}</small><strong className={d.security.adminsWithout2fa ? 'warn' : 'ok'}>{d.security.adminsWithout2fa}</strong><small className="muted">{t('superAdmins')}: {d.security.superAdmins}</small></div>
+              <div className="card stat"><small>{t('superAdmins')}</small><strong>{d.security.superAdmins}</strong></div>
               <div className="card stat"><small>{t('waitingWork')}</small><strong>{d.waiting.pendingPayments + d.waiting.pendingApprovals}</strong><small className="muted">{t('pendingConfirm')}: {d.waiting.pendingPayments} · {t('approvalsNav')}: {d.waiting.pendingApprovals} · {t('commissionsNav')}: {d.waiting.dueCommissions}</small></div>
             </div>
             <section className="card">

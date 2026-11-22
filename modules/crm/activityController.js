@@ -153,6 +153,8 @@ async function assertTaskAssignee(req, assignee) {
     throw new HttpError(403, 'لا يمكنك إسناد مهام لهذا الموظف. / You cannot assign tasks to this employee.');
 }
 
+exports._assertTaskAssignee = assertTaskAssignee;
+
 exports.createTask = async (req, res) => {
     const title = str(req.body.title, 200);
     if (!title) throw new HttpError(400, 'عنوان المهمة مطلوب. / A title is required.');

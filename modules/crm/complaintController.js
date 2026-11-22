@@ -24,6 +24,13 @@ async function customerFiles(userId) {
     return (await Customer.find({ user: userId }).select('_id owner team customerNo nameAr').lean());
 }
 
+// A complaint is handed only to an active member of staff (never a customer or a closed account)
+async function assertStaff(id) {
+    if (!id) return;
+    const u = await User.findById(id).select('status role').lean();
+    if (!u || u.status === 'disabled' || !P.isStaffRole(u.role)) throw new HttpError(400, 'الموظف غير نشط. / The employee is not active.');
+}
+
 exports.list = async (req, res) => {
     const { limit, page, skip } = paging(req.query);
     let base;
@@ -62,6 +69,7 @@ exports.create = async (req, res) => {
     }
     // Complaints go to the customer's responsible employee unless someone else is chosen
     const assignee = (req.user.role !== 'customer' && oid(req.body.assignee)) || customer.owner || null;
+    if (req.user.role !== 'customer') await assertStaff(oid(req.body.assignee));
     const { number } = await nextNumber('complaint');
     const priority = ['low', 'normal', 'high', 'urgent'].includes(req.body.priority) ? req.body.priority : 'normal';
     const c = await Complaint.create({
@@ -110,6 +118,7 @@ exports.update = async (req, res) => {
     if (['low', 'normal', 'high', 'urgent'].includes(req.body.priority)) c.priority = req.body.priority;
     if (req.body.assignee !== undefined && String(req.body.assignee || '') !== String(c.assignee || '')) {
         const to = oid(req.body.assignee);
+        await assertStaff(to);
         changes.assignee = { from: c.assignee ? String(c.assignee) : null, to: to ? String(to) : null };
         c.assignee = to;
         c.team = to ? await teamOf(to) : c.team;

@@ -102,7 +102,7 @@ export default function Dashboard() {
   const { me, can } = useAuth();
   const { t, label, lang } = useI18n();
   const state = useLoad('/api/v2/dashboard');
-  const { user, security } = me;
+  const { user } = me;
   const level = user.level || 'employee';
   // The owner's home is the full analytics of the academy
   if (level === 'owner') return <OwnerHome />;
@@ -115,9 +115,6 @@ export default function Dashboard() {
           <p className="muted" style={{ margin: 0 }}>{t('welcome')}{lang === 'ar' ? '، ' : ', '}{user.name.split(' ')[0]} · {label(user.roleLabel)}{user.isPrimaryOwner ? <> · <Pill tone="gold">{t('dbPrimaryOwner')}</Pill></> : null}</p>
         </div>
       </div>
-      {!security.twoFactorEnabled && user.isStaff && (
-        <div className="alert alert--warn">{t('twoFactor')}: {t('twoFactorOff')} — <Link to="/security">{t('enable')}</Link></div>
-      )}
       {can('payments.view', 'all') && <FinanceToday />}
       {can('attendance.view', 'team') && <AttendanceToday />}
       {level === 'employee' && can('attendance.view') && <MyAttendance />}

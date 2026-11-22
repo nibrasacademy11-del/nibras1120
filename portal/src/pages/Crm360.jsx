@@ -137,6 +137,7 @@ export function BulkActions({ ids, onDone }) {
 
 function BulkTask({ ids, onClose, onDone }) {
   const { t } = useI18n();
+  const { me, can } = useAuth();
   const [f, setF] = useState({ title: '', dueAt: '', assignee: '', priority: 'normal' });
   const [result, setResult] = useState(null);
   const { busy, error, run } = useAction();
@@ -152,7 +153,7 @@ function BulkTask({ ids, onClose, onDone }) {
         <form className="stack" onSubmit={submit}>
           <Field label={`${t('title')} *`}><input required value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder={t('baTaskHint')} /></Field>
           <Field label={t('dueAt')}><input type="date" value={f.dueAt} onChange={(e) => setF({ ...f, dueAt: e.target.value })} /></Field>
-          <Field label={t('assignee')} hint={t('baOwnerHint')}><StaffSelect value={f.assignee} onChange={(v) => setF({ ...f, assignee: v })} allowEmpty /></Field>
+          <Field label={t('assignee')} hint={t('baOwnerHint')}><StaffSelect value={f.assignee} onChange={(v) => setF({ ...f, assignee: v })} allowEmpty teamIds={can('tasks.create', 'all') ? undefined : can('tasks.create', 'team') ? (me.user.teamIds || []) : []} meId={me.user.id} /></Field>
           <ErrorBox error={error} />
           <div className="row"><button className="btn btn--primary" disabled={busy}>{t('save')}</button><button type="button" className="btn btn--ghost" onClick={onClose}>{t('cancel')}</button></div>
         </form>

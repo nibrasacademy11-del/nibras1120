@@ -42,6 +42,8 @@ exports.me = async (req, res) => {
             // owner / admin / manager / employee / customer: decides the home page
             level: roleLevel(req.user.role),
             isPrimaryOwner: !!user.isPrimaryOwner,
+            // the teams this person leads or works in: a team leader assigns work only inside them
+            teamIds: req.user.teamIds || [],
             createdAt: user.createdAt,
             lastLoginAt: user.lastLoginAt
         },

@@ -99,8 +99,10 @@ export function useStaff() {
   return staff;
 }
 
-export function StaffSelect({ value, onChange, allowEmpty, exclude = [], required }) {
-  const staff = useStaff();
+// teamIds: when given, only people in those teams (and me) are offered: a team leader's own team
+export function StaffSelect({ value, onChange, allowEmpty, exclude = [], required, teamIds, meId }) {
+  const all = useStaff();
+  const staff = teamIds ? all.filter((s) => s.id === meId || s.id === value || (s.team && teamIds.includes(String(s.team)))) : all;
   const { t, lang } = useI18n();
   return (
     <select value={value || ''} onChange={(e) => onChange(e.target.value)} required={required}>

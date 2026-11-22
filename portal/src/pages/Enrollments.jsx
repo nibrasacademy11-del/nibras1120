@@ -158,6 +158,7 @@ function EditEnrollment({ e, onClose, onSaved }) {
 export function EnrollmentDetail() {
   const { id } = useParams();
   const { t, en, label, fmtDay } = useI18n();
+  const { can } = useAuth();
   const state = useLoad(`/api/v2/enrollments/${id}`, [id]);
   const [editing, setEditing] = useState(false);
   const sync = () => api(`/api/v2/enrollments/${id}/sync-modules`, { method: 'POST', body: {} }).then(state.reload);
@@ -200,7 +201,7 @@ export function EnrollmentDetail() {
               <ol className="module-list">{e.modules.map((m) => <ModuleCard key={m.module} e={e} m={m} onChanged={state.reload} />)}</ol>
             )}
           </section>
-          <SplitEditor enrollmentId={e._id} />
+          {can('commissions.view', 'all') && <SplitEditor enrollmentId={e._id} />}
           {editing && <EditEnrollment e={e} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); state.reload(); }} />}
         </>
       )}
