@@ -383,6 +383,8 @@ exports.requestVoid = async (req, res) => {
     if (p.status !== 'confirmed') throw new HttpError(400, 'يمكن إلغاء الدفعات المؤكدة فقط. / Only confirmed payments can be voided.');
     if (p.refundedAmount > 0) throw new HttpError(409, 'على الدفعة استرداد؛ لا يمكن إلغاؤها. / The payment has refunds and cannot be voided.');
     if (await F.Approval.exists({ 'target.id': p._id, type: 'void_payment', status: 'pending' })) throw new HttpError(409, 'يوجد طلب إلغاء قيد الانتظار. / A void request is already pending.');
+    // (24 Nov 2026) a refund waiting for approval and a void of the same payment would pay the money back twice
+    if (await F.Refund.exists({ payment: p._id, status: 'pending' })) throw new HttpError(409, 'على الدفعة طلب استرداد قيد الانتظار؛ قرّر فيه أولاً. / A refund of this payment is waiting; decide it first.', 'REFUND_PENDING');
     const reason = str(req.body.reason);
     if (!reason) throw new HttpError(400, 'السبب مطلوب. / A reason is required.', 'REASON_REQUIRED');
     const a = await requestApproval(req, { type: 'void_payment', target: { kind: 'payment', id: p._id, no: p.receiptNo }, customer: p.customer._id, summary: `${p.receiptNo}: ${p.amount} ${p.currency}`, amount: p.amount, currency: p.currency, reason });
@@ -397,6 +399,7 @@ exports.requestRefund = async (req, res) => {
     const { amount, dec } = await amountFor(p.currency, req.body.amount);
     const pending = await F.Refund.aggregate([{ $match: { payment: p._id, status: 'pending' } }, { $group: { _id: null, v: { $sum: '$amount' } } }]);
     const available = M.round(p.amount - p.refundedAmount - (pending[0]?.v || 0), dec);
+    if (await F.Approval.exists({ 'target.id': p._id, type: 'void_payment', status: 'pending' })) throw new HttpError(409, 'على الدفعة طلب إلغاء قيد الانتظار. / A void of this payment is waiting.', 'VOID_PENDING');
     if (amount > available) throw new HttpError(400, `الحد الأقصى المتاح للاسترداد ${available} ${p.currency}. / At most ${available} ${p.currency} can be refunded.`, 'TOO_MUCH');
     const reason = str(req.body.reason);
     if (!reason) throw new HttpError(400, 'سبب الاسترداد مطلوب. / A reason is required.', 'REASON_REQUIRED');
@@ -459,6 +462,11 @@ exports.decideApproval = async (req, res) => {
             if (approve) {
                 await L.assertOpenPeriod(today);
                 const payment = await F.Payment.findById(refund.payment).session(session);
+                // checked again when paying: the payment may have changed since the request
+                const left = M.round(payment.amount - payment.refundedAmount, 3);
+                if (payment.status !== 'confirmed' || refund.status !== 'pending' || refund.amount > left) {
+                    throw new HttpError(409, 'الدفعة اتغيرت بعد طلب الاسترداد (اتلغت أو اترد منها). ارفض الطلب. / The payment changed after the refund was requested; reject the request.', 'PAYMENT_CHANGED');
+                }
                 refund.status = 'paid';
                 refund.paidAt = today;
                 refund.period = M.periodKey(today);
@@ -475,7 +483,7 @@ exports.decideApproval = async (req, res) => {
         if (a.type === 'void_payment' && approve) {
             await L.assertOpenPeriod(today);
             const payment = await F.Payment.findById(a.target.id).session(session);
-            if (payment.status !== 'confirmed' || payment.refundedAmount > 0) throw new HttpError(409, 'لا يمكن إلغاء الدفعة الآن. / The payment can no longer be voided.');
+            if (payment.status !== 'confirmed' || payment.refundedAmount > 0 || await F.Refund.exists({ payment: payment._id, status: 'pending' }).session(session)) throw new HttpError(409, 'لا يمكن إلغاء الدفعة الآن. / The payment can no longer be voided.');
             payment.status = 'voided';
             payment.voidReason = a.reason;
             payment.voidedBy = req.user.id;

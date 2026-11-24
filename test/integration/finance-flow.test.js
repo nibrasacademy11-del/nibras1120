@@ -141,6 +141,21 @@ test('finance flow', { skip }, async (t) => {
             assert.equal((await e('POST', `/api/v2/payments/${pay._id}/void`, { reason: 'x' })).status, 409, 'refunded payments are not voided');
         });
 
+        await t.test('a refund and a void never both take the same money back', async () => {
+            const p2 = (await f('POST', '/api/v2/payments', { customer: customer.id, account: usd._id, method: 'cash', amount: 50 })).data.item;
+            assert.equal(p2.status, 'confirmed');
+            const ref = await e('POST', `/api/v2/payments/${p2._id}/refunds`, { amount: 50, reason: 'changed mind' });
+            assert.equal(ref.status, 201);
+            assert.equal((await e('POST', `/api/v2/payments/${p2._id}/void`, { reason: 'wrong' })).data.code, 'REFUND_PENDING');
+            await f('POST', `/api/v2/approvals/${ref.data.approval._id}/decide`, { decision: 'reject', note: 'no', __v: ref.data.approval.__v });
+            const v = await e('POST', `/api/v2/payments/${p2._id}/void`, { reason: 'wrong' });
+            assert.equal(v.status, 201);
+            assert.equal((await e('POST', `/api/v2/payments/${p2._id}/refunds`, { amount: 10, reason: 'x' })).data.code, 'VOID_PENDING');
+            await f('POST', `/api/v2/approvals/${v.data.approval._id}/decide`, { decision: 'approve', __v: v.data.approval.__v });
+            const accts = (await f('GET', '/api/v2/finance/accounts')).data.items;
+            assert.equal(accts.find((a) => a._id === usd._id).balance, 300, 'the 50 came in and went out once');
+        });
+
         await t.test('records cannot be deleted or rewritten', async () => {
             await assert.rejects(F.Payment.deleteOne({ _id: pay._id }));
             await assert.rejects(F.Payment.updateOne({ _id: pay._id }, { amount: 1 }));

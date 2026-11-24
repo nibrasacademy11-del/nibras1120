@@ -4,7 +4,6 @@ const crypto = require('crypto');
 const { ROLES, LEGACY_ROLES, normalizeRole, isStaffRole } = require('../lib/permissions');
 const sessions = require('../lib/sessions');
 const audit = require('../lib/audit');
-const { checkSecondFactor } = require('../lib/twoFactor');
 const intake = require('../modules/crm/intake');
 const zones = require('../lib/zones');
 const owner = require('../lib/owner');
@@ -182,49 +181,6 @@ exports.login = async (req, res) => {
         await finishLogin(req, res, user, { twoFactor: false });
     } catch (error) {
         console.error('Login error:', error);
-        res.status(500).json({ message: 'Server error during login.' });
-    }
-};
-
-// Second step of a two-factor sign-in: the password step left a 5-minute challenge cookie
-exports.loginTwoFactor = async (req, res) => {
-    try {
-        const challenge = sessions.readChallenge(req);
-        if (!challenge) {
-            return res.status(401).json({
-                message: 'انتهت مهلة التحقق، سجل الدخول مرة أخرى. / The sign-in expired, please start again.',
-                code: 'CHALLENGE_EXPIRED'
-            });
-        }
-        const user = await User.findById(challenge.id);
-        if (!user || (user.tokenVersion || 0) !== (challenge.tv || 0) || user.status === 'disabled') {
-            sessions.clearChallenge(res);
-            return res.status(401).json({ message: 'Unauthorized.' });
-        }
-        if (await sessions.isLocked(user.email)) {
-            sessions.clearChallenge(res);
-            return res.status(429).json({ message: LOCKED_MESSAGE, code: 'LOCKED' });
-        }
-
-        const method = checkSecondFactor(user, req.body.code);
-        if (!method) {
-            await sessions.logAttempt(req, { email: user.email, user, success: false, reason: '2fa_failed' });
-            return res.status(401).json({ message: 'رمز التحقق غير صحيح. / The code is not correct.', code: 'BAD_CODE' });
-        }
-
-        sessions.clearChallenge(res);
-        if (method === 'recovery') {
-            await audit.record(req, {
-                actor: { id: user._id, name: user.name, role: user.role },
-                action: 'auth.recovery_code_used',
-                resource: 'users',
-                resourceId: user._id,
-                summary: `Recovery code used, ${user.twoFactor.recoveryCodes.length} left`
-            });
-        }
-        await finishLogin(req, res, user, { twoFactor: true });
-    } catch (error) {
-        console.error('Two-factor login error:', error);
         res.status(500).json({ message: 'Server error during login.' });
     }
 };

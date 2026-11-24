@@ -13,7 +13,6 @@ const officeLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 200, message: t
 
 router.post('/register', officeLimiter, authLimiter, authController.register);
 router.post('/login', officeLimiter, authLimiter, authController.login);
-router.post('/login/2fa', officeLimiter, authController.loginTwoFactor);
 router.post('/logout', authController.logout);
 router.post('/forgot-password', officeLimiter, authLimiter, authController.forgotPassword);
 router.post('/reset-password', officeLimiter, authController.resetPassword);
