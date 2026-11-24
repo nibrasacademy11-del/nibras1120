@@ -413,6 +413,12 @@ function initPublicAuth(isEN) {
                     window.location.href = '/portal/';
                     return;
                 }
+                // Staff go straight into their portal, already signed in
+                if (data.redirect) {
+                    showToast(isEN ? 'Signed in. Opening the academy dashboard…' : 'تم تسجيل الدخول. جاري فتح لوحة الأكاديمية…');
+                    window.location.href = data.redirect;
+                    return;
+                }
                 showToast(isEN ? 'Login successful.' : 'تم تسجيل الدخول بنجاح.');
                 if (data.user && data.user.name) {
                     localStorage.setItem('nibras_user_name', data.user.name);
@@ -594,7 +600,7 @@ window.logout = async () => {
 // Signed in: the header shows the customer's initial and first name, opening their profile.
 // Staff accounts see the way into the management portal.
 async function updateNavAuth(isEN) {
-    if (!localStorage.getItem('nibras_user_name')) return;
+    if (!localStorage.getItem('nibras_user_name')) return showStaffDashboardLink(isEN);
     let me;
     try {
         me = await apiFetch('/api/auth/me');
@@ -628,6 +634,23 @@ async function updateNavAuth(isEN) {
     // Never overwrite a language switcher
     if (navAuth && !navAuth.querySelector('.lang-switch-btn') && !navAuth.classList.contains('lang-switch-btn')) navAuth.innerHTML = desktop;
     if (mobileNavAuth && !mobileNavAuth.querySelector('.lang-switch-btn') && !mobileNavAuth.classList.contains('lang-switch-btn')) mobileNavAuth.innerHTML = mobile;
+}
+
+// A browser signed in to the staff portal sees "Dashboard" where "Sign in" was (25 Nov 2026)
+async function showStaffDashboardLink(isEN) {
+    let s;
+    try {
+        s = await apiFetch('/api/auth/staff-session');
+    } catch (e) {
+        return;
+    }
+    if (!s || !s.signedIn || !/^https?:\/\//.test(String(s.url || ''))) return;
+    const title = isEN ? 'Dashboard' : 'لوحة التحكم';
+    const href = esc(s.url);
+    const navAuth = document.getElementById('navAuth');
+    if (navAuth) navAuth.innerHTML = `<a href="${href}" class="nav-btn nav-btn--admin"><i class="fas fa-gauge-high"></i> ${title}</a>`;
+    const mobileNavAuth = document.getElementById('mobileNavAuth');
+    if (mobileNavAuth) mobileNavAuth.innerHTML = `<a href="${href}" class="mobile-btn"><i class="fas fa-gauge-high"></i> ${title}</a>`;
 }
 
 function showToast(message, isError = false) {

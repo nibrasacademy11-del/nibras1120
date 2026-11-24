@@ -122,10 +122,16 @@ exports.register = async (req, res) => {
     }
 };
 
+// A staff member who signs in on the website goes straight into the staff portal, already signed
+// in (25 Nov 2026): the staff cookie is shared with staff.* (STAFF_COOKIE_DOMAIN), so the session
+// started here is the one the portal reads. Without a shared cookie they are told where to go.
+const signsInForStaff = (req, user) => zones.zoneOf(req) === 'site' && isStaffRole(user.role) && !!zones.cookieDomain('staff');
+
 async function finishLogin(req, res, user, { twoFactor }) {
-    const wrong = wrongPlace(req, user);
+    const forStaff = signsInForStaff(req, user);
+    const wrong = forStaff ? null : wrongPlace(req, user);
     if (wrong) return res.status(wrong.status).json(wrong.body);
-    await sessions.startSession(req, res, user, { twoFactor });
+    await sessions.startSession(req, res, user, { twoFactor, ...(forStaff ? { zone: 'staff' } : {}) });
     user.lastLoginAt = new Date();
     await user.save();
     await sessions.logAttempt(req, { email: user.email, user, success: true, reason: 'ok' });
@@ -138,8 +144,23 @@ async function finishLogin(req, res, user, { twoFactor }) {
             summary: twoFactor ? 'Signed in with two-factor' : 'Signed in'
         });
     }
-    res.json({ message: 'Login successful.', user: publicUser(user) });
+    res.json({ message: 'Login successful.', user: publicUser(user), ...(forStaff ? { redirect: `${zones.urls(req).staff}/portal/` } : {}) });
 }
+
+// The website's header asks whether this browser is signed in to the staff portal, to show the
+// way back to it instead of "sign in". Only the name and the address are answered.
+exports.staffSession = async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const token = req.cookies && req.cookies[zones.cookieName('staff')];
+    if (!token || zones.zoneOf(req) !== 'site') return res.json({ signedIn: false });
+    try {
+        const u = await require('../middleware/auth').userFromToken(token);
+        if (!u || !u.isStaff) return res.json({ signedIn: false });
+        res.json({ signedIn: true, name: u.name, url: `${zones.urls(req).staff}/portal/` });
+    } catch (e) {
+        res.json({ signedIn: false });
+    }
+};
 
 exports.login = async (req, res) => {
     try {
@@ -171,7 +192,7 @@ exports.login = async (req, res) => {
             return res.status(403).json({ message: 'هذا الحساب معطل. يرجى التواصل مع الإدارة. / This account is disabled.', code: 'DISABLED' });
         }
 
-        const wrong = wrongPlace(req, user);
+        const wrong = signsInForStaff(req, user) ? null : wrongPlace(req, user);
         if (wrong) {
             await sessions.logAttempt(req, { email: normalizedEmail, user, success: false, reason: 'wrong_portal' });
             return res.status(wrong.status).json(wrong.body);

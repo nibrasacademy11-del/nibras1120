@@ -22,6 +22,7 @@ const resendLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 5, message: too
 router.post('/resend-verification', authRequired, officeLimiter, resendLimiter, authController.resendVerification);
 router.get('/me', authRequired, authController.getMe);
 router.get('/zone', authController.getZone);
+router.get('/staff-session', authController.staffSession);
 router.get('/profile', authRequired, authController.getUserProfile);
 router.get('/users', authRequired, adminRequired, authController.getAllUsers);
 router.get('/users/:id', authRequired, adminRequired, validId(), authController.getSingleUser);
