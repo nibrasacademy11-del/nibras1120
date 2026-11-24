@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useI18n } from '../i18n.jsx';
-import { EnumSelect, ErrorBox, Field, Loading, Modal, Pager, Pill, StaffSelect, useAction, useLoad, useStaff } from '../components/ui.jsx';
+import { EnumSelect, ErrorBox, Field, Loading, Modal, Pager, Pill, StaffSelect, useAction, useLoad, useStaff, useTyped } from '../components/ui.jsx';
 import CountrySelect from '../components/CountrySelect.jsx';
 import { ProfileRequestsBanner } from './ProfileRequests.jsx';
 import { rulesOk } from '../rules.js';
@@ -166,7 +166,7 @@ function StaffMulti({ value, onChange }) {
 // The flexible search (21 Nov 2026): every customer, found even when what is typed is a little
 // off; each result says whether it matches exactly or is close. A file the searcher cannot open
 // shows the name, the number and who the customer is with, and asks for access from the file.
-function SmartSearch() {
+export function SmartSearch() {
   const { t } = useI18n();
   const navigate = useNavigate();
   const [q, setQ] = useState('');
@@ -220,6 +220,7 @@ export default function Customers() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState(params.get('q') || '');
+  useTyped(q, (v) => { if (v !== (params.get('q') || '')) setParam('q', v); });
   const [creating, setCreating] = useState(false);
   const [selected, setSelected] = useState([]);
   const page = parseInt(params.get('page') || '1', 10);

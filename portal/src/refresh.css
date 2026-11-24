@@ -1490,3 +1490,16 @@ input[aria-invalid="true"] { border-color: #b42318 !important; box-shadow: 0 0 0
 .bundle-form { display: flex; flex-direction: column; align-items: stretch; gap: 16px; max-width: none; margin-top: 0; }
 .bundle-form > .card, .bundle-form > .row { width: 100%; margin: 0; }
 .bundle-quick select { width: auto; min-width: 160px; }
+
+/* picking a person from a search while typing (24 Nov 2026) */
+.pick-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 360px; overflow: auto; }
+.pick-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--card, #fff); }
+.join-invites { border-color: var(--gold, #b98a35); background: linear-gradient(180deg, #fff, #fbf3e3); }
+
+/* the employee picker you can type in (24 Nov 2026) */
+.combo { position: relative; }
+.combo input { width: 100%; }
+.combo__list { position: absolute; inset-inline: 0; top: calc(100% + 4px); z-index: 50; margin: 0; padding: 4px; list-style: none; max-height: 260px; overflow: auto; background: var(--card, #fff); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 12px 30px rgba(0,0,0,.12); }
+.combo__list li { padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+.combo__list li.hi { background: rgba(185,138,53,.14); }
+.combo__list li.on { font-weight: 700; color: var(--wine, #5a020e); }

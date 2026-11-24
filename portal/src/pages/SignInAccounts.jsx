@@ -7,7 +7,7 @@ import { Link } from 'react-router-dom';
 import { api, pickMessage } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useI18n } from '../i18n.jsx';
-import { Loading, Modal, Pager, Pill, useLoad } from '../components/ui.jsx';
+import { Loading, Modal, Pager, Pill, useLoad, useTyped } from '../components/ui.jsx';
 
 const ROLES = ['super_admin', 'assistant', 'team_leader', 'employee', 'customer'];
 
@@ -60,6 +60,7 @@ export default function SignInAccounts() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const state = useLoad(`/api/v2/accounts?page=${page}&kind=${kind}&q=${encodeURIComponent(search)}`, [kind]);
+  useTyped(q, (v) => { setPage(1); setSearch(v); });
   const team = kind === 'staff';
   const [edit, setEdit] = useState(null);
   const [done, setDone] = useState(null);

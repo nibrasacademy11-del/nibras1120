@@ -13,7 +13,6 @@ const { HttpError, paging } = require('../../lib/http');
 const { isStaffRole } = require('../../lib/permissions');
 
 const CUSTOMER_ROLES = ['customer', 'student', 'user'];
-const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // Easy to read aloud on the phone: no 0/O, 1/l/I
 const ALPHABET = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -29,7 +28,7 @@ exports.list = async (req, res) => {
     const filter = { role: { $in: CUSTOMER_ROLES } };
     const q = String(req.query.q || '').trim().slice(0, 80);
     if (q) {
-        const re = new RegExp(escape(q), 'i');
+        const re = require('../../lib/looseMatch').looseRx(q);
         const linked = await Customer.find({ customerNo: re, user: { $ne: null } }).select('user').limit(50).lean();
         filter.$or = [{ name: re }, { email: re }, { phone: re }, { _id: { $in: linked.map((c) => c.user) } }];
     }

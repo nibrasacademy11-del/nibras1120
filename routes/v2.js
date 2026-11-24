@@ -30,6 +30,7 @@ const hub = require('../modules/finance/hubController');
 const crm360 = require('../modules/crm/crm360');
 const payroll = require('../modules/hr/payrollController');
 const invitations = require('../modules/hr/invitationController');
+const joins = require('../modules/hr/joinController');
 const reviews = require('../modules/hr/reviewController');
 const insights = require('../modules/reports/insightsController');
 const profiles = require('../modules/crm/profileController');
@@ -361,6 +362,14 @@ router.post('/team-invitations/:id/resend', validId(), can('teams.invite', 'team
 router.post('/team-invitations/:id/cancel', validId(), can('teams.invite', 'team'), handle(invitations.cancel));
 router.post('/team-invitations/:id/approve', validId(), all('teams.assign'), handle(invitations.approve));
 router.post('/team-invitations/:id/decline', validId(), all('teams.assign'), handle(invitations.decline));
+// an employee already on the staff, in no team, asked to join (they accept or reject it themselves)
+router.get('/team-join-requests/available', can('teams.invite', 'team'), rateLimit({ windowMs: 60 * 1000, max: 120, message: tooMany, keyBy: 'user' }), handle(joins.available));
+router.get('/team-join-requests', can('teams.invite', 'team'), handle(joins.list));
+router.post('/team-join-requests', can('teams.invite', 'team'), rateLimit({ windowMs: 60 * 60 * 1000, max: 40, message: tooMany, keyBy: 'user' }), handle(joins.create));
+router.post('/team-join-requests/:id/cancel', validId(), can('teams.invite', 'team'), handle(joins.cancel));
+router.get('/me/team-join-requests', staffOnly, handle(joins.mine));
+router.post('/me/team-join-requests/:id/accept', validId(), staffOnly, handle(joins.accept));
+router.post('/me/team-join-requests/:id/reject', validId(), staffOnly, handle(joins.reject));
 
 // ---- payroll: salaries, advances, the monthly sheet, payslips ----
 router.get('/payroll/mine', can('payroll.view'), handle(payroll.myPayslips));

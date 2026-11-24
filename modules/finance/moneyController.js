@@ -253,7 +253,7 @@ exports.listPayments = async (req, res) => {
     const from = parseDate(q.from);
     const to = parseDate(q.to);
     if (from || to) and.push({ paidAt: { ...(from ? { $gte: from } : {}), ...(to ? { $lte: new Date(to.getTime() + 864e5 - 1) } : {}) } });
-    if (q.q) and.push({ receiptNo: String(q.q).toUpperCase().trim() });
+    if (q.q) and.push({ receiptNo: require('../../lib/looseMatch').looseRx(String(q.q), 40) });
     const filter = { $and: and };
     const [items, total, totals] = await Promise.all([
         F.Payment.find(filter).populate(PAY_POP).sort({ paidAt: -1, createdAt: -1 }).skip(skip).limit(limit).lean(),

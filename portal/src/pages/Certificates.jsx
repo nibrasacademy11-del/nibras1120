@@ -4,7 +4,7 @@ import QRCode from 'qrcode';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useI18n } from '../i18n.jsx';
-import { ErrorBox, Field, Loading, Modal, Pager, Pill, useAction, useLoad } from '../components/ui.jsx';
+import { ErrorBox, Field, Loading, Modal, Pager, Pill, useAction, useLoad, useTyped } from '../components/ui.jsx';
 import { owed } from './GroupCertificates.jsx';
 import { loadCertKit } from '../certKit.js';
 import { rulesOk } from '../rules.js';
@@ -291,6 +291,8 @@ export default function Certificates() {
   const navigate = useNavigate();
   const [tab, setTab] = useState('issued');
   const [filter, setFilter] = useState({ q: '', status: '', delivery: '', page: 1 });
+  const [typed, setTyped] = useState('');
+  useTyped(typed, (v) => setFilter((f) => ({ ...f, q: v, page: 1 })));
   const q = new URLSearchParams({ page: String(filter.page), limit: '50' });
   if (filter.q) q.set('q', filter.q);
   if (filter.status) q.set('status', filter.status);
@@ -305,7 +307,7 @@ export default function Certificates() {
       {tab === 'issued' && (
         <>
           <div className="card filters">
-            <Field label={t('search')}><input value={filter.q} onChange={(e) => setFilter({ ...filter, q: e.target.value, page: 1 })} placeholder="NC-0000001" /></Field>
+            <Field label={t('search')}><input type="search" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={t('ct_searchHint')} /></Field>
             <Field label={t('status')}><select value={filter.status} onChange={(e) => setFilter({ ...filter, status: e.target.value, page: 1 })}><option value="">{t('all')}</option>{['Valid', 'Suspended', 'Cancelled', 'Expired', 'Replaced'].map((s) => <option key={s} value={s}>{t(`cs_${s}`)}</option>)}</select></Field>
             <Field label={t('cdDelivery')}><select value={filter.delivery} onChange={(e) => setFilter({ ...filter, delivery: e.target.value, page: 1 })}>{['', 'not_emailed', 'paper_pending', 'paper_ready'].map((s) => <option key={s} value={s}>{t(`dlv_${s || 'all'}`)}</option>)}</select></Field>
           </div>

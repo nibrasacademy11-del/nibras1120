@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useI18n } from '../i18n.jsx';
-import { ErrorBox, Field, Loading, Modal, Pager, Pill, useAction, useLoad } from '../components/ui.jsx';
+import { ErrorBox, Field, Loading, Modal, Pager, Pill, useAction, useLoad, useTyped } from '../components/ui.jsx';
 import { ProgramForm } from './Website.jsx';
 import { LectureForm } from './Groups.jsx';
 
@@ -65,6 +65,7 @@ export default function Programs() {
   const navigate = useNavigate();
   const [q, setQ] = useState('');
   const [query, setQuery] = useState({ q: '', type: '', page: 1 });
+  useTyped(q, (v) => setQuery((x) => ({ ...x, q: v, page: 1 })));
   const params = new URLSearchParams({ page: String(query.page), limit: '100' });
   if (query.q) params.set('q', query.q);
   if (query.type) params.set('type', query.type);

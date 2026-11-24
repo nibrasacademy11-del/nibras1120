@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, pickMessage } from '../api.js';
 import { useI18n } from '../i18n.jsx';
-import { Loading, Modal, Pager, Pill, useLoad } from '../components/ui.jsx';
+import { Loading, Modal, Pager, Pill, useLoad, useTyped } from '../components/ui.jsx';
 
 // The customer's website account inside their file: confirmed email, last sign-in, and a
 // temporary password when they forgot theirs (16 Nov 2026)
@@ -81,6 +81,7 @@ export default function CustomerAccounts() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const state = useLoad(`/api/v2/customer-accounts?page=${page}&q=${encodeURIComponent(search)}`);
+  useTyped(q, (v) => { setPage(1); setSearch(v); });
   const [ask, setAsk] = useState(null);
   const [done, setDone] = useState(null);
   const [busy, setBusy] = useState(false);

@@ -17,6 +17,51 @@ export function useLoad(path, deps = []) {
   return { ...state, reload: load };
 }
 
+// Search while typing (24 Nov 2026): waits a quarter of a second after the last key, needs
+// `min` letters or digits, and drops answers that arrive after a newer search started.
+// pathFor(text) gives the API path for what was typed.
+export function useLiveSearch(pathFor, { min = 2, delay = 250 } = {}) {
+  const { lang } = useI18n();
+  const [q, setQ] = useState('');
+  const [state, setState] = useState({ items: null, loading: false, error: '' });
+  const [tick, setTick] = useState(0);
+  const seq = useRef(0);
+  const text = q.trim();
+  const enough = text.replace(/\s/g, '').length >= min;
+  useEffect(() => {
+    const my = ++seq.current;
+    if (!enough) { setState({ items: null, loading: false, error: '' }); return undefined; }
+    setState((s) => ({ ...s, loading: true }));
+    const timer = setTimeout(() => {
+      api(pathFor(text))
+        .then((d) => { if (my === seq.current) setState({ items: d.items || [], loading: false, error: '', data: d }); })
+        .catch((e) => { if (my === seq.current) setState({ items: [], loading: false, error: pickMessage(e.message, lang) }); });
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [text, enough, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { q, setQ, enough, ...state, reload: () => setTick((n) => n + 1) };
+}
+
+// Calls fn(text) a quarter of a second after the person stops typing (not on the first render)
+export function useTyped(value, fn, delay = 250) {
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return undefined; }
+    const timer = setTimeout(() => fn(String(value || '').trim()), delay);
+    return () => clearTimeout(timer);
+  }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+// The same spelling rules as the server (lib/looseMatch): أ إ آ ا, ة ه, ى ي, ؤ و, ئ ي, Arabic digits
+export function loose(s) {
+  return String(s || '').toLowerCase()
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06F0))
+    .replace(/[ً-ٰٟـ]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/[ىئ]/g, 'ي').replace(/ؤ/g, 'و')
+    .replace(/\s+/g, ' ').trim();
+}
+// Words typed in any order, each found in the text (a part of a word is enough)
+export const looseHas = (text, typed) => { const h = loose(text); return loose(typed).split(' ').filter(Boolean).every((w) => h.includes(w)); };
+
 // Runs a form action with a busy flag and a translated error
 export function useAction() {
   const { lang } = useI18n();
@@ -100,17 +145,49 @@ export function useStaff() {
 }
 
 // teamIds: when given, only people in those teams (and me) are offered: a team leader's own team
+// An employee picker you can type in (24 Nov 2026): the list narrows while typing (name in Arabic
+// or English, any spelling), arrows and Enter pick, Escape closes. teamIds: only people in those
+// teams (and me) are offered, a team leader's own team.
 export function StaffSelect({ value, onChange, allowEmpty, exclude = [], required, teamIds, meId }) {
   const all = useStaff();
-  const staff = teamIds ? all.filter((s) => s.id === meId || s.id === value || (s.team && teamIds.includes(String(s.team)))) : all;
   const { t, lang } = useI18n();
+  const staff = (teamIds ? all.filter((s) => s.id === meId || s.id === value || (s.team && teamIds.includes(String(s.team)))) : all).filter((s) => !exclude.includes(s.id));
+  const nameOf = (s) => (lang === 'en' && s.nameEn ? s.nameEn : s.name);
+  const chosen = staff.find((s) => s.id === value) || all.find((s) => s.id === value);
+  const [text, setText] = useState(null); // null: not typing, the chosen name shows
+  const [open, setOpen] = useState(false);
+  const [hi, setHi] = useState(0);
+  const box = useRef(null);
+  const shown = (text ? staff.filter((s) => looseHas(`${s.name} ${s.nameEn || ''}`, text)) : staff).slice(0, 50);
+  const pick = (id) => { onChange(id); setText(null); setOpen(false); };
+  useEffect(() => {
+    const away = (e) => { if (box.current && !box.current.contains(e.target)) { setOpen(false); setText(null); } };
+    document.addEventListener('mousedown', away);
+    return () => document.removeEventListener('mousedown', away);
+  }, []);
+  const key = (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); setHi((h) => Math.min(h + 1, shown.length - 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setHi((h) => Math.max(h - 1, 0)); }
+    else if (e.key === 'Enter' && open) { e.preventDefault(); if (shown[hi]) pick(shown[hi].id); }
+    else if (e.key === 'Escape') { setOpen(false); setText(null); }
+  };
   return (
-    <select value={value || ''} onChange={(e) => onChange(e.target.value)} required={required}>
-      {(allowEmpty || !value) && <option value="">{allowEmpty ? t('none') : '—'}</option>}
-      {staff.filter((s) => !exclude.includes(s.id)).map((s) => (
-        <option key={s.id} value={s.id}>{lang === 'en' && s.nameEn ? s.nameEn : s.name}</option>
-      ))}
-    </select>
+    <div className="combo" ref={box}>
+      <input
+        value={text ?? (chosen ? nameOf(chosen) : '')} placeholder={allowEmpty ? t('none') : t('cb_pick')} autoComplete="off"
+        required={required && !value} onFocus={(e) => { setOpen(true); e.target.select(); }}
+        onChange={(e) => { setText(e.target.value); setOpen(true); setHi(0); }} onKeyDown={key}
+      />
+      {open && (
+        <ul className="combo__list" role="listbox">
+          {allowEmpty && <li role="option" aria-selected={!value} className={!value ? 'on' : ''} onMouseDown={(e) => { e.preventDefault(); pick(''); }}>{t('none')}</li>}
+          {shown.map((s, i) => (
+            <li key={s.id} role="option" aria-selected={s.id === value} className={`${i === hi ? 'hi' : ''}${s.id === value ? ' on' : ''}`} onMouseEnter={() => setHi(i)} onMouseDown={(e) => { e.preventDefault(); pick(s.id); }}>{nameOf(s)}</li>
+          ))}
+          {!shown.length && <li className="muted">{t('noResults')}</li>}
+        </ul>
+      )}
+    </div>
   );
 }
 

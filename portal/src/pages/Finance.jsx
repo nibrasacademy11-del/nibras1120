@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, pickMessage } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useI18n } from '../i18n.jsx';
-import { ErrorBox, Field, Loading, Modal, Pager, Pill, useAction, useLoad } from '../components/ui.jsx';
+import { ErrorBox, Field, Loading, Modal, Pager, Pill, useAction, useLoad, useTyped } from '../components/ui.jsx';
 
 const METHODS = ['cash', 'bank_transfer', 'card', 'wallet', 'gateway', 'cheque', 'other'];
 const TONE = { confirmed: 'ok', paid: 'ok', approved: 'ok', pending: 'gold', voided: 'muted', rejected: 'warn', cancelled: 'muted', active: 'info', overdue: 'warn', partial: 'gold', due: 'info' };
@@ -264,11 +264,13 @@ export default function Payments() {
   for (const k of ['status', 'from', 'to', 'q']) if (filter[k]) q.set(k, filter[k]);
   const state = useLoad(`/api/v2/payments?${q}`);
   const set = (k) => (e) => setFilter({ ...filter, [k]: e.target.value, page: 1 });
+  const [receipt, setReceipt] = useState('');
+  useTyped(receipt, (v) => setFilter((f) => ({ ...f, q: v, page: 1 })));
   return (
     <>
       <h1 className="page-title">{t('paymentsNav')}</h1>
       <div className="card filters">
-        <Field label={t('receiptNo')}><input dir="ltr" value={filter.q} onChange={set('q')} placeholder="RC-0000001" /></Field>
+        <Field label={t('receiptNo')}><input dir="ltr" type="search" value={receipt} onChange={(e) => setReceipt(e.target.value)} placeholder="RC-0000001" /></Field>
         <Field label={t('status')}><select value={filter.status} onChange={set('status')}><option value="">{t('all')}</option>{['pending', 'confirmed', 'voided', 'rejected'].map((s) => <option key={s} value={s}>{en('payStatus', s)}</option>)}</select></Field>
         <Field label={t('from')}><input type="date" value={filter.from} onChange={set('from')} /></Field>
         <Field label={t('to')}><input type="date" value={filter.to} onChange={set('to')} /></Field>

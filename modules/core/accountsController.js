@@ -13,7 +13,6 @@ const P = require('../../lib/permissions');
 const { nextNumber } = require('../../lib/sequence');
 const { HttpError, paging } = require('../../lib/http');
 
-const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const isOwner = (req) => req.user.role === 'super_admin';
 
 exports.list = async (req, res) => {
@@ -21,7 +20,7 @@ exports.list = async (req, res) => {
     const filter = {};
     const q = String(req.query.q || '').trim().slice(0, 80);
     if (q) {
-        const re = new RegExp(escape(q), 'i');
+        const re = require('../../lib/looseMatch').looseRx(q);
         filter.$or = [{ name: re }, { email: re }, { phone: re }];
     }
     const kind = String(req.query.kind || '');

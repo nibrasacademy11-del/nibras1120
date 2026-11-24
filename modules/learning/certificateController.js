@@ -440,7 +440,8 @@ exports.list = async (req, res) => {
     if (oid(q.enrollment)) and.push({ enrollment: oid(q.enrollment) });
     if (q.q) {
         const text = String(q.q).trim().slice(0, 60);
-        and.push({ $or: [{ cert_num: text.toUpperCase() }, { trainee_name: new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') }] });
+        const rx = require('../../lib/looseMatch').looseRx(text, 60);
+        and.push({ $or: [{ cert_num: rx }, { trainee_name: rx }, { nameEn: rx }, { program_name: rx }] });
     }
     const filter = { $and: and };
     const [items, total] = await Promise.all([

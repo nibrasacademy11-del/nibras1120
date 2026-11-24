@@ -21,7 +21,6 @@ const { transferCustomer } = require('./transfer');
 
 const oid = (v) => (v && mongoose.Types.ObjectId.isValid(v) ? new mongoose.Types.ObjectId(String(v)) : null);
 const str = (v, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
-const escapeRx = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const POPULATE = [
     { path: 'owner', select: 'name' },
     { path: 'team', select: 'nameAr nameEn' },
@@ -87,7 +86,14 @@ exports.list = async (req, res) => {
     }
     if (q.q) {
         const text = String(q.q).trim().slice(0, 80);
-        const or = [{ customerNo: text.toUpperCase() }, { nameAr: new RegExp(escapeRx(text), 'i') }, { nameEn: new RegExp(escapeRx(text), 'i') }];
+        const { looseRx, digitsOf } = require('../../lib/looseMatch');
+        const rx = looseRx(text);
+        const or = [{ customerNo: rx }, { previousNumbers: rx }, { nameAr: rx }, { nameEn: rx }, { 'contact.email': rx }];
+        const digits = digitsOf(text);
+        if (digits.length >= 3 && digits.length >= text.replace(/\s/g, '').length * 0.6) {
+            const dx = new RegExp(digits.replace(/^0+/, ''));
+            or.push({ 'contact.phone': dx }, { 'contact.phoneNorm': dx }, { 'contact.whatsapp': dx });
+        }
         const phone = data.normalizePhone(text);
         if (phone.length >= 7) or.push({ 'contact.phoneNorm': phone });
         const email = data.normalizeEmail(text);

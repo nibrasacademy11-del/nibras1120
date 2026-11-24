@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
 import { useI18n } from '../i18n.jsx';
-import { Loading, Pill, useLoad } from '../components/ui.jsx';
+import { api } from '../api.js';
+import { ErrorBox, Loading, Pill, useAction, useLoad } from '../components/ui.jsx';
 import { Amounts } from './Finance.jsx';
 import OwnerHome from './OwnerHome.jsx';
 
@@ -98,6 +99,31 @@ function MyAttendance() {
 
 const TITLES = { owner: 'dbOwnerTitle', admin: 'dbAdminTitle', manager: 'dbManagerTitle', employee: 'dbEmployeeTitle' };
 
+// A team leader asked me to join their team: accept or reject it here
+function JoinInvites() {
+  const { t, fmtDate } = useI18n();
+  const state = useLoad('/api/v2/me/team-join-requests');
+  const { busy, error, run } = useAction();
+  const items = state.data ? state.data.items : [];
+  if (!items.length) return null;
+  const answer = (j, what) => run(async () => { await api(`/api/v2/me/team-join-requests/${j._id}/${what}`, { method: 'POST', body: {} }); state.reload(); if (what === 'accept') window.location.reload(); });
+  return (
+    <section className="card join-invites">
+      <h2>{t('jr_myTitle')}</h2>
+      <ErrorBox error={error} />
+      {items.map((j) => (
+        <div key={j._id} className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+          <span><strong>{j.invitedBy}</strong> {t('jr_asks')} <strong>{j.team}</strong>{j.leader && j.leader !== j.invitedBy ? <small className="muted"> · {t('mt_leader')}: {j.leader}</small> : null}<br /><small className="muted">{t('mt_expires')}: {fmtDate(j.expiresAt)}</small></span>
+          <span className="row">
+            <button type="button" className="btn btn--primary" disabled={busy} onClick={() => answer(j, 'accept').catch(() => {})}>{t('jr_accept')}</button>
+            <button type="button" className="btn btn--ghost" disabled={busy} onClick={() => window.confirm(t('jr_rejectConfirm')) && answer(j, 'reject').catch(() => {})}>{t('jr_reject')}</button>
+          </span>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 export default function Dashboard() {
   const { me, can } = useAuth();
   const { t, label, lang } = useI18n();
@@ -115,6 +141,7 @@ export default function Dashboard() {
           <p className="muted" style={{ margin: 0 }}>{t('welcome')}{lang === 'ar' ? '، ' : ', '}{user.name.split(' ')[0]} · {label(user.roleLabel)}{user.isPrimaryOwner ? <> · <Pill tone="gold">{t('dbPrimaryOwner')}</Pill></> : null}</p>
         </div>
       </div>
+      {user.isStaff && <JoinInvites />}
       {can('payments.view', 'all') && <FinanceToday />}
       {can('attendance.view', 'team') && <AttendanceToday />}
       {level === 'employee' && can('attendance.view') && <MyAttendance />}
