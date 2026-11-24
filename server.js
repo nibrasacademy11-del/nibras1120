@@ -36,7 +36,6 @@ app.disable('x-powered-by');
 
 // CORS - the site and API share an origin; only known origins may call with credentials
 const allowedOrigins = [
-    'http://localhost:3000',
     'https://nibras-ac.com',
     'https://www.nibras-ac.com',
     process.env.FRONTEND_URL
@@ -85,6 +84,8 @@ app.use((req, res, next) => {
     if (req.body === undefined) req.body = {};
     next();
 });
+// no database operators in any request (middleware/noOperators.js)
+app.use(require('./middleware/noOperators').noOperators);
 app.use(cookieParser());
 
 // ---- www / staff / cms: one deployment, three addresses (lib/zones.js) ----
