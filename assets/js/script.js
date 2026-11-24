@@ -896,7 +896,7 @@ function programCard(item, isEN) {
     const lang = isEN ? 'en' : 'ar';
     const spec = specialtyOf(item);
     const level = LEVELS[item.type] ? LEVELS[item.type][lang] : '';
-    const url = `/pages/${lang}/program-detail.html?slug=${encodeURIComponent(item.slug || item._id)}`;
+    const url = `${lang === 'en' ? '/en' : ''}/programs/${encodeURIComponent(item.slug || item._id)}`;
     const canBuy = !item.status || item.status === 'available';
     const notAvailable = item.status === 'coming_soon' ? (isEN ? 'Coming soon' : 'قريباً') : (isEN ? 'Unavailable' : 'غير متاح');
 

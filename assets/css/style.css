@@ -741,3 +741,13 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); widt
 /* the input rules (21 Nov 2026): the message under a field written in the wrong letters */
 .rule-msg { display: block; margin-top: 4px; font-size: .82rem; line-height: 1.5; color: #b42318; }
 input[aria-invalid="true"] { border-color: #b42318 !important; box-shadow: 0 0 0 3px rgba(180, 35, 24, .12) !important; }
+
+/* Questions and answers (24 Nov 2026): home and program pages */
+.faq { display: grid; gap: 10px; }
+.faq--home { max-width: 860px; margin: 0 auto; }
+.faq details { background: #fff; border: 1px solid rgba(90, 2, 14, .12); border-radius: var(--radius-sm); padding: 14px 18px; }
+.faq summary { cursor: pointer; font-weight: 600; color: var(--ink); list-style: none; display: flex; justify-content: space-between; gap: 12px; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: '+'; color: var(--gold); font-weight: 700; }
+.faq details[open] summary::after { content: '−'; }
+.faq details p { margin: 10px 0 0; line-height: 1.8; }

@@ -97,8 +97,8 @@ app.use((req, res, next) => {
     const p = req.path;
     if (p === '/' || p === '/index.html') return res.redirect(302, zone === 'cms' ? '/portal/website' : '/portal/');
     // The public site lives on www; the forgot/reset-password pages stay, so staff reset on staff.*
-    const publicPage = /^\/(pages|en)\//.test(p) && !/(forgot|reset)-password\.html$/.test(p) && p !== '/pages/404.html';
-    if (publicPage || p === '/sitemap.xml') return res.redirect(301, zones.urls(req).site + req.originalUrl);
+    const publicPage = /^\/(pages|en|programs)\//.test(p) && !/(forgot|reset)-password\.html$/.test(p) && p !== '/pages/404.html';
+    if (publicPage || p === '/sitemap.xml' || p === '/llms.txt') return res.redirect(301, zones.urls(req).site + req.originalUrl);
     next();
 });
 app.use('/api', (req, res, next) => {
@@ -109,6 +109,53 @@ app.use('/api', (req, res, next) => {
 // The articles section was replaced by the corporate solutions page
 app.get(['/pages/ar/articles.html', '/pages/en/articles.html'], (req, res) => {
     res.redirect(301, req.path.replace('articles.html', 'corporate.html'));
+});
+
+// ---- Programs at clean addresses, filled on the server (lib/seo.js, 24 Nov 2026) ----
+const seo = require('./lib/seo');
+async function visibleProgram(key) {
+    const Course = require('./models/Course');
+    await connectDB();
+    const k = String(key || '').slice(0, 200);
+    const byId = mongoose.Types.ObjectId.isValid(k) ? await Course.findById(k).lean() : null;
+    const c = byId || await Course.findOne({ slug: k }).lean();
+    return c && c.status !== 'hidden' ? c : null;
+}
+// The old address (program-detail.html?slug=...) moves to the clean one for good
+app.get(['/pages/ar/program-detail.html', '/pages/en/program-detail.html'], async (req, res, next) => {
+    const key = typeof req.query.slug === 'string' ? req.query.slug : typeof req.query.id === 'string' ? req.query.id : '';
+    if (!key) return next();
+    try {
+        const c = await visibleProgram(key);
+        if (!c) return next();
+        res.redirect(301, seo.programPath(req.path.startsWith('/pages/en/') ? 'en' : 'ar', c.slug));
+    } catch (err) {
+        next();
+    }
+});
+app.get(['/programs/:slug', '/en/programs/:slug'], async (req, res) => {
+    const lang = req.path.startsWith('/en/') ? 'en' : 'ar';
+    try {
+        const c = await visibleProgram(req.params.slug);
+        if (!c) return res.status(404).sendFile(path.join(__dirname, 'pages', '404.html'));
+        if (c.slug !== req.params.slug) return res.redirect(301, seo.programPath(lang, c.slug));
+        res.setHeader('Cache-Control', 'public, max-age=300');
+        res.type('html').send(seo.renderProgram(c, lang));
+    } catch (err) {
+        console.error('Program page failed:', err.message);
+        res.status(503).type('text').send('Please try again shortly.');
+    }
+});
+app.get('/llms.txt', async (req, res) => {
+    let courses = [];
+    try {
+        await connectDB();
+        courses = await require('./models/Course').find({ status: { $ne: 'hidden' } }).select('slug titleAr titleEn type duration descriptionAr').sort({ type: 1, titleAr: 1 }).lean();
+    } catch (err) {
+        console.error('llms.txt programs skipped:', err.message);
+    }
+    res.type('text/plain; charset=utf-8').setHeader('Cache-Control', 'public, max-age=0, s-maxage=3600');
+    res.send(seo.llmsTxt(courses));
 });
 
 // Static Files (Explicit paths help Vercel include them in the build)
@@ -181,27 +228,26 @@ app.get(['/logo.png', '/favicon.ico'], (req, res) => {
     res.sendFile(path.join(__dirname, 'assets/img/logo.png'));
 });
 app.get('/robots.txt', (req, res) => {
-    res.type('text/plain').send(`User-agent: *\nDisallow: /api/\n\nSitemap: ${SITE_URL}/sitemap.xml\n`);
+    res.type('text/plain').send(`User-agent: *\nDisallow: /api/\nDisallow: /portal/\n\nSitemap: ${SITE_URL}/sitemap.xml\n`);
 });
 
 // Public pages plus every visible program, in both languages
 const SITEMAP_PAGES = ['about', 'programs', 'pro_courses', 'diploma', 'masters', 'phd', 'corporate', 'contact', 'verify', 'privacy', 'terms', 'refund', 'accessibility'];
 app.get('/sitemap.xml', async (req, res) => {
     const Course = require('./models/Course');
-    const urls = ['/', '/en/index.html', ...SITEMAP_PAGES.flatMap((p) => [`/pages/ar/${p}.html`, `/pages/en/${p}.html`])];
+    // each page with its other language next to it (hreflang), programs with their last change
+    const pairs = [['/', '/en/index.html'], ...SITEMAP_PAGES.map((p) => [`/pages/ar/${p}.html`, `/pages/en/${p}.html`])].map(([ar, en]) => ({ ar, en }));
     try {
         await connectDB();
-        const courses = await Course.find({ status: { $ne: 'hidden' } }).select('slug').lean();
-        for (const c of courses) {
-            const slug = encodeURIComponent(c.slug);
-            urls.push(`/pages/ar/program-detail.html?slug=${slug}`, `/pages/en/program-detail.html?slug=${slug}`);
-        }
+        const courses = await Course.find({ status: { $ne: 'hidden' } }).select('slug updatedAt').lean();
+        for (const c of courses) pairs.push({ ar: seo.programPath('ar', c.slug), en: seo.programPath('en', c.slug), lastmod: c.updatedAt });
     } catch (err) {
         console.error('Sitemap programs skipped:', err.message);
     }
-    const xmlEscape = (s) => s.replace(/&/g, '&amp;');
+    const x = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const entry = (loc, p) => `  <url><loc>${x(SITE_URL + loc)}</loc>${p.lastmod ? `<lastmod>${new Date(p.lastmod).toISOString().slice(0, 10)}</lastmod>` : ''}<xhtml:link rel="alternate" hreflang="ar" href="${x(SITE_URL + p.ar)}"/><xhtml:link rel="alternate" hreflang="en" href="${x(SITE_URL + p.en)}"/></url>`;
     res.type('application/xml').setHeader('Cache-Control', 'public, max-age=0, s-maxage=3600');
-    res.send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${xmlEscape(SITE_URL + u)}</loc></url>`).join('\n')}\n</urlset>\n`);
+    res.send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${pairs.flatMap((p) => [entry(p.ar, p), entry(p.en, p)]).join('\n')}\n</urlset>\n`);
 });
 
 // Admin Initializer: creates the first admin only when credentials are provided by the environment
