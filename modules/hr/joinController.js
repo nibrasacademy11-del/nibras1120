@@ -149,6 +149,7 @@ async function answer(req, accept) {
         emp.team = team._id;
         if (team.department) emp.department = team.department;
         await emp.save();
+        await require('../../lib/teams').moveRecordsToTeam(emp.user, team._id);
         // any other open request for this person ends here
         await JoinRequest.updateMany({ employee: emp._id, status: 'pending', _id: { $ne: jr._id } }, { $set: { status: 'void', decidedAt: now } });
     }

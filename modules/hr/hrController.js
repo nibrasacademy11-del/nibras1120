@@ -269,6 +269,7 @@ exports.updateEmployee = async (req, res) => {
     }
 
     await emp.save();
+    if (teamChanged) await require('../../lib/teams').moveRecordsToTeam(emp.user._id || emp.user, next.team || null);
     if (teamChanged) {
         const { notify } = require('../crm/service');
         const newTeam = next.team ? await Team.findById(next.team).select('nameAr leader').lean() : null;
