@@ -1286,3 +1286,33 @@ function renderMasterCompare(data, isEN) {
             ${p('cta') ? `<div class="mc__cta"><a class="btn-primary" href="${contact}">${esc(p('cta'))}</a></div>` : ''}
         </div>`;
 }
+
+
+// ---- "How do I sign up?" (26 Nov 2026): the tutorial video opens in a window on the sign-in and
+// sign-up pages only. Nothing is downloaded until the button is pressed.
+function openHowtoVideo() {
+    const isEN = document.documentElement.lang === 'en';
+    let dlg = document.getElementById('howtoDialog');
+    if (!dlg) {
+        dlg = document.createElement('dialog');
+        dlg.id = 'howtoDialog';
+        dlg.className = 'howto-modal';
+        dlg.innerHTML = `<div class="howto-modal__head"><strong>${isEN ? 'How to sign up and follow your studies' : 'كيف تسجّل وتتابع دراستك'}</strong>
+            <button type="button" class="howto-modal__close" aria-label="${isEN ? 'Close' : 'إغلاق'}"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>
+            <video controls playsinline preload="none" poster="/assets/video/how-to-register.jpg"></video>`;
+        document.body.appendChild(dlg);
+        const video = dlg.querySelector('video');
+        const close = () => { video.pause(); dlg.close(); };
+        dlg.querySelector('.howto-modal__close').addEventListener('click', close);
+        dlg.addEventListener('click', (e) => { if (e.target === dlg) close(); });
+        dlg.addEventListener('close', () => video.pause());
+    }
+    const video = dlg.querySelector('video');
+    if (!video.getAttribute('src')) video.src = '/assets/video/how-to-register.mp4';
+    if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
+    video.play().catch(() => {});
+}
+document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('[data-howto]');
+    if (b) { e.preventDefault(); openHowtoVideo(); }
+});
