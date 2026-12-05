@@ -221,7 +221,7 @@ h2 { font-size: 1.15rem; margin: 0 0 12px; }
 .info small { display: block; color: var(--muted); font-size: .8rem; }
 .info div { font-weight: 500; word-break: break-word; }
 
-.tabs { display: flex; gap: 4px; border-bottom: 2px solid var(--border); margin-bottom: 16px; overflow-x: auto; scrollbar-width: none; }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 2px solid var(--border); margin-bottom: 16px; }
 .tab { font: inherit; background: none; border: 0; padding: 10px 16px; cursor: pointer; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -2px; white-space: nowrap; }
 .tab.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 600; }
 

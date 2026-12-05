@@ -166,7 +166,7 @@ function Catalog() {
                     <td dir="ltr" className="nowrap">{Number(c.price).toLocaleString('en-US')} {c.currency}{c.discountPercent ? <small className="ok"> −{c.discountPercent}%</small> : null}</td>
                     <td><Pill tone={c.status === 'available' ? 'ok' : c.status === 'hidden' ? 'muted' : 'gold'}>{t(`wsStatus_${c.status}`)}</Pill></td>
                     <td><button type="button" className={`star-toggle${c.featured ? ' on' : ''}`} aria-label={t('wsFeatured')} onClick={() => toggleFeatured(c)}>★</button></td>
-                    <td className="actions nowrap">
+                    <td className="actions actions--wrap">
                       <button type="button" className="btn btn--small" onClick={() => setDialog({ item: c })}>{t('edit')}</button>
                       {zone === 'cms'
                         ? <a className="btn btn--small btn--ghost" href={`${urls.staff}/portal/programs/${c._id}`}>{t('wsModulesGroups')} ↗</a>
