@@ -541,36 +541,68 @@ function initVerifyForm(isEN) {
                 cancelled: { badge: isEN ? 'Cancelled' : 'ملغاة', title: isEN ? 'Certificate Cancelled' : 'الشهادة ملغاة', note: isEN ? 'This certificate has been cancelled and is not valid.' : 'تم إلغاء هذه الشهادة وهي غير سارية.', icon: 'fa-circle-xmark', box: 'verify-error-result' }
             };
             const state = states[statusKey] || states.valid;
-            const row = (icon, label, value, tag = 'span') => `
-                <div class="verify-data-item">
-                    <span class="verify-data-label"><i class="fas ${icon}"></i> ${label}</span>
-                    <${tag} class="verify-data-value">${value}</${tag}>
+            // A premium card (5 Dec 2026): the holder and the program large, in the page's language
+            // first and the other below; the facts in a row; no specialty line.
+            const fact = (icon, label, value) => `
+                <div class="vc-fact">
+                    <span class="vc-fact__label"><i class="fas ${icon}" aria-hidden="true"></i> ${label}</span>
+                    <span class="vc-fact__value">${value}</span>
                 </div>`;
+            const pair = (ar, en) => {
+                const main = isEN ? (en || ar) : (ar || en);
+                const other = isEN ? (en ? ar : '') : (ar ? en : '');
+                return { main: esc(main || ''), other: other && other !== main ? esc(other) : '' };
+            };
+            const holder = pair(cert.trainee_name, cert.nameEn);
+            const program = pair(cert.moduleName || cert.program_name, cert.moduleName ? '' : cert.programNameEn);
+            const day = (() => {
+                const d = new Date(`${cert.issue_date}T00:00:00`);
+                return isNaN(d) ? esc(cert.issue_date || '') : d.toLocaleDateString(isEN ? 'en-GB' : 'ar-EG-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' });
+            })();
+            const TYPE_EN = { 'دورة تدريبية': 'Course', 'ماجستير مهني': 'Professional Master', 'دكتوراه مهنية': 'Professional Doctorate', 'دبلوم مهني': 'Professional Diploma', 'كشف درجات': 'Academic Transcript', 'شهادة محور': 'Module Certificate', 'شهادة إتمام برنامج': 'Program Completion Certificate', 'برنامج مهني': 'Professional Program' };
+            const typeText = cert.program_type ? (isEN ? (TYPE_EN[cert.program_type] || cert.program_type) : cert.program_type) : (isEN ? 'Professional Certificate' : 'شهادة مهنية');
+            const checkedAt = new Date().toLocaleString(isEN ? 'en-GB' : 'ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' });
 
-            resultDiv.className = `verify-result ${state.box}`;
+            resultDiv.className = `verify-result vc vc--${esc(statusKey)}`;
             resultDiv.innerHTML = `
-                <div class="verify-head">
-                    <i class="fas ${state.icon}"></i>
-                    <h3>${state.title}</h3>
-                    <p>${state.note}</p>
+                <div class="vc-band">
+                    <span class="vc-seal"><i class="fas ${state.icon}" aria-hidden="true"></i></span>
+                    <div class="vc-band__text">
+                        <span class="vc-status">${state.badge}</span>
+                        <h3>${state.title}</h3>
+                        <p>${state.note}</p>
+                    </div>
                 </div>
-                <div class="verify-data-grid">
-                    ${row('fa-user', isEN ? 'Holder Name' : 'اسم حامل الشهادة', esc(cert.trainee_name), 'strong')}
-                    ${row('fa-graduation-cap', isEN ? 'Program' : 'اسم البرنامج', esc(cert.program_name), 'strong')}
-                    ${row('fa-layer-group', isEN ? 'Credential Type' : 'نوع الشهادة', esc(cert.program_type || (isEN ? 'Professional Certificate' : 'شهادة مهنية')))}
-                    ${row('fa-briefcase', cert.moduleName ? (isEN ? 'Module' : 'المحور') : (isEN ? 'Specialty / Field' : 'التخصص'), esc(cert.field || '—'))}
-                    ${cert.hours ? row('fa-clock', isEN ? 'Training Hours' : 'الساعات التدريبية', esc(String(cert.hours))) : ''}
-                    ${(cert.accreditations || []).length ? row('fa-award', isEN ? 'Accreditations' : 'الاعتمادات', esc(cert.accreditations.map((a) => (isEN && a.nameEn ? a.nameEn : a.nameAr) + (a.number ? ` (${a.number})` : '')).join(' · '))) : ''}
-                    ${row('fa-hashtag', isEN ? 'Certificate No.' : 'رقم الشهادة', `<bdi>${esc(cert.cert_num)}</bdi>`)}
-                    ${row('fa-calendar-days', isEN ? 'Issue Date' : 'تاريخ الإصدار', esc(cert.issue_date))}
-                    ${row('fa-shield-halved', isEN ? 'Status' : 'حالة الشهادة', `<span class="badge-status ${esc(statusKey)}">${state.badge}</span>`)}
+                <div class="vc-body">
+                    <div class="vc-block">
+                        <span class="vc-label">${isEN ? 'This certifies that' : 'تشهد أكاديمية نبراس بأن'}</span>
+                        <strong class="vc-name">${holder.main}</strong>
+                        ${holder.other ? `<span class="vc-other" dir="auto">${holder.other}</span>` : ''}
+                    </div>
+                    <div class="vc-rule" aria-hidden="true"><span></span><i class="fas fa-award"></i><span></span></div>
+                    <div class="vc-block">
+                        <span class="vc-label">${cert.moduleName ? (isEN ? 'Has completed the module' : 'أتم المحور') : (isEN ? 'Has completed' : 'أتم بنجاح')}</span>
+                        <strong class="vc-program">${program.main}</strong>
+                        ${program.other ? `<span class="vc-other" dir="auto">${program.other}</span>` : ''}
+                    </div>
+                    <div class="vc-facts">
+                        ${fact('fa-layer-group', isEN ? 'Credential' : 'نوع الشهادة', esc(typeText))}
+                        ${cert.hours ? fact('fa-clock', isEN ? 'Training hours' : 'الساعات التدريبية', `${esc(String(cert.hours))} ${isEN ? 'hours' : 'ساعة'}`) : ''}
+                        ${fact('fa-calendar-days', isEN ? 'Issue date' : 'تاريخ الإصدار', esc(day))}
+                        ${fact('fa-hashtag', isEN ? 'Certificate No.' : 'رقم الشهادة', `<bdi class="vc-num">${esc(cert.cert_num)}</bdi>`)}
+                    </div>
+                    ${(cert.accreditations || []).length ? `<div class="vc-accr"><i class="fas fa-award" aria-hidden="true"></i> ${esc(cert.accreditations.map((a) => (isEN && a.nameEn ? a.nameEn : a.nameAr) + (a.number ? ` (${a.number})` : '')).join(' · '))}</div>` : ''}
+                    ${cert.pdf_url && statusKey === 'valid' ? `
+                    <div class="btn-row btn-row--center">
+                        <a href="${safeUrl(cert.pdf_url)}" target="_blank" rel="noopener" class="btn-primary">
+                            <i class="fas fa-file-pdf"></i> ${isEN ? 'Download Official Electronic PDF' : 'تنزيل النسخة الإلكترونية الرسمية (PDF)'}
+                        </a>
+                    </div>` : ''}
                 </div>
-                ${cert.pdf_url && statusKey === 'valid' ? `
-                <div class="btn-row btn-row--center" style="margin-top:18px;">
-                    <a href="${safeUrl(cert.pdf_url)}" target="_blank" rel="noopener" class="btn-primary">
-                        <i class="fas fa-file-pdf"></i> ${isEN ? 'Download Official Electronic PDF' : 'تنزيل النسخة الإلكترونية الرسمية (PDF)'}
-                    </a>
-                </div>` : ''}
+                <div class="vc-foot">
+                    <img src="/assets/img/logo.png" alt="" width="34" height="34" loading="lazy" />
+                    <span>${isEN ? 'Checked against the official records of Nibras Academy' : 'تم التحقق من السجلات الرسمية لأكاديمية نبراس'} · <bdi>${esc(checkedAt)}</bdi></span>
+                </div>
             `;
         } catch (error) {
             resultDiv.className = 'verify-result verify-error-result';

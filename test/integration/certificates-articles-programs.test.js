@@ -105,6 +105,17 @@ test('certificate corrections, articles and program plans', { skip }, async (t) 
             const same = await o('PUT', `/api/v2/certificates/${id}`, { nameEn: 'Sara Ahmed' });
             assert.equal(same.data.changed, false);
 
+            // a new number (MT-L... style): the old number no longer finds anything
+            const newNum = `MT-L${tag}`.toUpperCase().slice(0, 30);
+            const rn = await o('PUT', `/api/v2/certificates/${id}`, { number: newNum, reason: 'number format' });
+            assert.equal(rn.status, 200, JSON.stringify(rn.data));
+            assert.equal(rn.data.item.cert_num, newNum);
+            assert.equal((await anon('GET', `/api/certificates/${encodeURIComponent(num)}`)).status, 404);
+            const byNew = await anon('GET', `/api/certificates/${encodeURIComponent(newNum)}`);
+            assert.equal(byNew.data.certificate.cert_num, newNum);
+            const back = await o('PUT', `/api/v2/certificates/${id}`, { number: num, reason: 'back' });
+            assert.equal(back.data.item.cert_num, num);
+
             // a deletion without the owner's path is still refused by the model
             await assert.rejects(Certificate.deleteOne({ _id: id }), /cannot be deleted/);
             assert.equal((await e('DELETE', `/api/v2/certificates/${id}`, {})).status, 403);
