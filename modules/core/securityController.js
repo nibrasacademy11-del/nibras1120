@@ -75,6 +75,7 @@ exports.changePassword = async (req, res) => {
     }
     user.password = await bcrypt.hash(next, 10);
     user.mustChangePassword = false;
+    user.tempPasswordEnc = '';
     user.tokenVersion = (user.tokenVersion || 0) + 1;
     await user.save();
     await sessions.revokeAllSessions(user._id, { reason: 'password_changed' });

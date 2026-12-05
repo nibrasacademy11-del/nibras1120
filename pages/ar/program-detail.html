@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=El+Messiri:wght@500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261126" />
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261205" />
 </head>
 <body>
 
@@ -51,7 +51,7 @@
         <li><a href="/pages/ar/about.html" class="nav-link">عن نبراس</a></li>
         <li><a href="/pages/ar/programs.html" class="nav-link active">البرامج والخدمات</a></li>
         <li><a href="/pages/ar/corporate.html" class="nav-link">حلول الشركات</a></li>
-        <li><a href="/pages/ar/contact.html" class="nav-link">تواصل معنا</a></li>
+        <li><a href="/articles" class="nav-link">المقالات</a></li><li><a href="/pages/ar/contact.html" class="nav-link">تواصل معنا</a></li>
         <li><a href="/pages/ar/verify.html" class="nav-link">التحقق من الشهادات</a></li>
       </ul>
       <div class="nav-actions">
@@ -70,7 +70,7 @@
       <li><a href="/pages/ar/about.html">عن نبراس</a></li>
       <li><a href="/pages/ar/programs.html">البرامج والخدمات</a></li>
       <li><a href="/pages/ar/corporate.html">حلول الشركات</a></li>
-      <li><a href="/pages/ar/contact.html">تواصل معنا</a></li>
+      <li><a href="/articles">المقالات</a></li><li><a href="/pages/ar/contact.html">تواصل معنا</a></li>
       <li><a href="/pages/ar/verify.html">التحقق من الشهادات</a></li>
       <li id="mobileNavAuth"><a href="/pages/ar/login.html" class="mobile-btn">تسجيل الدخول</a></li>
     </ul>
@@ -97,6 +97,7 @@
         <span><i class="fas fa-clock text-gold"></i> المدة: <strong id="progDuration">—</strong></span>
         <span><i class="fas fa-laptop-house text-gold"></i> طريقة الدراسة: <strong id="progDelivery">عن بُعد (محاضرات مباشرة ومسجلة)</strong></span>
         <span><i class="fas fa-award text-gold"></i> الشهادة: <strong id="progCertType">شهادة مهنية معتمدة</strong></span>
+        <span id="progStartWrap" hidden><i class="fas fa-calendar-days text-gold"></i> يبدأ: <strong id="progStart"></strong></span>
       </div>
     </div>
   </section>
@@ -134,6 +135,15 @@
               <i class="fas fa-list-ul"></i> المحاور والموضوعات الرئيسية
             </h3>
             <ul id="progTopics" class="topic-grid">
+            </ul>
+          </div>
+
+          <!-- Groups: dates and times, from the staff portal -->
+          <div id="groupsSec" class="detail-section" hidden>
+            <h3 style="margin-bottom: 15px">
+              <i class="fas fa-calendar-days"></i> المواعيد والمجموعات
+            </h3>
+            <ul id="progGroups" class="group-list">
             </ul>
           </div>
 
@@ -270,7 +280,7 @@
   <script src="/assets/js/site-content.js?v=20261130"></script>
 
   <script src="/assets/js/specialties.js?v=20261101"></script>
-  <script src="/assets/js/script.js?v=20261126"></script>
+  <script src="/assets/js/script.js?v=20261205b"></script>
   <script>
     document.addEventListener('DOMContentLoaded', async () => {
       const urlParams = new URLSearchParams(window.location.search);
@@ -329,12 +339,32 @@
           document.getElementById('objectivesSec').style.display = 'none';
         }
 
-        // Topics
+        // Topics: the program's modules from the staff portal (with their hours), else the written list
         const topicsEl = document.getElementById('progTopics');
-        if (p.topicsAr && p.topicsAr.length) {
+        const mods = Array.isArray(data.modules) ? data.modules : [];
+        if (mods.length) {
+          topicsEl.innerHTML = mods.map((m) => `<li><strong>${esc(m.titleAr)}</strong>${m.hours ? ` <small class="muted">· ${m.hours} ساعة</small>` : ''}${m.descriptionAr ? `<br><small class="muted">${esc(m.descriptionAr)}</small>` : ''}</li>`).join('');
+        } else if (p.topicsAr && p.topicsAr.length) {
           topicsEl.innerHTML = p.topicsAr.map(t => `<li>${esc(t)}</li>`).join('');
         } else {
           document.getElementById('topicsSec').style.display = 'none';
+        }
+
+        // Groups: start and end dates, the times, how it is taught, seats left
+        const groups = Array.isArray(data.groups) ? data.groups : [];
+        const day = (v) => (v ? new Date(v).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
+        const DELIVERY = { online: 'أونلاين', onsite: 'حضوري', hybrid: 'أونلاين وحضوري' };
+        if (groups.length) {
+          document.getElementById('progGroups').innerHTML = groups.map((g) => `<li class="group-item">
+            <strong>${esc(g.nameAr)}</strong>
+            <span>${g.startDate ? `<i class="fas fa-calendar-day"></i> ${day(g.startDate)}${g.endDate ? ` – ${day(g.endDate)}` : ''}` : '<i class="fas fa-calendar-day"></i> يُحدد قريباً'}</span>
+            ${g.schedule ? `<span><i class="fas fa-clock"></i> ${esc(g.schedule)}</span>` : ''}
+            <span><i class="fas fa-laptop-house"></i> ${DELIVERY[g.delivery] || ''}</span>
+            ${g.seatsLeft === 0 ? '<span class="status-badge status-unavailable">اكتمل العدد</span>' : g.seatsLeft ? `<span class="status-badge status-available">باقي ${g.seatsLeft} مقعد</span>` : ''}
+          </li>`).join('');
+          document.getElementById('groupsSec').hidden = false;
+          const next = groups.find((g) => g.startDate && new Date(g.startDate) >= new Date(new Date().toDateString()));
+          if (next) { document.getElementById('progStart').textContent = day(next.startDate); document.getElementById('progStartWrap').hidden = false; }
         }
 
         // Audience

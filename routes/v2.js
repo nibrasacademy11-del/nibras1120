@@ -36,6 +36,8 @@ const insights = require('../modules/reports/insightsController');
 const profiles = require('../modules/crm/profileController');
 const customerAccounts = require('../modules/crm/customerAccountsController');
 const accounts = require('../modules/core/accountsController');
+const referrals = require('../modules/crm/referralController');
+const feedback = require('../modules/learning/feedbackController');
 
 // Management system API. Every route checks the signed-in user's permissions on the server.
 
@@ -77,6 +79,16 @@ router.post('/invitations/:token/reject', inviteLimit, handle(invitations.public
 
 router.use(authRequired);
 
+// (1 Dec 2026) A customer's account reaches only its own things: the staff routes below are
+// guarded by permissions, and customers hold "programs.view" for the catalogue, which opened the
+// training groups (with other trainees) and lecture attendance to them.
+const CUSTOMER_PATHS = [/^\/(me|my)(\/|$)/, /^\/complaints(\/meta)?\/?$/, /^\/certificates\/[0-9a-fA-F]{24}\/?$/];
+router.use((req, res, next) => {
+    if (req.user && req.user.isStaff) return next();
+    if (CUSTOMER_PATHS.some((re) => re.test(req.path))) return next();
+    res.status(403).json({ message: 'ليس لديك صلاحية لهذا الإجراء. / You do not have permission for this action.', code: 'FORBIDDEN' });
+});
+
 // ---- the signed-in user's own account ----
 router.get('/me', handle(security.me));
 router.post('/me/password', sensitive, handle(security.changePassword));
@@ -88,8 +100,17 @@ router.get('/me/sessions', handle(security.listSessions));
 router.post('/me/sessions/revoke-others', handle(security.revokeOtherSessions));
 router.delete('/me/sessions/:id', validId(), handle(security.revokeSession));
 router.get('/me/login-history', handle(security.loginHistory));
+// my personal sign-up link (every staff member)
+router.get('/me/referral', staffOnly, handle(referrals.mine));
 router.get('/dashboard', handle(home.dashboard));
 router.get('/academy', handle(home.academy));
+// the website's articles (5 Dec 2026)
+const articlesAdmin = require('../controllers/articleController');
+router.get('/website/articles', all('website.manage'), handle(articlesAdmin.adminList));
+router.post('/website/articles', all('website.manage'), handle(articlesAdmin.create));
+router.get('/website/articles/:id', validId(), all('website.manage'), handle(articlesAdmin.adminGet));
+router.put('/website/articles/:id', validId(), all('website.manage'), handle(articlesAdmin.update));
+router.delete('/website/articles/:id', validId(), all('website.manage'), handle(articlesAdmin.remove));
 router.get('/website/specialties', all('website.manage'), (req, res) => res.json({ items: require('../assets/js/specialties').map(({ key, ar, en }) => ({ key, ar, en })) }));
 router.get('/notifications', handle(home.notifications));
 router.post('/notifications/read', handle(home.markRead));
@@ -140,8 +161,10 @@ router.get('/customers/number-free', can('customers.create'), handle(customers.n
 router.post('/customers/:id/number', validId(), sensitive, all('customers.manage'), handle(customers.changeNumber));
 // customer service and the owner: every customer's sign-in account, and a temporary password
 router.get('/customer-accounts', all('customer_accounts.view'), handle(customerAccounts.list));
-router.get('/customers/:id/account', validId(), all('customer_accounts.view'), handle(customerAccounts.ofCustomer));
-router.post('/customer-accounts/:id/reset-password', validId(), sensitive, all('customer_accounts.manage'), handle(customerAccounts.resetPassword));
+// (1 Dec 2026) whoever opens the file sees its account; whoever edits it creates one and resets it
+router.get('/customers/:id/account', validId(), can('customers.view'), handle(customerAccounts.ofCustomer));
+router.post('/customers/:id/account', validId(), sensitive, can('customers.update'), handle(customerAccounts.createForCustomer));
+router.post('/customer-accounts/:id/reset-password', validId(), sensitive, can('customers.update'), handle(customerAccounts.resetPassword));
 router.get('/customers/board', can('customers.view'), handle(crm360.board));
 router.get('/whatsapp-templates', customerReader, handle(crm360.templates));
 router.post('/customers', can('customers.create'), handle(customers.create));
@@ -220,6 +243,14 @@ router.post('/my/profile/requests/:id/cancel', validId(), handle(profiles.cancel
 router.get('/profile-requests', all('profile_requests.view'), handle(profiles.list));
 router.post('/profile-requests/:id/decide', validId(), all('profile_requests.approve'), handle(profiles.decide));
 router.post('/my/lectures/:id/join', validId(), rateLimit({ windowMs: 60 * 1000, max: 20, message: tooMany, keyBy: 'user' }), handle(groupsApi.join));
+// lecture ratings and the modules' "test yourself" quizzes (1 Dec 2026)
+router.post('/my/lectures/:id/rating', validId(), rateLimit({ windowMs: 60 * 1000, max: 20, message: tooMany, keyBy: 'user' }), handle(feedback.rateLecture));
+router.get('/my/modules/:id/quiz', validId(), handle(feedback.myQuiz));
+router.post('/my/modules/:id/quiz', validId(), rateLimit({ windowMs: 60 * 1000, max: 10, message: tooMany, keyBy: 'user' }), handle(feedback.takeQuiz));
+router.get('/modules/:id/quiz', validId(), can('programs.view'), handle(feedback.getQuiz));
+router.put('/modules/:id/quiz', validId(), all('programs.update'), handle(feedback.saveQuiz));
+router.get('/lectures/:id/ratings', validId(), all('programs.update'), handle(feedback.lectureRatings));
+router.get('/programs/:id/ratings', validId(), all('programs.update'), handle(feedback.programRatings));
 router.post('/my/lectures/:id/recordings/:recordingId', validId(), validId('recordingId'), rateLimit({ windowMs: 60 * 1000, max: 20, message: tooMany, keyBy: 'user' }), handle(groupsApi.joinRecording));
 
 // ---- enrollments and module reviews ----
@@ -315,6 +346,9 @@ router.post('/certificates/:id/status', validId(), all('certificates.archive'), 
 router.post('/certificates/:id/email', validId(), can('certificates.update'), handle(certs.email));
 router.post('/certificates/:id/delivery', validId(), can('certificates.update'), handle(certs.delivery));
 router.post('/certificates/:id/reissue', validId(), all('certificates.create'), handle(certs.reissue));
+// the owner and the assistant correct or delete a certificate (5 Dec 2026)
+router.put('/certificates/:id', validId(), all('certificates.create'), handle(certs.update));
+router.delete('/certificates/:id', validId(), sensitive, all('certificates.create'), handle(certs.remove));
 
 // ---- complaints and satisfaction ----
 router.get('/complaints/meta', handle(complaints.meta));

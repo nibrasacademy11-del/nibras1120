@@ -82,7 +82,8 @@ test('customer accounts flow', { skip }, async (t) => {
         await t.test('an employee cannot see the page', async () => {
             const emp = (await login(employee.email)).c;
             assert.equal((await emp('GET', '/api/v2/customer-accounts')).status, 403);
-            assert.equal((await emp('POST', `/api/v2/customer-accounts/${cu._id}/reset-password`)).status, 403);
+            // (1 Dec 2026) employees reset only accounts of files they can edit; others look missing
+            assert.equal((await emp('POST', `/api/v2/customer-accounts/${cu._id}/reset-password`)).status, 404);
         });
 
         let temp;

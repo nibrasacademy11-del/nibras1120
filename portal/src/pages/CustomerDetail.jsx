@@ -557,7 +557,7 @@ export default function CustomerDetail() {
 
             {tab === 'overview' && c.access === 'full' && <Summary360 c={c} />}
             {tab === 'overview' && <Overview c={c} onReload={reload} />}
-            {tab === 'overview' && c.access === 'full' && can('customer_accounts.view', 'all') && <AccountCard customerId={c.id} />}
+            {tab === 'overview' && c.access === 'full' && <AccountCard customerId={c.id} />}
             {tab === 'programs' && <><CustomerPrograms c={c} /><CustomerGroups c={c} /></>}
             {tab === 'financial' && <CustomerFinance c={c} />}
             {tab === 'timeline' && <Timeline id={c.id} />}

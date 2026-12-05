@@ -57,6 +57,21 @@ export function ChargeForm({ customer, onClose, onSaved }) {
   const [f, setF] = useState({ enrollment: '', description: '', currency: 'SAR', listAmount: '', discount: '', discountReason: '', count: 1, firstDue: today(), every: 1 });
   const { busy, error, run } = useAction();
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  // Choosing an enrollment fills the program's price and its own currency (as on the website);
+  // both stay editable. Without permission to see programs the fields are left as they are.
+  const pickEnrollment = async (e) => {
+    const id = e.target.value;
+    setF((cur) => ({ ...cur, enrollment: id }));
+    const x = (enrollments.data?.items || []).find((i) => i._id === id);
+    if (!x) return;
+    try {
+      const p = (await api(`/api/v2/programs/${x.program?._id || x.program}`)).item;
+      const code = String(p.currency || 'USD').trim().toUpperCase();
+      const currency = code === 'US$' || code === '$' ? 'USD' : code;
+      const amount = Math.round((p.price || 0) * (100 - Math.min(Math.max(p.discountPercent || 0, 0), 90))) / 100;
+      setF((cur) => (cur.enrollment !== id ? cur : { ...cur, currency, listAmount: amount > 0 ? String(amount) : cur.listAmount }));
+    } catch { /* no access to programs: nothing filled */ }
+  };
   const submit = (e) => {
     e.preventDefault();
     run(() => api('/api/v2/charges', { method: 'POST', body: {
@@ -68,7 +83,7 @@ export function ChargeForm({ customer, onClose, onSaved }) {
     <Modal title={t('newCharge')} onClose={onClose} wide>
       <form className="form-grid" onSubmit={submit}>
         <Field label={t('enrollment')}>
-          <select value={f.enrollment} onChange={set('enrollment')}>
+          <select value={f.enrollment} onChange={pickEnrollment}>
             <option value="">—</option>
             {(enrollments.data?.items || []).map((x) => <option key={x._id} value={x._id}>{x.enrollmentNo} · {label({ ar: x.programTitleAr, en: x.programTitleEn })}</option>)}
           </select>

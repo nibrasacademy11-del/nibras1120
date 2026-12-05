@@ -112,6 +112,8 @@ exports.register = async (req, res) => {
         if (nameEn && filed && filed.customer && !filed.customer.nameEn) {
             await require('../models/Customer').updateOne({ _id: filed.customer._id }, { $set: { nameEn } });
         }
+        // came through an employee's personal link: the file is theirs
+        if (filed && filed.customer) await intake.safely(() => require('../lib/referral').apply(req, filed.customer), 'referral');
 
         await sessions.startSession(req, res, user);
         const sent = await sendVerification(req, user, req.body.lang).catch(() => null);
@@ -151,6 +153,15 @@ async function finishLogin(req, res, user, { twoFactor }) {
 // way back to it instead of "sign in". Only the name and the address are answered.
 exports.staffSession = async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
+    // (1 Dec 2026) also a customer signed in on this browser whose page lost the remembered name
+    // (another tab, cleared storage): the header then shows them instead of "sign in"
+    const own = req.cookies && req.cookies[zones.cookieName('site')];
+    if (own) {
+        try {
+            const c = await require('../middleware/auth').userFromToken(own);
+            if (c && !c.isStaff) return res.json({ signedIn: false, customer: true, name: c.name });
+        } catch (e) { /* not signed in */ }
+    }
     const token = req.cookies && req.cookies[zones.cookieName('staff')];
     if (!token || zones.zoneOf(req) !== 'site') return res.json({ signedIn: false });
     try {
@@ -303,6 +314,9 @@ exports.resetPassword = async (req, res) => {
         user.password = await bcrypt.hash(password, 10);
         user.resetPasswordToken = undefined;
         user.resetPasswordExpire = undefined;
+        // their own password now: the temporary one from the academy is gone
+        user.mustChangePassword = false;
+        user.tempPasswordEnc = '';
         // The link reached this inbox, so the address is confirmed too
         if (!user.emailVerifiedAt) user.emailVerifiedAt = new Date();
         // Sign out every session that existed before the reset

@@ -5,6 +5,7 @@ import { api } from '../api.js';
 import { ErrorBox, Loading, Pill, useAction, useLoad } from '../components/ui.jsx';
 import { Amounts } from './Finance.jsx';
 import OwnerHome from './OwnerHome.jsx';
+import ReferralCard from '../components/ReferralCard.jsx';
 
 const ORDER = ['lead', 'interested', 'customer', 'lost', 'inactive'];
 
@@ -160,6 +161,7 @@ export default function Dashboard() {
                   <h2>{t('myCustomers')}</h2>
                   <StatusBars counts={d.mine.customers} base="/customers?mine=1&" />
                 </section>
+                <ReferralCard compact />
               </>
             )}
             {d.team && (

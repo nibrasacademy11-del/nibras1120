@@ -9,7 +9,9 @@ const clean = (value, maxLength) => (typeof value === 'string' ? value.trim().sl
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ENROLLMENT_TYPE = 'طلب تسجيل';
 const STATUSES = ['New', 'In Progress', 'Replied', 'Closed'];
-const money = (amount) => `${Number(amount).toFixed(2)} US$`;
+// Each program carries its own currency (US$, SAR, EGP...): the order shows each price in it
+const currencyOf = (c) => { const v = String(c || 'USD').trim().toUpperCase(); return v === 'US$' || v === '$' ? 'USD' : v; };
+const money = (amount, currency = 'USD') => `${Number(amount).toFixed(2)} ${currencyOf(currency) === 'USD' ? 'US$' : currencyOf(currency)}`;
 
 // Name, phone and message are required everywhere; the email is optional but must be valid
 function readContact(body) {
@@ -73,7 +75,8 @@ exports.createInquiry = async (req, res) => {
         });
         await notifyAdmin(inquiry);
         // The message joins the sender's customer file, or opens a new lead
-        await intake.safely(() => intake.ingestInquiry(inquiry), 'inquiry');
+        const filed = await intake.safely(() => intake.ingestInquiry(inquiry), 'inquiry');
+        if (filed && filed.customer) await intake.safely(() => require('../lib/referral').apply(req, filed.customer), 'referral');
 
         res.status(201).json({ message: 'تم إرسال رسالتك بنجاح! سنتواصل معك قريباً.' });
     } catch (error) {
@@ -111,13 +114,19 @@ exports.createEnrollment = async (req, res) => {
             course: c._id,
             title: (isEN && c.titleEn) || c.titleAr,
             price: c.price,
-            finalPrice: c.finalPrice
+            finalPrice: c.finalPrice,
+            currency: currencyOf(c.currency)
         }));
-        const total = Math.round(items.reduce((sum, item) => sum + item.finalPrice, 0) * 100) / 100;
-        const lines = items.map((item, i) => `${i + 1}- ${item.title} (${money(item.finalPrice)})`).join('\n');
+        // One total per currency: programs priced in different currencies are never added together
+        const byCurrency = new Map();
+        for (const item of items) byCurrency.set(item.currency, Math.round(((byCurrency.get(item.currency) || 0) + item.finalPrice) * 100) / 100);
+        const totals = [...byCurrency].map(([currency, amount]) => ({ currency, amount }));
+        const total = totals.length === 1 ? totals[0].amount : 0;
+        const totalText = totals.map((x) => money(x.amount, x.currency)).join(' + ');
+        const lines = items.map((item, i) => `${i + 1}- ${item.title} (${money(item.finalPrice, item.currency)})`).join('\n');
         const message = isEN
-            ? `New enrollment request:\n\n*Trainee details:*\n- Name: ${contact.name}\n- Email: ${contact.email || '-'}\n- Phone: ${contact.phone}\n- Country: ${contact.country || '-'}\n\n*Selected programs:*\n${lines}\n\n*Total: ${money(total)}*`
-            : `طلب اشتراك جديد من الأكاديمية:\n\n*بيانات المتدرب:*\n- الاسم: ${contact.name}\n- البريد: ${contact.email || '-'}\n- الهاتف: ${contact.phone}\n- الدولة: ${contact.country || '-'}\n\n*البرامج المختارة:*\n${lines}\n\n*الإجمالي الكلي: ${money(total)}*`;
+            ? `New enrollment request:\n\n*Trainee details:*\n- Name: ${contact.name}\n- Email: ${contact.email || '-'}\n- Phone: ${contact.phone}\n- Country: ${contact.country || '-'}\n\n*Selected programs:*\n${lines}\n\n*Total: ${totalText}*`
+            : `طلب اشتراك جديد من الأكاديمية:\n\n*بيانات المتدرب:*\n- الاسم: ${contact.name}\n- البريد: ${contact.email || '-'}\n- الهاتف: ${contact.phone}\n- الدولة: ${contact.country || '-'}\n\n*البرامج المختارة:*\n${lines}\n\n*الإجمالي الكلي: ${totalText}*`;
 
         const inquiry = await Inquiry.create({
             ...contact,
@@ -127,13 +136,15 @@ exports.createEnrollment = async (req, res) => {
             message,
             items,
             total,
+            totals,
             status: 'New'
         });
         await notifyAdmin(inquiry);
         // The message joins the sender's customer file, or opens a new lead
-        await intake.safely(() => intake.ingestInquiry(inquiry), 'inquiry');
+        const filed = await intake.safely(() => intake.ingestInquiry(inquiry), 'inquiry');
+        if (filed && filed.customer) await intake.safely(() => require('../lib/referral').apply(req, filed.customer), 'referral');
 
-        res.status(201).json({ message: isEN ? 'Request saved.' : 'تم حفظ طلبك.', whatsappText: message, total });
+        res.status(201).json({ message: isEN ? 'Request saved.' : 'تم حفظ طلبك.', whatsappText: message, total, totals });
     } catch (error) {
         console.error('Enrollment error:', error);
         res.status(500).json({ message: isEN ? 'Could not save your request. Please try again.' : 'تعذر حفظ طلبك. يرجى المحاولة مرة أخرى.' });

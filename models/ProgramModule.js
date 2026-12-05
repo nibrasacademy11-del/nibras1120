@@ -23,6 +23,19 @@ const programModuleSchema = new mongoose.Schema({
     // The owner pressed "the module is finished": everyone who entered all its lectures completes it
     // and gets its certificate (PLAN-V2, 15 Nov). Until then nobody completes it by entering lectures.
     finishedAt: { type: Date, default: null },
+    // "Test yourself" (1 Dec 2026): a short optional quiz, never counted toward progress or attendance
+    quiz: {
+        questions: {
+            type: [{
+                _id: false,
+                q: { type: String, required: true, trim: true, maxlength: 500 },
+                options: [{ type: String, trim: true, maxlength: 200 }],
+                answer: { type: Number, required: true, min: 0 }
+            }],
+            default: []
+        },
+        updatedAt: { type: Date, default: null }
+    },
     finishedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
 }, { timestamps: true, optimisticConcurrency: true });

@@ -117,7 +117,8 @@ test('reports flow', { skip }, async (t) => {
             const mine = await c('GET', '/api/v2/complaints');
             assert.ok(mine.data.items[0].updates.every((u) => !u.internal), 'customers do not see internal notes');
             assert.equal((await c('POST', '/api/v2/my/ratings', { kind: 'complaint', complaint: r.data.item._id, score: 4 })).status, 200);
-            assert.equal((await c('GET', '/api/v2/reports')).data.items.length, 0);
+            // (1 Dec 2026) a customer's account reaches only its own routes
+            assert.equal((await c('GET', '/api/v2/reports')).status, 403);
         });
     } finally {
         await User.updateMany({ email: new RegExp(`rep-.-${tag}@test.local`) }, { status: 'disabled' });

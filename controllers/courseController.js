@@ -10,8 +10,37 @@ const EDITABLE_FIELDS = [
     'objectivesAr', 'objectivesEn', 'topicsAr', 'topicsEn', 'audienceAr', 'audienceEn',
     'outcomesAr', 'outcomesEn', 'duration', 'deliveryMethod', 'price', 'discountPercent', 'currency', 'image',
     'status', 'featured', 'certificateType', 'seoTitleAr', 'seoTitleEn', 'seoDescriptionAr',
-    'seoDescriptionEn'
+    'seoDescriptionEn', 'durationEn', 'deliveryMethodEn', 'certificateTypeEn'
 ];
+
+// What the website shows of a program from the management system (5 Dec 2026): its modules (محاور)
+// with their hours, and the groups a visitor can still join, with their dates and times. Edited in
+// the staff portal (Programs page); the visitor sees the same thing.
+async function publicPlan(course) {
+    const ProgramModule = require('../models/ProgramModule');
+    const Cohort = require('../models/Cohort');
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const [mods, groups] = await Promise.all([
+        ProgramModule.find({ program: course._id, active: true, auto: { $ne: true } }).select('titleAr titleEn descriptionAr descriptionEn hours order').sort({ order: 1, createdAt: 1 }).lean(),
+        Cohort.find({ program: course._id, status: { $in: ['planned', 'open', 'running'] }, $or: [{ startDate: null }, { startDate: { $gte: new Date(today.getTime() - 60 * 864e5) } }, { status: 'open' }] })
+            .select('nameAr nameEn startDate endDate schedule delivery capacity status').sort({ startDate: 1 }).limit(6).lean()
+    ]);
+    let seats = {};
+    if (groups.length) {
+        const CohortMember = require('../models/CohortMember');
+        const counts = await CohortMember.aggregate([{ $match: { cohort: { $in: groups.map((g) => g._id) }, status: 'active' } }, { $group: { _id: '$cohort', n: { $sum: 1 } } }]);
+        seats = Object.fromEntries(counts.map((c) => [String(c._id), c.n]));
+    }
+    return {
+        modules: mods.map((m) => ({ titleAr: m.titleAr, titleEn: m.titleEn, descriptionAr: m.descriptionAr, descriptionEn: m.descriptionEn, hours: m.hours || 0 })),
+        groups: groups.map((g) => ({
+            nameAr: g.nameAr, nameEn: g.nameEn, startDate: g.startDate, endDate: g.endDate, schedule: g.schedule, delivery: g.delivery, status: g.status,
+            // only "full" or how many seats are left when there is a limit; never who joined
+            seatsLeft: g.capacity ? Math.max(0, g.capacity - (seats[String(g._id)] || 0)) : null
+        }))
+    };
+}
+exports.publicPlan = publicPlan;
 
 function pickEditable(body) {
     const data = {};
@@ -141,7 +170,7 @@ exports.getCourseById = async (req, res) => {
         if (!course || (course.status === 'hidden' && !isAdmin)) {
             return res.status(404).json({ message: 'Program not found.' });
         }
-        res.json({ course });
+        res.json({ course, ...(await publicPlan(course)) });
     } catch (error) {
         res.status(500).json({ message: 'Server error.' });
     }

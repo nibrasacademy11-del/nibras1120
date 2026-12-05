@@ -16,7 +16,7 @@ function safeUrl(url) {
 }
 
 // Contact details for links the script builds; static pages carry the same values
-const NIBRAS_CONTACT = { whatsapp: '201112220796', phone: '01112220796', email: 'info@nibras-ac.com' };
+const NIBRAS_CONTACT = { whatsapp: '201112220796', phone: '+20 111 222 0796', email: 'info@nibras-ac.com' };
 
 function whatsappLink(text) {
     return `https://wa.me/${NIBRAS_CONTACT.whatsapp}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
@@ -600,7 +600,12 @@ window.logout = async () => {
 // Signed in: the header shows the customer's initial and first name, opening their profile.
 // Staff accounts see the way into the management portal.
 async function updateNavAuth(isEN) {
-    if (!localStorage.getItem('nibras_user_name')) return showStaffDashboardLink(isEN);
+    if (!localStorage.getItem('nibras_user_name')) {
+        // signed in without the remembered name (another tab, cleared storage): ask the server
+        const s = await showStaffDashboardLink(isEN);
+        if (!s || !s.customer || !s.name) return;
+        try { localStorage.setItem('nibras_user_name', s.name); } catch (e) {}
+    }
     let me;
     try {
         me = await apiFetch('/api/auth/me');
@@ -642,15 +647,16 @@ async function showStaffDashboardLink(isEN) {
     try {
         s = await apiFetch('/api/auth/staff-session');
     } catch (e) {
-        return;
+        return null;
     }
-    if (!s || !s.signedIn || !/^https?:\/\//.test(String(s.url || ''))) return;
+    if (!s || !s.signedIn || !/^https?:\/\//.test(String(s.url || ''))) return s;
     const title = isEN ? 'Dashboard' : 'لوحة التحكم';
     const href = esc(s.url);
     const navAuth = document.getElementById('navAuth');
     if (navAuth) navAuth.innerHTML = `<a href="${href}" class="nav-btn nav-btn--admin"><i class="fas fa-gauge-high"></i> ${title}</a>`;
     const mobileNavAuth = document.getElementById('mobileNavAuth');
     if (mobileNavAuth) mobileNavAuth.innerHTML = `<a href="${href}" class="mobile-btn"><i class="fas fa-gauge-high"></i> ${title}</a>`;
+    return s;
 }
 
 function showToast(message, isError = false) {
@@ -680,8 +686,8 @@ function saveCart(cart) {
     localStorage.setItem('nibras_cart', JSON.stringify(cart));
 }
 
-function formatPrice(amount) {
-    return `${Number(amount).toFixed(2)} US$`;
+function formatPrice(amount, currency) {
+    return formatAmount(amount, currency);
 }
 
 // The cart only remembers which programs were chosen. Names and prices are refreshed from
@@ -695,7 +701,7 @@ async function refreshCart() {
         const byId = new Map((data.courses || []).map((c) => [c._id, c]));
         const fresh = cart.filter((item) => byId.has(item.id)).map((item) => {
             const course = byId.get(item.id);
-            return { id: item.id, name: (isEN && course.titleEn) || course.titleAr, price: course.finalPrice, qty: 1 };
+            return { id: item.id, name: (isEN && course.titleEn) || course.titleAr, price: course.finalPrice, currency: currencyCode(course.currency), qty: 1 };
         });
         if (fresh.length < cart.length) {
             showToast(isEN ? 'Programs that are no longer available were removed from your cart.' : 'تمت إزالة برامج لم تعد متاحة من السلة.');
@@ -720,8 +726,6 @@ function renderCart() {
     const cart = getCart();
     const cartItemsEls = document.querySelectorAll('#cartItems');
     const cartTotalEls = document.querySelectorAll('#cartTotal');
-    const total = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
-
     const isEN = document.documentElement.lang === 'en';
     cartItemsEls.forEach((el) => {
         if (!cart.length) {
@@ -733,7 +737,7 @@ function renderCart() {
             <div class="cart-row">
                 <div>
                     <strong>${esc(item.name)}</strong>
-                    <small>${formatPrice(item.price)} x ${esc(item.qty)}</small>
+                    <small>${esc(formatPrice(item.price, item.currency))} x ${esc(item.qty)}</small>
                 </div>
                 <button class="cart-remove" onclick="removeFromCart('${esc(item.id)}')" aria-label="${isEN ? 'Remove' : 'حذف'}">×</button>
             </div>
@@ -741,7 +745,7 @@ function renderCart() {
     });
 
     cartTotalEls.forEach((el) => {
-        el.textContent = formatPrice(total);
+        el.textContent = formatTotals(cart);
     });
 }
 
@@ -764,10 +768,10 @@ window.toggleCart = (event) => {
 // Adds a program as the API returned it, at the price after any discount
 window.addCourseToCart = (course) => {
     const isEN = document.documentElement.lang === 'en';
-    window.addToCart(course._id, (isEN && course.titleEn) || course.titleAr, course.finalPrice ?? course.price);
+    window.addToCart(course._id, (isEN && course.titleEn) || course.titleAr, course.finalPrice ?? course.price, course.currency);
 };
 
-window.addToCart = (id, name, price) => {
+window.addToCart = (id, name, price, currency) => {
     const cart = getCart();
     const existing = cart.find(item => item.id === id);
     if (existing) {
@@ -775,7 +779,7 @@ window.addToCart = (id, name, price) => {
         showToast(document.documentElement.lang === 'en' ? 'Already in your cart' : 'البرنامج موجود في السلة بالفعل');
         return;
     } else {
-        cart.push({ id, name, price: Number(price) || 0, qty: 1 });
+        cart.push({ id, name, price: Number(price) || 0, currency: currencyCode(currency), qty: 1 });
     }
     saveCart(cart);
     updateCartBadge();
@@ -901,16 +905,38 @@ function coverOf(item) {
     return `/assets/img/covers/${lang}/${specialtyOf(item).key}.webp?v=${COVER_VERSION}`;
 }
 
-function formatAmount(amount) {
-    return `${Number(amount || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })} US$`;
+// Every program is priced in its own currency in the staff portal (US$, SAR, EGP...): the site
+// writes each price in that currency (5 Dec 2026; before, every price read "US$")
+const CURRENCY_AR = { USD: 'US$', SAR: 'ر.س', EGP: 'ج.م', AED: 'د.إ', KWD: 'د.ك', QAR: 'ر.ق', OMR: 'ر.ع', BHD: 'د.ب', EUR: '€', GBP: '£' };
+function currencyCode(c) {
+    const v = String(c || 'USD').trim().toUpperCase();
+    return v === 'US$' || v === '$' ? 'USD' : v;
+}
+function currencyLabel(c) {
+    const code = currencyCode(c);
+    if (code === 'USD') return 'US$';
+    return document.documentElement.lang === 'en' ? code : (CURRENCY_AR[code] || code);
+}
+function formatAmount(amount, currency) {
+    return `${Number(amount || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })} ${currencyLabel(currency)}`;
+}
+// A total over programs in different currencies: one amount per currency ("1,500 ر.س + 3,500 ج.م")
+function formatTotals(items) {
+    const by = new Map();
+    for (const it of items) {
+        const c = currencyCode(it.currency);
+        by.set(c, (by.get(c) || 0) + (Number(it.price) || 0) * (it.qty || 1));
+    }
+    if (!by.size) return formatAmount(0);
+    return [...by].map(([c, n]) => formatAmount(Math.round(n * 100) / 100, c)).join(' + ');
 }
 
 // Price with the original struck through when a discount applies
 function priceHtml(item) {
     const final = item.finalPrice ?? item.price;
     return item.discountPercent > 0
-        ? `<span class="program-price"><del>${formatAmount(item.price)}</del> ${formatAmount(final)}</span>`
-        : `<span class="program-price">${formatAmount(final)}</span>`;
+        ? `<span class="program-price"><del>${formatAmount(item.price, item.currency)}</del> ${formatAmount(final, item.currency)}</span>`
+        : `<span class="program-price">${formatAmount(final, item.currency)}</span>`;
 }
 
 function programCard(item, isEN) {
@@ -1191,14 +1217,13 @@ async function initCheckout(isEN) {
     const button = form.querySelector('button[type="submit"]');
 
     function render(cart) {
-        const total = cart.reduce((sum, item) => sum + item.price, 0);
-        totalEl.textContent = formatPrice(total);
+        totalEl.textContent = formatTotals(cart);
         button.disabled = !cart.length;
         list.innerHTML = cart.length
             ? cart.map((item) => `
                 <div class="order-summary-item">
                     <strong>${esc(item.name)}</strong>
-                    <span>${formatPrice(item.price)}</span>
+                    <span>${esc(formatPrice(item.price, item.currency))}</span>
                 </div>`).join('')
             : `<p class="cart-empty">${isEN ? 'Your cart is empty. Please add a program first.' : 'السلة فارغة. يرجى إضافة برنامج أولاً.'}</p>`;
     }
@@ -1316,3 +1341,40 @@ document.addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('[data-howto]');
     if (b) { e.preventDefault(); openHowtoVideo(); }
 });
+
+// ---- Articles (5 Dec 2026): the cards on the home page and at /articles ----
+// Starred ("featured") articles come first; the server sorts them.
+window.NibrasArticles = (function () {
+    const en = () => document.documentElement.lang === 'en';
+    const href = (a) => `${en() ? '/en' : ''}/articles/${encodeURIComponent(a.slug)}`;
+    const pick = (a, f) => (en() ? a[`${f}En`] || a[`${f}Ar`] : a[`${f}Ar`] || a[`${f}En`]) || '';
+    const cut = (s, n) => (s.length > n ? `${s.slice(0, n - 1).trim()}…` : s);
+    function card(a) {
+        return `<a class="article-card${a.featured ? ' is-featured' : ''}" href="${href(a)}">`
+            + `<span class="article-card__img">${a.image ? `<img src="${esc(a.image)}" alt="" loading="lazy" width="800" height="420" />` : '<i class="fas fa-feather-pointed" aria-hidden="true"></i>'}</span>`
+            + `<span class="article-card__body">${a.featured ? `<span class="article-star"><i class="fas fa-star" aria-hidden="true"></i> ${en() ? 'Featured' : 'مميز'}</span>` : ''}`
+            + `<strong>${esc(pick(a, 'title'))}</strong><span class="article-card__excerpt">${esc(cut(pick(a, 'excerpt'), 180))}</span></span></a>`;
+    }
+    // grid: where the cards go; opts.limit, opts.more (a "load more" button), opts.section (hidden when there are none)
+    async function list(grid, opts = {}) {
+        if (!grid) return;
+        const limit = opts.limit || 6;
+        let page = 1;
+        const load = async (append) => {
+            try {
+                const d = await apiFetch(`/api/articles?limit=${limit}&page=${page}`);
+                const html = (d.items || []).map(card).join('');
+                if (append) grid.insertAdjacentHTML('beforeend', html);
+                else grid.innerHTML = html || (opts.section ? '' : `<p class="empty-note">${esc(grid.dataset.empty || '')}</p>`);
+                if (opts.section) opts.section.hidden = !d.total;
+                if (opts.more) opts.more.hidden = page * limit >= d.total;
+            } catch (e) {
+                if (opts.section) opts.section.hidden = true;
+                else grid.innerHTML = '';
+            }
+        };
+        if (opts.more) opts.more.addEventListener('click', () => { page += 1; load(true); });
+        await load(false);
+    }
+    return { list, card };
+}());

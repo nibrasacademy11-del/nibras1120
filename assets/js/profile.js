@@ -42,6 +42,8 @@
         cStatus: { open: 'Open', in_progress: 'Being handled', resolved: 'Resolved', closed: 'Closed' }, sentComplaint: 'Your request was sent.',
         pwTitle: 'Change the password', pwCurrent: 'Current password', pwNew: 'New password', pwConfirm: 'Confirm the new password', pwSave: 'Change the password', pwDone: 'Password changed. We emailed you about it.',
         tempTitle: 'Choose a new password', tempText: 'You signed in with a temporary password from the academy. Choose your own password to continue.', tempCurrent: 'The temporary password',
+        rate: 'Rate the lecture', rated: (p) => `Your rating: ${p}%`, rateTitle: 'How was this lecture?', rateHint: 'Your rating goes to the academy only and helps us improve.', rateNote: 'A note (optional)', rateNotePh: 'What did you like, and what could be better?', rateSend: 'Send the rating', rateDone: 'Thank you! Your rating was sent.', rateStars: (n) => `${n} of 5`, ratePick: 'Choose the stars first.',
+        quiz: 'Test yourself', quizBest: (p) => `Best: ${p}%`, quizHint: 'Optional practice: it does not count toward attendance or your certificate. Try as often as you like.', quizSend: 'Show my result', quizResult: (a, b, p) => `${a} of ${b} correct (${p}%)`, quizAgain: 'Try again', quizAnswerAll: 'Answer every question first.', quizRight: 'Right answer', quizYours: 'Your answer',
         pwMismatch: 'The new passwords do not match.', pwShort: 'At least 8 characters.', devicesTitle: 'Other devices', devicesText: 'Signed in on a device you no longer use? Sign it out.', devicesBtn: 'Sign out other devices', devicesDone: (n) => `${n} device(s) signed out.`
     } : {
         hello: 'أهلاً بك', customerNo: 'رقم العميل', logout: 'تسجيل الخروج', loading: 'جارٍ التحميل…', error: 'حدث خطأ. أعد تحميل الصفحة.',
@@ -78,6 +80,8 @@
         cStatus: { open: 'مفتوح', in_progress: 'قيد المعالجة', resolved: 'تم الحل', closed: 'مغلق' }, sentComplaint: 'تم إرسال طلبك.',
         pwTitle: 'تغيير كلمة المرور', pwCurrent: 'كلمة المرور الحالية', pwNew: 'كلمة المرور الجديدة', pwConfirm: 'تأكيد كلمة المرور الجديدة', pwSave: 'تغيير كلمة المرور', pwDone: 'تم تغيير كلمة المرور، وأرسلنا لك إيميلاً بذلك.',
         tempTitle: 'اختر كلمة مرور جديدة', tempText: 'دخلت بكلمة مرور مؤقتة من الأكاديمية. اختر كلمة مرور خاصة بيك علشان تكمل.', tempCurrent: 'كلمة المرور المؤقتة',
+        rate: 'قيّم المحاضرة', rated: (p) => `تقييمك: ${p}%`, rateTitle: 'إيه رأيك في المحاضرة؟', rateHint: 'تقييمك بيوصل للأكاديمية بس، وبيساعدنا نحسّن.', rateNote: 'ملاحظة (اختياري)', rateNotePh: 'إيه اللي عجبك، وإيه اللي ممكن يبقى أحسن؟', rateSend: 'إرسال التقييم', rateDone: 'شكراً! وصل تقييمك.', rateStars: (n) => `${n} من 5`, ratePick: 'اختار النجوم الأول.',
+        quiz: 'اختبر نفسك', quizBest: (p) => `أفضل نتيجة: ${p}%`, quizHint: 'تدريب اختياري: مش بيتحسب في الحضور ولا في الشهادة. جرّب أكتر من مرة براحتك.', quizSend: 'اعرض نتيجتي', quizResult: (a, b, p) => `${a} صح من ${b} (${p}%)`, quizAgain: 'حاول تاني', quizAnswerAll: 'جاوب على كل الأسئلة الأول.', quizRight: 'الإجابة الصحيحة', quizYours: 'إجابتك',
         pwMismatch: 'كلمتا المرور الجديدتان غير متطابقتين.', pwShort: '8 أحرف على الأقل.', devicesTitle: 'الأجهزة الأخرى', devicesText: 'دخلت من جهاز لم تعد تستخدمه؟ سجّل خروجه.', devicesBtn: 'تسجيل الخروج من الأجهزة الأخرى', devicesDone: (n) => `تم تسجيل الخروج من ${n} جهاز.`
     };
 
@@ -418,8 +422,10 @@
                     <button type="button" class="pf-btn pf-btn--ghost pf-back" data-back><i class="fas fa-arrow-${isEN ? 'left' : 'right'}" aria-hidden="true"></i> ${h(T.allModules)}</button>
                     <h2 class="pf-section__title">${h(pick(m.titleAr, m.titleEn))} <small>${h(pick(p.titleAr, p.titleEn))}</small></h2>
                     <p class="pf-small">${h(T.lecturesEntered(m.entered, m.total))}${m.finished ? ` · ${h(T.moduleClosed)}` : ''}</p>
+                    ${quizBar(m)}
                     ${m.lectures.length ? `<div class="pf-lectures">${m.lectures.map((l) => lectureCard(l)).join('')}</div>` : empty('fa-video', T.noLectures)}
                 </section>`;
+            wireFeedback(panel, m.lectures);
             panel.querySelector('[data-back]').addEventListener('click', () => { openModule = null; show(); });
             panel.querySelectorAll('[data-join]').forEach((b) => b.addEventListener('click', () => join(b)));
             panel.querySelectorAll('[data-rec]').forEach((b) => b.addEventListener('click', () => join(b, `/api/v2/my/lectures/${b.dataset.lecture}/recordings/${b.dataset.rec}`)));
@@ -431,6 +437,7 @@
             <section class="pf-section">
                 <h2 class="pf-section__title">${h(pick(p.titleAr, p.titleEn))}</h2>
                 <p class="pf-small">${h(T.lecturesEntered(p.modules[0].entered, p.modules[0].total))}</p>
+                ${quizBar(p.modules[0])}
                 <div class="pf-lectures">${p.modules[0].lectures.map((l) => lectureCard(l)).join('')}</div>
             </section>` : `
             <section class="pf-section">
@@ -448,7 +455,9 @@
                         ${done ? pill(T.moduleStatus.approved, 'ok') : m.finished ? pill(T.moduleClosed, '') : pill(T.moduleLectures(m.total), m.total ? 'info' : '')}
                     </button>`;
                 }).join('')}</div>
+                ${p.modules.filter((m) => m.quiz).map((m) => quizBar(m, true)).join('')}
             </section>`).join('');
+        wireFeedback(panel, withLectures.flatMap((p) => (p.modules.length === 1 ? p.modules[0].lectures : [])));
         panel.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => { openModule = b.dataset.open; show(); window.scrollTo({ top: document.getElementById('pfTabs').offsetTop - 80, behavior: 'smooth' }); }));
         panel.querySelectorAll('[data-join]').forEach((b) => b.addEventListener('click', () => join(b)));
         panel.querySelectorAll('[data-rec]').forEach((b) => b.addEventListener('click', () => join(b, `/api/v2/my/lectures/${b.dataset.lecture}/recordings/${b.dataset.rec}`)));
@@ -472,8 +481,118 @@
                     <p class="pf-small">${l.module ? `${h(pick(l.module.titleAr, l.module.titleEn))} · ` : ''}${h(fmtTime(l.startsAt))} · ${h(l.durationMin)} ${h(T.minutes)}</p>
                     ${hint}
                     <div class="pf-lecture__foot">${pill(T.state[l.state] || l.state, tone)}${l.entered ? pill(T.attended, 'ok') : ''}${action}</div>
+                    ${canRate(l) ? `<button type="button" class="pf-rate${l.rating ? ' is-rated' : ''}" data-rate="${h(l._id)}">${stars(l.rating ? l.rating.score : 0)}<span>${h(l.rating ? T.rated(l.rating.percent) : T.rate)}</span></button>` : ''}
                 </div>
             </article>`;
+    }
+
+    // ---- lecture ratings and "test yourself" (1 Dec 2026) ----
+    const canRate = (l) => l.state !== 'cancelled' && l.state !== 'upcoming' && (l.entered || (l.attended && l.attended.present));
+    const stars = (n) => `<span class="pf-stars" aria-hidden="true">${[1, 2, 3, 4, 5].map((i) => `<i class="fa${i <= n ? 's' : 'r'} fa-star"></i>`).join('')}</span>`;
+    const quizBar = (m, named) => (m && m.quiz ? `
+        <div class="pf-quizbar">
+            <i class="fas fa-clipboard-question" aria-hidden="true"></i>
+            <div><b>${h(T.quiz)}${named ? ` · ${h(pick(m.titleAr, m.titleEn))}` : ''}</b><small>${h(T.quizHint)}</small></div>
+            ${m.quiz.best !== null && m.quiz.best !== undefined ? pill(T.quizBest(m.quiz.best), m.quiz.best >= 50 ? 'ok' : 'info') : ''}
+            <button type="button" class="pf-btn" data-quiz="${h(m.module)}"><i class="fas fa-pen-to-square" aria-hidden="true"></i> ${h(T.quiz)}</button>
+        </div>` : '');
+
+    function wireFeedback(panel, lectures) {
+        const byId = Object.fromEntries((lectures || []).map((l) => [String(l._id), l]));
+        panel.querySelectorAll('[data-rate]').forEach((b) => b.addEventListener('click', () => rateDialog(byId[b.dataset.rate] || { _id: b.dataset.rate })));
+        panel.querySelectorAll('[data-quiz]').forEach((b) => b.addEventListener('click', () => quizDialog(b.dataset.quiz, b)));
+    }
+
+    function rateDialog(l) {
+        let score = (l.rating && l.rating.score) || 0;
+        const dlg = document.createElement('dialog');
+        dlg.className = 'pf-dialog pf-dialog--small';
+        dlg.innerHTML = `
+            <h3><i class="fas fa-star" aria-hidden="true"></i> ${h(T.rateTitle)}</h3>
+            <p class="pf-small">${h(pick(l.titleAr, l.titleEn))}</p>
+            <div class="pf-starpick" role="radiogroup" aria-label="${h(T.rateTitle)}">${[1, 2, 3, 4, 5].map((i) => `<button type="button" role="radio" aria-checked="false" aria-label="${h(T.rateStars(i))}" data-star="${i}"><i class="fas fa-star" aria-hidden="true"></i></button>`).join('')}<span data-pct></span></div>
+            <label class="pf-label">${h(T.rateNote)}<textarea maxlength="1000" placeholder="${h(T.rateNotePh)}">${h((l.rating && l.rating.comment) || '')}</textarea></label>
+            <p class="pf-small">${h(T.rateHint)}</p>
+            <div class="pf-dialog__actions">
+                <button type="button" class="pf-btn" data-send><i class="fas fa-paper-plane" aria-hidden="true"></i> ${h(T.rateSend)}</button>
+                <button type="button" class="pf-btn pf-btn--ghost" data-close>${h(T.close)}</button>
+            </div>`;
+        document.body.appendChild(dlg);
+        const paint = () => {
+            dlg.querySelectorAll('[data-star]').forEach((b) => {
+                const n = Number(b.dataset.star);
+                b.classList.toggle('is-on', n <= score);
+                b.setAttribute('aria-checked', String(n === score));
+            });
+            dlg.querySelector('[data-pct]').textContent = score ? `${score * 20}%` : '';
+        };
+        paint();
+        dlg.querySelectorAll('[data-star]').forEach((b) => b.addEventListener('click', () => { score = Number(b.dataset.star); paint(); }));
+        dlg.addEventListener('close', () => dlg.remove());
+        dlg.querySelector('[data-close]').addEventListener('click', () => dlg.close());
+        dlg.querySelector('[data-send]').addEventListener('click', async (ev) => {
+            if (!score) { showToast(T.ratePick, true); return; }
+            const btn = ev.currentTarget;
+            busy(btn, true);
+            try {
+                await post(`/api/v2/my/lectures/${l._id}/rating`, { score, comment: dlg.querySelector('textarea').value.trim() });
+                showToast(T.rateDone);
+                dlg.close();
+                show();
+            } catch (e) { showToast(errText(e), true); busy(btn, false); }
+        });
+        dlg.showModal();
+    }
+
+    async function quizDialog(moduleId, opener) {
+        busy(opener, true);
+        let d;
+        try { d = await apiFetch(`/api/v2/my/modules/${moduleId}/quiz`); } catch (e) { showToast(errText(e), true); busy(opener, false); return; }
+        busy(opener, false);
+        const dlg = document.createElement('dialog');
+        dlg.className = 'pf-dialog pf-dialog--quiz';
+        const result = (r) => {
+            dlg.innerHTML = `
+                <h3><i class="fas fa-clipboard-check" aria-hidden="true"></i> ${h(T.quizResult(r.correct, r.total, r.percent))}</h3>
+                <div class="pf-ring pf-ring--quiz" style="--p:${r.percent}" role="img" aria-label="${r.percent}%"><span>${r.percent}%</span></div>
+                <ol class="pf-quiz pf-quiz--review">${r.review.map((q) => `
+                    <li class="${q.right ? 'is-right' : 'is-wrong'}"><b>${h(q.q)}</b>
+                        <span><i class="fas fa-${q.right ? 'check' : 'xmark'}" aria-hidden="true"></i> ${h(T.quizYours)}: ${h(q.options[q.picked] || '—')}</span>
+                        ${q.right ? '' : `<span class="pf-quiz__right">${h(T.quizRight)}: ${h(q.options[q.answer])}</span>`}
+                    </li>`).join('')}</ol>
+                <div class="pf-dialog__actions">
+                    <button type="button" class="pf-btn" data-again><i class="fas fa-rotate" aria-hidden="true"></i> ${h(T.quizAgain)}</button>
+                    <button type="button" class="pf-btn pf-btn--ghost" data-close>${h(T.close)}</button>
+                </div>`;
+            dlg.querySelector('[data-close]').addEventListener('click', () => dlg.close());
+            dlg.querySelector('[data-again]').addEventListener('click', () => { ask(); dlg.scrollTop = 0; });
+            dlg.scrollTop = 0;
+        };
+        const ask = () => {
+            dlg.innerHTML = `
+                <h3><i class="fas fa-clipboard-question" aria-hidden="true"></i> ${h(T.quiz)}: ${h(pick(d.module.titleAr, d.module.titleEn))}</h3>
+                <p class="pf-small">${h(T.quizHint)}</p>
+                <ol class="pf-quiz">${d.questions.map((q, i) => `
+                    <li><fieldset><legend>${h(q.q)}</legend>${q.options.map((o, j) => `
+                        <label class="pf-choice"><input type="radio" name="q${i}" value="${j}"> <span>${h(o)}</span></label>`).join('')}
+                    </fieldset></li>`).join('')}</ol>
+                <div class="pf-dialog__actions">
+                    <button type="button" class="pf-btn" data-send><i class="fas fa-check" aria-hidden="true"></i> ${h(T.quizSend)}</button>
+                    <button type="button" class="pf-btn pf-btn--ghost" data-close>${h(T.close)}</button>
+                </div>`;
+            dlg.querySelector('[data-close]').addEventListener('click', () => dlg.close());
+            dlg.querySelector('[data-send]').addEventListener('click', async (ev) => {
+                const answers = d.questions.map((_, i) => { const c = dlg.querySelector(`input[name="q${i}"]:checked`); return c ? Number(c.value) : null; });
+                if (answers.some((a) => a === null)) { showToast(T.quizAnswerAll, true); return; }
+                const btn = ev.currentTarget;
+                busy(btn, true);
+                try { result(await post(`/api/v2/my/modules/${moduleId}/quiz`, { answers })); } catch (e) { showToast(errText(e), true); busy(btn, false); }
+            });
+        };
+        ask();
+        document.body.appendChild(dlg);
+        dlg.addEventListener('close', () => { dlg.remove(); show(); });
+        dlg.showModal();
     }
 
     // Join a lecture (or open its recording): the server checks membership, counts the entry and

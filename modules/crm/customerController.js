@@ -532,6 +532,26 @@ exports.merge = async (req, res) => {
     if (!reason) throw new HttpError(400, 'سبب الدمج مطلوب. / A reason is required.', 'REASON_REQUIRED');
     assertVersion(target, req.body.__v);
 
+    // Enrollments, money and certificates stay with the file they were made for (receipts and
+    // certificates carry it), so a merge never moves them. A file that has them must be the one kept:
+    // otherwise they would sit on an archived file and vanish from the customer's account (5 Dec 2026).
+    const records = async (id) => {
+        const { Charge, Payment } = require('../../models/finance');
+        const counts = await Promise.all([
+            require('../../models/Enrollment').countDocuments({ customer: id }),
+            require('../../models/Certificate').countDocuments({ customer: id }),
+            Charge.countDocuments({ customer: id }),
+            Payment.countDocuments({ customer: id })
+        ]);
+        return counts.some(Boolean);
+    };
+    if (await records(source._id)) {
+        if (await records(target._id)) {
+            throw new HttpError(409, `الملفين ${target.customerNo} و${source.customerNo} عليهم اشتراكات أو مدفوعات أو شهادات، فمينفعش يتدمجوا. / Both files have enrollments, payments or certificates, so they cannot be merged.`, 'BOTH_HAVE_RECORDS');
+        }
+        throw new HttpError(409, `الملف ${source.customerNo} عليه اشتراكات أو مدفوعات أو شهادات، فهو اللي لازم يفضل: اعمل الدمج من عنده وادمج فيه ${target.customerNo}. / ${source.customerNo} has enrollments, payments or certificates, so it must be the file kept: merge ${target.customerNo} into it instead.`, 'MERGE_OTHER_WAY');
+    }
+
     const plan = data.planMerge(target.toObject(), source.toObject());
     target.set(plan.set);
     await target.save();

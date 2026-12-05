@@ -4,24 +4,47 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, pickMessage } from '../api.js';
 import { useI18n } from '../i18n.jsx';
-import { Loading, Modal, Pager, Pill, useLoad, useTyped } from '../components/ui.jsx';
+import { Field, Loading, Modal, Pager, Pill, useLoad, useTyped } from '../components/ui.jsx';
 
-// The customer's website account inside their file: confirmed email, last sign-in, and a
-// temporary password when they forgot theirs (16 Nov 2026)
+function CopyButton({ value, small }) {
+  const { t } = useI18n();
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(value); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { setCopied(false); }
+  };
+  return <button type="button" className={`btn ${small ? 'btn--ghost btn--small' : 'btn--primary'}`} onClick={copy}>{copied ? t('ca_copied') : t('ca_copy')}</button>;
+}
+
+// The temporary password, ready to read or copy to the customer, until they choose their own
+export function TempPassword({ value }) {
+  if (!value) return null;
+  return (
+    <span className="temp-pass-inline">
+      <code dir="ltr">{value}</code>
+      <CopyButton value={value} small />
+    </span>
+  );
+}
+
+// The customer's website account inside their file (16 Nov 2026). From 1 Dec 2026 every employee
+// who opens the file sees it, the one who can edit the file opens the account and gives the
+// temporary password, which stays shown here until the customer chooses their own.
 export function AccountCard({ customerId }) {
   const { t, fmtDay, fmtDate, lang } = useI18n();
   const state = useLoad(`/api/v2/customers/${customerId}/account`);
   const [ask, setAsk] = useState(false);
+  const [create, setCreate] = useState(null);
   const [done, setDone] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const reset = async (u) => {
+  const run = async (url, body) => {
     setBusy(true);
     setError('');
     try {
-      const r = await api(`/api/v2/customer-accounts/${u._id}/reset-password`, { method: 'POST' });
-      setDone({ ...r, name: u.name });
+      const r = await api(url, { method: 'POST', body });
+      setDone(r);
       setAsk(false);
+      setCreate(null);
       state.reload();
     } catch (e) {
       setError(pickMessage(e.message, lang));
@@ -35,7 +58,14 @@ export function AccountCard({ customerId }) {
       <Loading state={state}>
         {(d) => {
           const u = d.account;
-          if (!u) return <p className="muted">{t('ca_noAccount')}</p>;
+          if (!u) {
+            return (
+              <>
+                <p className="muted">{t('ca_noAccount')}</p>
+                {d.canCreate && <button type="button" className="btn btn--primary" onClick={() => { setError(''); setCreate({ email: d.email || '', password: '' }); }}>{t('ca_create')}</button>}
+              </>
+            );
+          }
           return (
             <>
               <div className="info-grid">
@@ -47,30 +77,48 @@ export function AccountCard({ customerId }) {
                 </div></div>
                 <div className="info"><small>{t('registeredAt')}</small><div>{fmtDay(u.createdAt)}</div></div>
                 <div className="info"><small>{t('ca_lastLogin')}</small><div>{u.lastLoginAt ? fmtDate(u.lastLoginAt) : '—'}</div></div>
+                {u.tempPassword && <div className="info"><small>{t('ca_tempNow')}</small><div><TempPassword value={u.tempPassword} /></div></div>}
               </div>
-              {u.status !== 'disabled' && <div className="row" style={{ marginTop: 12 }}><button type="button" className="btn btn--ghost btn--small" onClick={() => { setError(''); setAsk(true); }}>{t('ca_reset')}</button></div>}
+              {u.tempPassword && <p className="muted"><small>{t('ca_tempNowHint')}</small></p>}
+              {!u.tempPassword && !u.mustChangePassword && <p className="muted"><small>{t('ca_ownPassword')}</small></p>}
+              {u.status !== 'disabled' && d.canReset && <div className="row" style={{ marginTop: 12 }}><button type="button" className="btn btn--ghost btn--small" onClick={() => { setError(''); setAsk(true); }}>{t('ca_reset')}</button></div>}
               {ask && (
                 <Modal title={t('ca_reset')} onClose={() => setAsk(false)}>
                   <p>{t('ca_confirm').replace('{name}', u.name).replace('{email}', u.email)}</p>
                   {error && <div className="alert alert--error">{error}</div>}
                   <div className="row">
-                    <button type="button" className="btn btn--primary" disabled={busy} onClick={() => reset(u)}>{t('ca_reset')}</button>
+                    <button type="button" className="btn btn--primary" disabled={busy} onClick={() => run(`/api/v2/customer-accounts/${u._id}/reset-password`).then(() => setDone((x) => x && { ...x, name: u.name }))}>{t('ca_reset')}</button>
                     <button type="button" className="btn btn--ghost" onClick={() => setAsk(false)}>{t('cancel')}</button>
                   </div>
-                </Modal>
-              )}
-              {done && (
-                <Modal title={t('ca_doneTitle')} onClose={() => setDone(null)}>
-                  <p>{t('ca_doneText').replace('{name}', done.name)}</p>
-                  <p className="temp-password" dir="ltr"><strong>{done.password}</strong></p>
-                  <div className="alert alert--warn">{t('ca_doneNote')}</div>
-                  <div className="row"><button type="button" className="btn btn--ghost" onClick={() => setDone(null)}>{t('close')}</button></div>
                 </Modal>
               )}
             </>
           );
         }}
       </Loading>
+      {create && (
+        <Modal title={t('ca_create')} onClose={() => setCreate(null)}>
+          <p className="muted">{t('ca_createHint')}</p>
+          <form className="form-grid" onSubmit={(e) => { e.preventDefault(); run(`/api/v2/customers/${customerId}/account`, { email: create.email.trim(), password: create.password.trim() }); }}>
+            <Field label={t('wsEmail')} wide><input type="email" dir="ltr" required maxLength={200} value={create.email} onChange={(e) => setCreate({ ...create, email: e.target.value })} /></Field>
+            <Field label={t('ca_password')} hint={t('ca_passwordHint')} wide><input type="text" dir="ltr" minLength={8} maxLength={64} autoComplete="off" value={create.password} onChange={(e) => setCreate({ ...create, password: e.target.value })} /></Field>
+            {error && <div className="alert alert--error wide">{error}</div>}
+            <div className="row wide">
+              <button type="submit" className="btn btn--primary" disabled={busy}>{t('ca_create')}</button>
+              <button type="button" className="btn btn--ghost" onClick={() => setCreate(null)}>{t('cancel')}</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+      {done && (
+        <Modal title={t('ca_doneTitle')} onClose={() => setDone(null)}>
+          <p>{t('ca_doneText2').replace('{name}', done.name || '')}</p>
+          <p className="temp-password" dir="ltr"><strong>{done.password}</strong></p>
+          <p className="muted"><small dir="ltr">{done.email}</small></p>
+          <div className="alert alert--warn">{t('ca_doneNote')}</div>
+          <div className="row"><CopyButton value={done.password} /><button type="button" className="btn btn--ghost" onClick={() => setDone(null)}>{t('close')}</button></div>
+        </Modal>
+      )}
     </section>
   );
 }
@@ -125,7 +173,7 @@ export default function CustomerAccounts() {
               {!d.items.length ? <p className="empty">{t('ca_none')}</p> : (
                 <div className="table-wrap">
                   <table className="table">
-                    <thead><tr><th>{t('name')}</th><th>{t('wsEmail')}</th><th>{t('registeredAt')}</th><th>{t('ca_lastLogin')}</th><th>{t('status')}</th><th /></tr></thead>
+                    <thead><tr><th>{t('name')}</th><th>{t('wsEmail')}</th><th>{t('registeredAt')}</th><th>{t('ca_lastLogin')}</th><th>{t('status')}</th><th>{t('ca_tempNow')}</th><th /></tr></thead>
                     <tbody>{d.items.map((u) => (
                       <tr key={u._id}>
                         <td>
@@ -142,6 +190,7 @@ export default function CustomerAccounts() {
                               : u.emailVerifiedAt ? <Pill tone="ok">{t('ca_verified')}</Pill>
                                 : <Pill tone="muted">{t('ca_notVerified')}</Pill>}
                         </td>
+                        <td>{u.tempPassword ? <TempPassword value={u.tempPassword} /> : '—'}</td>
                         <td>
                           {u.status !== 'disabled' && <button type="button" className="btn btn--small btn--ghost" onClick={() => { setError(''); setAsk(u); }}>{t('ca_reset')}</button>}
                         </td>

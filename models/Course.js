@@ -34,6 +34,10 @@ const courseSchema = new mongoose.Schema({
     // Meta & Delivery
     duration: { type: String, default: '' },
     deliveryMethod: { type: String, default: 'عن بُعد (أونلاين)' },
+    // the English page's wording of the same (5 Dec 2026); empty = the Arabic one
+    durationEn: { type: String, default: '' },
+    deliveryMethodEn: { type: String, default: '' },
+    certificateTypeEn: { type: String, default: '' },
     price: { type: Number, required: true, default: 0, min: 0 },
     discountPercent: { type: Number, default: 0, min: 0, max: 90 },
     currency: { type: String, default: 'US$' },

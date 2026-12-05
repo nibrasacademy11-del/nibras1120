@@ -54,6 +54,8 @@ const customerSchema = new mongoose.Schema({
     owner: { type: ObjectId, ref: 'User', default: null, index: true },  // the employee responsible for the whole file
     team: { type: ObjectId, ref: 'Team', default: null, index: true },
     ownerHistory: [ownershipSchema],
+    // the employee whose personal link (/r/<code>) the customer signed up through (1 Dec 2026)
+    referredBy: { type: ObjectId, ref: 'User', default: null, index: true },
 
     status: { type: String, enum: STATUSES, default: 'lead', index: true },
     lostReason: { type: String, default: '', maxlength: 300 },

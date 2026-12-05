@@ -37,10 +37,16 @@ const userSchema = new mongoose.Schema({
     },
     // Set for accounts created with a temporary password; the portal asks for a new one first
     mustChangePassword: { type: Boolean, default: false },
+    // The temporary password staff gave a customer (1 Dec 2026), encrypted so the staff and customer
+    // service can read it to the customer until they choose their own. Cleared when the password changes;
+    // the customer's own password is never readable by anyone.
+    tempPasswordEnc: { type: String, default: '' },
+    // A staff member's personal sign-up link (/r/<code>): customers who sign up through it are theirs
+    refCode: { type: String, default: undefined, index: { unique: true, sparse: true } },
     lastLoginAt: Date
 }, { timestamps: true });
 
 // Fields never sent to the browser
-userSchema.statics.PRIVATE_FIELDS = '-password -resetPasswordToken -resetPasswordExpire -emailVerifyToken -emailVerifyExpire -tokenVersion -twoFactor';
+userSchema.statics.PRIVATE_FIELDS = '-password -tempPasswordEnc -resetPasswordToken -resetPasswordExpire -emailVerifyToken -emailVerifyExpire -tokenVersion -twoFactor';
 
 module.exports = mongoose.model('User', userSchema);

@@ -18,9 +18,12 @@ const inquirySchema = new mongoose.Schema({
         course: { type: mongoose.Schema.Types.ObjectId, ref: 'Course' },
         title: String,
         price: Number,
-        finalPrice: Number
+        finalPrice: Number,
+        currency: { type: String, default: 'USD' }
     }],
+    // The sum when every program has the same currency (0 otherwise); totals has one per currency
     total: { type: Number, default: 0 },
+    totals: [{ _id: false, currency: String, amount: Number }],
     // The customer file this message was filed under (set by the CRM)
     customer: { type: mongoose.Schema.Types.ObjectId, ref: 'Customer', default: null },
     status: { 

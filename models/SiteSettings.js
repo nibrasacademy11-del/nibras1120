@@ -13,6 +13,8 @@ const siteSettingsSchema = new mongoose.Schema({
     // the links in the footer ({ platform, url, label }) and the professional/academic master's table
     links: editable,
     masterCompare: { type: mongoose.Schema.Types.Mixed, default: undefined },
+    // the starter articles already added once (lib/starterArticles.js), so a deleted one stays deleted
+    starterArticles: { type: [String], default: undefined },
 
     academyNameAr: { type: String, default: 'أكاديمية نبراس للتدريب والتأهيل المهني' },
     academyNameEn: { type: String, default: 'Nibras Academy for Training & Professional Qualification' },

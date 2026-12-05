@@ -610,3 +610,99 @@ exports._issueOne = issueOne;
 exports.reissueOne = reissueOne;
 exports._paymentCheck = paymentCheck;
 exports._emailCertificate = emailCertificate;
+
+// ---- corrections and deleting (5 Dec 2026) ----
+// The owner and the assistant correct a certificate after it was issued (a name, the program, the
+// date, the hours, the modules of a transcript...) or delete one issued by mistake. Every change is
+// kept on the certificate (edits) and in the audit log; a delete keeps a copy in the audit log.
+
+const ownerOnly = (req) => {
+    if (P.roleLevel(req.user.role) !== 'owner') throw new HttpError(403, 'المالك والمساعد فقط. / The owner and the assistant only.', 'FORBIDDEN');
+};
+const EDIT_KEYS = ['cert_num', 'trainee_name', 'nameEn', 'program_name', 'programNameEn', 'program_type', 'docType', 'hours', 'issue_date', 'design'];
+const plain = (v) => JSON.parse(JSON.stringify(v === undefined ? null : v));
+
+exports.update = async (req, res) => {
+    ownerOnly(req);
+    const cert = await Certificate.findById(req.params.id);
+    if (!cert) throw new HttpError(404, 'Not found.');
+    if (cert.kind === 'legacy') throw new HttpError(400, 'الشهادات القديمة (PDF) لا تُعدّل؛ احذفها واكتب واحدة جديدة. / Old PDF certificates are not edited; delete it and write a new one.', 'LEGACY');
+    const b = req.body || {};
+    const before = Object.fromEntries(EDIT_KEYS.map((k) => [k, plain(cert[k])]));
+    const d = cert.design || {};
+    if (cert.kind === 'manual') {
+        const t = d.transcript || {};
+        // what is not sent stays as it was
+        const merged = {
+            docType: b.docType ?? cert.docType, gender: b.gender ?? d.gender,
+            name: b.name ?? cert.trainee_name, nameEn: b.nameEn ?? cert.nameEn,
+            program: b.program ?? cert.program_name, programEn: b.programEn ?? cert.programNameEn,
+            hours: b.hours ?? cert.hours, date: b.date ?? cert.issue_date,
+            specialization: b.specialization ?? t.specialization, degree: b.degree ?? t.degree,
+            admittedYear: b.admittedYear ?? t.admittedYear, conferredYear: b.conferredYear ?? t.conferredYear,
+            rows: b.rows ?? t.rows
+        };
+        const p = await prepareManual(merged);
+        let number = cert.cert_num;
+        if (b.number != null && str(b.number, 30).toUpperCase() !== cert.cert_num) {
+            number = str(b.number, 30).toUpperCase();
+            if (!MANUAL_NUMBER.test(number)) throw new HttpError(400, 'رقم الشهادة: حروف إنجليزية وأرقام وشرطة فقط (3 إلى 30). / Certificate number: letters, digits and dashes (3 to 30).', 'BAD_NUMBER');
+            if (await Certificate.exists({ cert_num: number, _id: { $ne: cert._id } })) throw new HttpError(409, `الرقم ${number} مستخدم في شهادة أخرى. / The number ${number} is already used.`, 'DUPLICATE');
+        }
+        const doc = manualDoc(req, p, number, cert.batchNo);
+        for (const k of EDIT_KEYS) cert[k] = doc[k];
+    } else {
+        // issued from an enrollment: the names, what it was for, the date, the hours and the wording
+        const { clean } = require('../../lib/inputCheck');
+        if (b.name != null) { const v = clean('nameAr', str(b.name, 160)); if (!v) throw new HttpError(400, 'اكتب الاسم بالعربي. / Write the Arabic name.', 'NAME_REQUIRED'); cert.trainee_name = v; }
+        if (b.nameEn != null) cert.nameEn = clean('nameEn', str(b.nameEn, 160));
+        if (b.date != null) {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(String(b.date))) throw new HttpError(400, 'تاريخ غير صحيح. / Invalid date.', 'BAD_DATE');
+            cert.issue_date = String(b.date);
+        }
+        if (b.hours != null) cert.hours = Math.min(Math.max(parseInt(b.hours, 10) || 0, 0), 5000);
+        const next = { ...plain(d) };
+        if (b.program != null) { const v = str(b.program, 300); if (!v) throw new HttpError(400, 'اكتب اسم البرنامج. / Write the program.', 'PROGRAM_REQUIRED'); next.subjectAr = v; }
+        if (b.programEn != null) next.subjectEn = str(b.programEn, 300) || next.subjectAr;
+        if (['male', 'female'].includes(b.gender)) next.gender = b.gender;
+        cert.design = next;
+        cert.markModified('design');
+    }
+    const after = Object.fromEntries(EDIT_KEYS.map((k) => [k, plain(cert[k])]));
+    const changes = {};
+    for (const k of EDIT_KEYS) if (JSON.stringify(before[k]) !== JSON.stringify(after[k])) changes[k] = k === 'design' ? { from: '…', to: '…' } : { from: before[k], to: after[k] };
+    if (!Object.keys(changes).length) return res.json({ item: await Certificate.findById(cert._id).select('-pdf_data').populate(POP), changed: false });
+    const reason = str(b.reason, 500);
+    cert.edits.push({ at: new Date(), by: req.user.id, byName: req.user.name, reason, changes: Object.fromEntries(Object.entries(changes).filter(([k]) => k !== 'design')) });
+    cert.$locals.correcting = true;
+    await cert.save();
+    await audit.record(req, { action: 'certificate.corrected', resource: 'certificates', resourceId: cert._id, summary: cert.cert_num, reason, changes: Object.fromEntries(Object.entries(changes).filter(([k]) => k !== 'design')) });
+    if (cert.customer) await addEvent(req, cert.customer, 'certificate', `${cert.cert_num}: corrected (${Object.keys(changes).filter((k) => k !== 'design').join(', ') || 'wording'})`);
+    res.json({ item: await Certificate.findById(cert._id).select('-pdf_data').populate(POP), changed: true });
+};
+
+exports.remove = async (req, res) => {
+    ownerOnly(req);
+    const cert = await Certificate.findById(req.params.id).select('-pdf_data');
+    if (!cert) throw new HttpError(404, 'Not found.');
+    const reason = str(req.body && req.body.reason, 500);
+    // a copy in the audit log: what it was, so it can be written again if deleted by mistake
+    const copy = plain(cert.toObject({ virtuals: false }));
+    delete copy.design;
+    await Certificate.deleteOne({ _id: cert._id }, { allowDelete: true });
+    // what it was tied to goes back as if it had not been issued
+    if (cert.kind === 'module' && cert.enrollment && cert.module) {
+        await Enrollment.updateOne({ _id: cert.enrollment, 'modules.module': cert.module, 'modules.status': 'certificate_issued' }, { $set: { 'modules.$.status': 'approved' } });
+    }
+    if (cert.replaces) {
+        // deleting the newer copy brings the one it replaced back
+        await Certificate.collection.updateOne({ _id: cert.replaces, replacedBy: cert._id, status: 'Replaced' }, {
+            $set: { status: 'Valid', statusReason: '', replacedBy: null, updatedAt: new Date() },
+            $push: { statusHistory: { status: 'Valid', reason: `The newer copy ${cert.cert_num} was deleted`, by: oid(req.user.id), byName: req.user.name, at: new Date() } }
+        });
+    }
+    if (cert.replacedBy) await Certificate.collection.updateOne({ _id: cert.replacedBy }, { $set: { replaces: null } });
+    if (cert.customer) await addEvent(req, cert.customer, 'certificate', `${cert.cert_num}: deleted${reason ? ` — ${reason}` : ''}`);
+    await audit.record(req, { action: 'certificate.deleted', resource: 'certificates', resourceId: cert._id, summary: `${cert.cert_num}: ${cert.trainee_name} · ${cert.program_name}`, reason, meta: { copy } });
+    res.json({ ok: true });
+};

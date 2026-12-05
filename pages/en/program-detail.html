@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261126" />
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261205" />
 </head>
 <body>
 
@@ -51,7 +51,7 @@
         <li><a href="/pages/en/about.html" class="nav-link">About</a></li>
         <li><a href="/pages/en/programs.html" class="nav-link active">Programs & Services</a></li>
         <li><a href="/pages/en/corporate.html" class="nav-link">Corporate Solutions</a></li>
-        <li><a href="/pages/en/contact.html" class="nav-link">Contact</a></li>
+        <li><a href="/en/articles" class="nav-link">Articles</a></li><li><a href="/pages/en/contact.html" class="nav-link">Contact</a></li>
         <li><a href="/pages/en/verify.html" class="nav-link">Verify Certificate</a></li>
       </ul>
       <div class="nav-actions">
@@ -70,7 +70,7 @@
       <li><a href="/pages/en/about.html">About</a></li>
       <li><a href="/pages/en/programs.html">Programs & Services</a></li>
       <li><a href="/pages/en/corporate.html">Corporate Solutions</a></li>
-      <li><a href="/pages/en/contact.html">Contact</a></li>
+      <li><a href="/en/articles">Articles</a></li><li><a href="/pages/en/contact.html">Contact</a></li>
       <li><a href="/pages/en/verify.html">Verify Certificate</a></li>
       <li id="mobileNavAuth"><a href="/pages/en/login.html" class="mobile-btn">Login</a></li>
     </ul>
@@ -97,6 +97,7 @@
         <span><i class="fas fa-clock text-gold"></i> Duration: <strong id="progDuration">—</strong></span>
         <span><i class="fas fa-laptop-house text-gold"></i> Delivery: <strong id="progDelivery">Online (Live & Recorded)</strong></span>
         <span><i class="fas fa-award text-gold"></i> Credential: <strong id="progCertType">Certified Professional Credential</strong></span>
+        <span id="progStartWrap" hidden><i class="fas fa-calendar-days text-gold"></i> Starts: <strong id="progStart"></strong></span>
       </div>
     </div>
   </section>
@@ -130,6 +131,15 @@
               <i class="fas fa-list-ul"></i> Key Modules & Topics
             </h3>
             <ul id="progTopics" class="topic-grid">
+            </ul>
+          </div>
+
+          <!-- Groups: dates and times, from the staff portal -->
+          <div id="groupsSec" class="detail-section" hidden>
+            <h3 style="margin-bottom: 15px">
+              <i class="fas fa-calendar-days"></i> Dates and groups
+            </h3>
+            <ul id="progGroups" class="group-list">
             </ul>
           </div>
 
@@ -262,7 +272,7 @@
   <script src="/assets/js/site-content.js?v=20261130"></script>
 
   <script src="/assets/js/specialties.js?v=20261101"></script>
-  <script src="/assets/js/script.js?v=20261126"></script>
+  <script src="/assets/js/script.js?v=20261205b"></script>
   <script>
     document.addEventListener('DOMContentLoaded', async () => {
       const urlParams = new URLSearchParams(window.location.search);
@@ -305,9 +315,10 @@
         document.getElementById('progTypeBadge').textContent = typeLabels[p.type] || p.type || 'Professional Track';
         document.getElementById('progSpecialtyBadge').textContent = specialtyOf(p).en;
         document.getElementById('progCover').src = coverOf(p);
-        document.getElementById('progDuration').textContent = p.duration || 'Flexible';
-        document.getElementById('progDelivery').textContent = p.deliveryMethod || 'Online (Live & Recorded)';
-        document.getElementById('progCertType').textContent = p.certificateType || 'Certified Professional Credential';
+        // the English wording when written (the Arabic duration otherwise: numbers read the same)
+        document.getElementById('progDuration').textContent = p.durationEn || p.duration || 'Flexible';
+        document.getElementById('progDelivery').textContent = p.deliveryMethodEn || 'Online (Live & Recorded)';
+        document.getElementById('progCertType').textContent = p.certificateTypeEn || 'Certified Professional Credential';
 
         document.getElementById('progDesc').textContent = p.descriptionEn || p.descriptionAr || p.description || 'Comprehensive curriculum designed for professional development.';
         
@@ -319,12 +330,33 @@
           document.getElementById('objectivesSec').style.display = 'none';
         }
 
+        // the program's modules from the staff portal (with their hours), else the written list
         const topicsEl = document.getElementById('progTopics');
+        const mods = Array.isArray(data.modules) ? data.modules : [];
         const topics = (p.topicsEn && p.topicsEn.length) ? p.topicsEn : p.topicsAr;
-        if (topics && topics.length) {
+        if (mods.length) {
+          topicsEl.innerHTML = mods.map((m) => `<li><strong>${esc(m.titleEn || m.titleAr)}</strong>${m.hours ? ` <small class="muted">· ${m.hours} hours</small>` : ''}${(m.descriptionEn || m.descriptionAr) ? `<br><small class="muted">${esc(m.descriptionEn || m.descriptionAr)}</small>` : ''}</li>`).join('');
+        } else if (topics && topics.length) {
           topicsEl.innerHTML = topics.map(t => `<li>${esc(t)}</li>`).join('');
         } else {
           document.getElementById('topicsSec').style.display = 'none';
+        }
+
+        // Groups: start and end dates, the times, how it is taught, seats left
+        const groups = Array.isArray(data.groups) ? data.groups : [];
+        const day = (v) => (v ? new Date(v).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
+        const DELIVERY = { online: 'Online', onsite: 'On site', hybrid: 'Online and on site' };
+        if (groups.length) {
+          document.getElementById('progGroups').innerHTML = groups.map((g) => `<li class="group-item">
+            <strong>${esc(g.nameEn || g.nameAr)}</strong>
+            <span>${g.startDate ? `<i class="fas fa-calendar-day"></i> ${day(g.startDate)}${g.endDate ? ` – ${day(g.endDate)}` : ''}` : '<i class="fas fa-calendar-day"></i> To be announced'}</span>
+            ${g.schedule ? `<span><i class="fas fa-clock"></i> ${esc(g.schedule)}</span>` : ''}
+            <span><i class="fas fa-laptop-house"></i> ${DELIVERY[g.delivery] || ''}</span>
+            ${g.seatsLeft === 0 ? '<span class="status-badge status-unavailable">Full</span>' : g.seatsLeft ? `<span class="status-badge status-available">${g.seatsLeft} seats left</span>` : ''}
+          </li>`).join('');
+          document.getElementById('groupsSec').hidden = false;
+          const next = groups.find((g) => g.startDate && new Date(g.startDate) >= new Date(new Date().toDateString()));
+          if (next) { document.getElementById('progStart').textContent = day(next.startDate); document.getElementById('progStartWrap').hidden = false; }
         }
 
         const audEl = document.getElementById('progAudience');

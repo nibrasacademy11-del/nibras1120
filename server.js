@@ -23,7 +23,10 @@ process.on('uncaughtException', (err) => {
 });
 
 // Connect Database
-connectDB().catch((err) => console.error('Initial MongoDB connection error:', err.message));
+connectDB()
+    // the website's first articles, added once (lib/starterArticles.js)
+    .then(() => require('./lib/starterArticles').plant().catch((err) => console.error('Starter articles:', err.message)))
+    .catch((err) => console.error('Initial MongoDB connection error:', err.message));
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -97,7 +100,7 @@ app.use((req, res, next) => {
     const p = req.path;
     if (p === '/' || p === '/index.html') return res.redirect(302, zone === 'cms' ? '/portal/website' : '/portal/');
     // The public site lives on www; the forgot/reset-password pages stay, so staff reset on staff.*
-    const publicPage = /^\/(pages|en|programs)\//.test(p) && !/(forgot|reset)-password\.html$/.test(p) && p !== '/pages/404.html';
+    const publicPage = (/^\/(pages|en|programs|r|articles)\//.test(p) || p === '/articles') && !/(forgot|reset)-password\.html$/.test(p) && p !== '/pages/404.html';
     if (publicPage || p === '/sitemap.xml' || p === '/llms.txt') return res.redirect(301, zones.urls(req).site + req.originalUrl);
     next();
 });
@@ -106,9 +109,24 @@ app.use('/api', (req, res, next) => {
     res.status(403).json({ message: 'العملية دي مش متاحة من العنوان ده. / Not available on this address.', code: 'WRONG_PORTAL' });
 });
 
-// The articles section was replaced by the corporate solutions page
-app.get(['/pages/ar/articles.html', '/pages/en/articles.html'], (req, res) => {
-    res.redirect(301, req.path.replace('articles.html', 'corporate.html'));
+// ---- Articles (5 Dec 2026): the list at /articles, each one at /articles/<name>, filled on the server ----
+app.get(['/articles', '/en/articles'], (req, res) => res.sendFile(path.join(__dirname, 'pages', req.path.startsWith('/en/') ? 'en' : 'ar', 'articles.html')));
+app.get(['/pages/ar/articles.html', '/pages/en/articles.html'], (req, res) => res.redirect(301, req.path.startsWith('/pages/en/') ? '/en/articles' : '/articles'));
+app.get(['/articles/:slug', '/en/articles/:slug'], async (req, res) => {
+    const lang = req.path.startsWith('/en/') ? 'en' : 'ar';
+    try {
+        await connectDB();
+        const a = await require('./controllers/articleController').published(req.params.slug);
+        if (!a) return res.status(404).sendFile(path.join(__dirname, 'pages', '404.html'));
+        const Article = require('./models/Article');
+        Article.updateOne({ _id: a._id }, { $inc: { views: 1 } }).catch(() => {});
+        const related = await Article.find({ status: 'published', _id: { $ne: a._id } }).select('titleAr titleEn slug excerptAr excerptEn image featured').sort({ featured: -1, publishedAt: -1 }).limit(3).lean();
+        res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=120');
+        res.type('html').send(seo.renderArticle(a, lang, related));
+    } catch (err) {
+        console.error('Article page failed:', err.message);
+        res.status(503).type('text').send('Please try again shortly.');
+    }
 });
 
 // ---- Programs at clean addresses, filled on the server (lib/seo.js, 24 Nov 2026) ----
@@ -140,12 +158,16 @@ app.get(['/programs/:slug', '/en/programs/:slug'], async (req, res) => {
         if (!c) return res.status(404).sendFile(path.join(__dirname, 'pages', '404.html'));
         if (c.slug !== req.params.slug) return res.redirect(301, seo.programPath(lang, c.slug));
         res.setHeader('Cache-Control', 'public, max-age=300');
-        res.type('html').send(seo.renderProgram(c, lang));
+        const plan = await require('./controllers/courseController').publicPlan(c).catch(() => null);
+        res.type('html').send(seo.renderProgram(c, lang, plan));
     } catch (err) {
         console.error('Program page failed:', err.message);
         res.status(503).type('text').send('Please try again shortly.');
     }
 });
+// a staff member's personal sign-up link (lib/referral.js)
+app.get(['/r/:code', '/r/:code/:where'], (req, res, next) => require('./lib/referral').landing(req, res).catch(next));
+
 app.get('/llms.txt', async (req, res) => {
     let courses = [];
     try {
@@ -212,6 +234,7 @@ app.use('/api/auth', require('./routes/authRoutes'));
 app.use('/api', require('./routes/certificateRoutes'));
 app.use('/api', require('./routes/siteRoutes'));
 app.use('/api/courses', require('./routes/courseRoutes'));
+app.use('/api/articles', require('./routes/articleRoutes'));
 app.use('/api/inquiries', require('./routes/inquiryRoutes'));
 app.use('/api/v2', require('./routes/v2'));
 
@@ -241,6 +264,9 @@ app.get('/sitemap.xml', async (req, res) => {
         await connectDB();
         const courses = await Course.find({ status: { $ne: 'hidden' } }).select('slug updatedAt').lean();
         for (const c of courses) pairs.push({ ar: seo.programPath('ar', c.slug), en: seo.programPath('en', c.slug), lastmod: c.updatedAt });
+        pairs.push({ ar: '/articles', en: '/en/articles' });
+        const articles = await require('./models/Article').find({ status: 'published' }).select('slug updatedAt').lean();
+        for (const a of articles) pairs.push({ ar: `/articles/${encodeURIComponent(a.slug)}`, en: `/en/articles/${encodeURIComponent(a.slug)}`, lastmod: a.updatedAt });
     } catch (err) {
         console.error('Sitemap programs skipped:', err.message);
     }

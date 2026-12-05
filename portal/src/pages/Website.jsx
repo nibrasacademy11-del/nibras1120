@@ -5,6 +5,7 @@ import { useI18n } from '../i18n.jsx';
 import { useAuth } from '../auth.jsx';
 import { ErrorBox, Field, Loading, Modal, Pill, useAction, useLoad } from '../components/ui.jsx';
 import PhoneActions from '../components/PhoneActions.jsx';
+import Articles from './Articles.jsx';
 
 // The public website, managed from the portal (it replaces the old admin page):
 // the programs catalog, page images, pathways, home cards, numbers, testimonials,
@@ -37,7 +38,7 @@ async function uploadImage(file) {
   return d.url;
 }
 
-function ImagePick({ value, onChange }) {
+export function ImagePick({ value, onChange }) {
   const { t, lang } = useI18n();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -72,7 +73,9 @@ export function ProgramForm({ item, specialties, onClose, onSaved }) {
     audienceAr: lines(item?.audienceAr), audienceEn: lines(item?.audienceEn), outcomesAr: lines(item?.outcomesAr), outcomesEn: lines(item?.outcomesEn),
     duration: item?.duration || '', deliveryMethod: item?.deliveryMethod || 'عن بُعد (أونلاين)', price: item?.price ?? 0, discountPercent: item?.discountPercent ?? 0,
     currency: item?.currency || 'EGP', image: item?.image || '', status: item?.status || 'available', featured: !!item?.featured, certificateType: item?.certificateType || 'شهادة مهنية معتمدة',
-    seoTitleAr: item?.seoTitleAr || '', seoDescriptionAr: item?.seoDescriptionAr || ''
+    seoTitleAr: item?.seoTitleAr || '', seoDescriptionAr: item?.seoDescriptionAr || '',
+    durationEn: item?.durationEn || '', deliveryMethodEn: item?.deliveryMethodEn || '', certificateTypeEn: item?.certificateTypeEn || '',
+    seoTitleEn: item?.seoTitleEn || '', seoDescriptionEn: item?.seoDescriptionEn || ''
   });
   const { busy, error, run } = useAction();
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
@@ -98,17 +101,27 @@ export function ProgramForm({ item, specialties, onClose, onSaved }) {
         <Field label={t('wsDuration')}><input value={f.duration} onChange={set('duration')} /></Field>
         <Field label={t('wsDelivery')}><input value={f.deliveryMethod} onChange={set('deliveryMethod')} /></Field>
         <Field label={t('wsCertType')}><input value={f.certificateType} onChange={set('certificateType')} /></Field>
+        <Field label={`${t('wsDuration')} (EN)`}><input dir="ltr" value={f.durationEn} onChange={set('durationEn')} placeholder="3 months" /></Field>
+        <Field label={`${t('wsDelivery')} (EN)`}><input dir="ltr" value={f.deliveryMethodEn} onChange={set('deliveryMethodEn')} placeholder="Online (live and recorded)" /></Field>
+        <Field label={`${t('wsCertType')} (EN)`}><input dir="ltr" value={f.certificateTypeEn} onChange={set('certificateTypeEn')} /></Field>
+        <p className="muted field--wide"><small>{t('wsDatesHint')}</small></p>
         <label className="check"><input type="checkbox" checked={f.featured} onChange={set('featured')} /> {t('wsFeatured')}</label>
         <div className="field field--wide">{t('wsImage')}<ImagePick value={f.image} onChange={(image) => setF({ ...f, image })} /></div>
         {area('descriptionAr', t('wsDescAr'))}
         {area('descriptionEn', t('wsDescEn'))}
         <p className="muted field--wide"><small>{t('wsLinesHint')}</small></p>
         {area('objectivesAr', t('wsObjectives'))}
+        {area('objectivesEn', `${t('wsObjectives')} (EN)`)}
         {area('topicsAr', t('wsTopics'))}
+        {area('topicsEn', `${t('wsTopics')} (EN)`)}
         {area('audienceAr', t('wsAudience'))}
+        {area('audienceEn', `${t('wsAudience')} (EN)`)}
         {area('outcomesAr', t('wsOutcomes'))}
+        {area('outcomesEn', `${t('wsOutcomes')} (EN)`)}
         <Field label={t('wsSeoTitle')}><input value={f.seoTitleAr} onChange={set('seoTitleAr')} /></Field>
         <Field label={t('wsSeoDesc')}><input value={f.seoDescriptionAr} onChange={set('seoDescriptionAr')} /></Field>
+        <Field label={`${t('wsSeoTitle')} (EN)`}><input dir="ltr" value={f.seoTitleEn} onChange={set('seoTitleEn')} /></Field>
+        <Field label={`${t('wsSeoDesc')} (EN)`}><input dir="ltr" value={f.seoDescriptionEn} onChange={set('seoDescriptionEn')} /></Field>
         <Field label={t('wsSlug')} hint={t('wsSlugHint')}><input dir="ltr" value={f.slug} onChange={set('slug')} /></Field>
         <div className="field--wide"><ErrorBox error={error} /></div>
         <div className="row field--wide"><button className="btn btn--primary" disabled={busy}>{t('save')}</button><button type="button" className="btn btn--ghost" onClick={onClose}>{t('cancel')}</button></div>
@@ -493,7 +506,7 @@ function Inquiries() {
 // ---- user accounts (website sign-ups and staff logins) ----
 
 // Sign-in accounts (customers and staff): a staff page of its own (/user-accounts), not website work
-const TABS = ['catalog', 'heroes', 'pathways', 'cards', 'stats', 'testimonials', 'links', 'compare', 'inquiries'];
+const TABS = ['catalog', 'articles', 'heroes', 'pathways', 'cards', 'stats', 'testimonials', 'links', 'compare', 'inquiries'];
 
 export default function Website() {
   const { t } = useI18n();
@@ -509,6 +522,7 @@ export default function Website() {
         {TABS.map((k) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={`tab${tab === k ? ' active' : ''}`} onClick={() => setParams({ tab: k })}>{t(`ws_${k}`)}</button>)}
       </div>
       {tab === 'catalog' && <Catalog />}
+      {tab === 'articles' && <Articles />}
       {tab === 'heroes' && <Heroes />}
       {tab === 'pathways' && <CardsEditor section="pathways" fields={[['titleAr', 'wsTitleAr'], ['titleEn', 'wsTitleEn'], ['taglineAr', 'wsTagline'], ['taglineEn', 'wsTaglineEn'], ['descAr', 'wsDescAr', 'area'], ['descEn', 'wsDescEn', 'area']]} />}
       {tab === 'cards' && (

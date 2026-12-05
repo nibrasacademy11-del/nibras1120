@@ -565,16 +565,20 @@ exports.mine = async (req, res) => {
     ]);
     const seatOf = { ...Object.fromEntries(programSeats.map((x) => [String(x.lecture), x])), ...mySeat };
     const modInfo = Object.fromEntries(moduleDocs.map((m) => [String(m._id), m]));
+    // their rating of each lecture, and each module's "test yourself" quiz (1 Dec 2026)
+    const fb = await require('./feedbackController').forCustomer(files, programLectures.map((l) => l._id), moduleDocs.map((m) => m._id));
     const programs = enrollments.map((e) => {
         const mine = progress.lecturesFor(programLectures, e);
         return {
             enrollment: e._id, program: e.program, titleAr: e.programTitleAr, titleEn: e.programTitleEn,
             modules: e.modules.map((m) => {
-                const ls = mine.filter((l) => String(l.module) === String(m.module) || (!l.module && e.modules.length === 1)).map((l) => lectureView(l, seatOf[String(l._id)]));
+                const ls = mine.filter((l) => String(l.module) === String(m.module) || (!l.module && e.modules.length === 1))
+                    .map((l) => ({ ...lectureView(l, seatOf[String(l._id)]), rating: fb.ratingOf[String(l._id)] || null }));
                 const live = ls.filter((l) => l.state !== 'cancelled');
                 return {
                     module: m.module, titleAr: m.titleAr, titleEn: m.titleEn, status: m.status, order: (modInfo[String(m.module)] || {}).order || 0,
-                    finished: !!(modInfo[String(m.module)] || {}).finishedAt, total: live.length, entered: live.filter((l) => l.entered).length, lectures: ls
+                    finished: !!(modInfo[String(m.module)] || {}).finishedAt, total: live.length, entered: live.filter((l) => l.entered).length, lectures: ls,
+                    quiz: fb.quizOf[String(m.module)] || null
                 };
             }).sort((a, b) => a.order - b.order)
         };
