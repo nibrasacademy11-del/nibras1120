@@ -838,3 +838,41 @@ input[aria-invalid="true"] { border-color: #b42318 !important; box-shadow: 0 0 0
 .article-body li { margin-bottom: 6px; }
 .article-cover { width: 100%; height: auto; border-radius: var(--radius); margin-bottom: 22px; }
 .article-related-title { margin: 40px 0 18px; font-size: 1.3rem; }
+
+/* Accreditations (8 Dec 2026): a strip that keeps moving between the numbers and the pathways on
+   the home page. The logos are in groups of like bodies (accreditation & quality, attestation,
+   Egypt, UAE, academic partners) with a gold mark between groups. The list is there twice (the
+   second copy hidden from screen readers) so the loop has no seam; it stops while hovered. */
+.accr-band .section-header { margin-bottom: 34px; }
+.accr-marquee { --accr-speed: 55s; position: relative; overflow: hidden; direction: ltr; padding-block: 10px 18px;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+            mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); }
+.accr-track { display: flex; width: max-content; animation: accrScroll var(--accr-speed) linear infinite; }
+/* Arabic page: the list is in reverse order in the markup and the strip moves right, so reading
+   from the right it goes IAF, EGAC, ISO... and the next logo comes in from the left */
+[dir="rtl"] .accr-track { animation-direction: reverse; }
+.accr-marquee:hover .accr-track, .accr-marquee:focus-within .accr-track { animation-play-state: paused; }
+@keyframes accrScroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.accr-row { display: flex; align-items: stretch; gap: 18px; margin: 0; padding: 0 18px 0 0; list-style: none; }
+.accr-logo { flex: 0 0 auto; width: 176px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 6px; background: none; border: 0; text-align: center; transition: transform .25s ease, filter .25s ease; }
+.accr-logo:hover { transform: translateY(-4px) scale(1.04); }
+.accr-logo img { filter: drop-shadow(0 6px 10px rgba(90,2,14,.12)); }
+.accr-logo img { width: 100%; height: 92px; object-fit: contain; }
+.accr-logo span { font-size: .78rem; line-height: 1.45; color: #5e4c38; font-weight: 600; direction: rtl; }
+[lang="en"] .accr-logo span, html[lang^="en"] .accr-logo span { direction: ltr; }
+.accr-sep { flex: 0 0 auto; display: grid; place-items: center; color: var(--gold); font-size: .8rem; opacity: .7; }
+@media (max-width: 600px) {
+    .accr-marquee { --accr-speed: 42s; }
+    .accr-row { gap: 12px; padding-right: 12px; }
+    .accr-logo { width: 130px; padding: 6px 4px; }
+    .accr-logo img { height: 70px; }
+    .accr-logo span { font-size: .72rem; }
+}
+/* no motion wanted: the logos side by side, wrapped, without the copy */
+@media (prefers-reduced-motion: reduce) {
+    .accr-marquee { -webkit-mask-image: none; mask-image: none; }
+    .accr-track { animation: none; width: auto; justify-content: center; }
+    .accr-row { flex-wrap: wrap; justify-content: center; padding: 0 16px; }
+    .accr-row[aria-hidden="true"] { display: none; }
+    .accr-logo { transition: none; }
+}
