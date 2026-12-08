@@ -429,7 +429,7 @@ button:disabled { opacity: .55; cursor: not-allowed; transform: none !important;
 .nav-user:hover { background: #fff; box-shadow: var(--shadow-sm); }
 .nav-user__avatar { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(135deg, var(--gold-bright), var(--gold)); color: var(--primary-dark); font-family: var(--font-display); font-size: 1.05rem; font-weight: 700; flex: none; }
 .nav-user__avatar--sm { width: 26px; height: 26px; font-size: .9rem; vertical-align: middle; }
-.nav-user__name { max-width: 9em; overflow: hidden; text-overflow: ellipsis; }
+.nav-user__name { max-width: 16em; overflow: hidden; text-overflow: ellipsis; }
 .form-hint { display: block; margin-top: 6px; font-size: .82rem; color: var(--gold-dark); }
 
 

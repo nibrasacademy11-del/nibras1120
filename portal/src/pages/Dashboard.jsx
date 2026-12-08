@@ -139,7 +139,7 @@ export default function Dashboard() {
       <div className="page-head">
         <div>
           <h1 className="page-title">{t(TITLES[level] || 'dbEmployeeTitle')}</h1>
-          <p className="muted" style={{ margin: 0 }}>{t('welcome')}{lang === 'ar' ? '، ' : ', '}{user.name.split(' ')[0]} · {label(user.roleLabel)}{user.isPrimaryOwner ? <> · <Pill tone="gold">{t('dbPrimaryOwner')}</Pill></> : null}</p>
+          <p className="muted" style={{ margin: 0 }}>{t('welcome')}{lang === 'ar' ? '، ' : ', '}{user.name} · {label(user.roleLabel)}{user.isPrimaryOwner ? <> · <Pill tone="gold">{t('dbPrimaryOwner')}</Pill></> : null}</p>
         </div>
       </div>
       {user.isStaff && <JoinInvites />}

@@ -102,6 +102,12 @@ router.delete('/me/sessions/:id', validId(), handle(security.revokeSession));
 router.get('/me/login-history', handle(security.loginHistory));
 // my personal sign-up link (every staff member)
 router.get('/me/referral', staffOnly, handle(referrals.mine));
+// my WhatsApp number (every staff member) and my own mailbox (team leaders and above), 9 Dec 2026
+const staffContact = require('../modules/crm/staffContact');
+router.get('/me/contact', staffOnly, handle(staffContact.mine));
+router.put('/me/whatsapp', staffOnly, sensitive, handle(staffContact.setWhatsapp));
+router.put('/me/mailbox', staffOnly, sensitive, handle(staffContact.connectMailbox));
+router.delete('/me/mailbox', staffOnly, handle(staffContact.disconnectMailbox));
 router.get('/dashboard', handle(home.dashboard));
 router.get('/academy', handle(home.academy));
 // the website's articles (5 Dec 2026)
@@ -174,6 +180,7 @@ router.post('/customers/:id/archive', validId(), can('customers.archive'), handl
 router.post('/customers/:id/reveal-identity', validId(), sensitive, customerReader, handle(customers.revealIdentity));
 router.get('/customers/:id/summary', validId(), customerReader, handle(crm360.summary));
 router.post('/customers/:id/whatsapp', validId(), can('customers.view'), rateLimit({ windowMs: 15 * 60 * 1000, max: 200, message: tooMany, keyBy: 'user' }), handle(crm360.whatsapp));
+router.post('/customers/:id/email', validId(), can('customers.view'), rateLimit({ windowMs: 60 * 60 * 1000, max: 60, message: tooMany, keyBy: 'user' }), handle(require('../modules/crm/staffContact').emailCustomer));
 router.get('/customers/:id/timeline', validId(), customerReader, handle(customers.timeline));
 router.post('/customers/:id/transfer', validId(), can('customers.manage'), handle(customers.transfer));
 router.post('/customers/:id/merge', validId(), all('customers.manage'), handle(customers.merge));

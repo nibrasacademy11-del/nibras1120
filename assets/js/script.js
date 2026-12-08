@@ -22,6 +22,45 @@ function whatsappLink(text) {
     return `https://wa.me/${NIBRAS_CONTACT.whatsapp}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
 }
 
+// A visitor who came through a staff member's link (/r/<code>) reaches that person's own WhatsApp
+// from every WhatsApp button on the site, when they have set one (9 Dec 2026). Otherwise the academy's.
+const ACADEMY_WHATSAPP = NIBRAS_CONTACT.whatsapp;
+function swapWhatsapp(a) {
+    const href = a.getAttribute('href') || '';
+    if (href.includes(`wa.me/${ACADEMY_WHATSAPP}`) && NIBRAS_CONTACT.whatsapp !== ACADEMY_WHATSAPP) {
+        a.setAttribute('href', href.replace(`wa.me/${ACADEMY_WHATSAPP}`, `wa.me/${NIBRAS_CONTACT.whatsapp}`));
+    }
+}
+(function initStaffWhatsapp() {
+    if (!/(?:^|;\s*)nibras_ref_on=1/.test(document.cookie)) return;
+    const apply = (number) => {
+        if (!/^\d{10,15}$/.test(number || '')) return;
+        NIBRAS_CONTACT.whatsapp = number;
+        document.querySelectorAll('a[href*="wa.me/"]').forEach(swapWhatsapp);
+    };
+    // links the page builds later are fixed as they are clicked
+    document.addEventListener('click', (e) => {
+        const a = e.target && e.target.closest ? e.target.closest('a[href*="wa.me/"]') : null;
+        if (a) swapWhatsapp(a);
+    }, true);
+    let cached = null;
+    try { cached = JSON.parse(sessionStorage.getItem('nibras_ref_wa') || 'null'); } catch (e) { cached = null; }
+    if (cached && Date.now() - cached.at < 10 * 60 * 1000) {
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => apply(cached.n));
+        else apply(cached.n);
+        return;
+    }
+    fetch('/api/ref/contact', { credentials: 'same-origin' })
+        .then((r) => (r.ok ? r.json() : { whatsapp: '' }))
+        .then((d) => {
+            const n = String((d && d.whatsapp) || '');
+            try { sessionStorage.setItem('nibras_ref_wa', JSON.stringify({ n, at: Date.now() })); } catch (e) { /* private mode */ }
+            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => apply(n));
+            else apply(n);
+        })
+        .catch(() => {});
+})();
+
 document.addEventListener('DOMContentLoaded', () => {
     const isEN = document.documentElement.lang === 'en';
     cleanupDuplicateIds(['cartSidebar', 'cartOverlay', 'cartItems', 'cartTotal', 'cartBadge']);
@@ -629,7 +668,7 @@ window.logout = async () => {
     window.location.href = document.documentElement.lang === 'en' ? '/pages/en/login.html' : '/pages/ar/login.html';
 };
 
-// Signed in: the header shows the customer's initial and first name, opening their profile.
+// Signed in: the header shows the customer's initial and full name, opening their profile.
 // Staff accounts see the way into the management portal.
 async function updateNavAuth(isEN) {
     if (!localStorage.getItem('nibras_user_name')) {
@@ -647,13 +686,13 @@ async function updateNavAuth(isEN) {
     }
     const user = me.user || {};
     const isStaff = !!me.isStaff;
-    const firstName = String(user.name || '').trim().split(/\s+/)[0] || '';
-    const initial = esc(firstName.charAt(0) || '؟');
+    const fullName = String(user.name || '').trim().replace(/\s+/g, ' ');
+    const initial = esc(fullName.charAt(0) || '؟');
     const href = isStaff ? '/portal/' : profilePage(isEN);
     const title = isStaff ? (isEN ? 'Staff portal' : 'بوابة الموظفين') : (isEN ? 'My profile' : 'صفحتي');
     const desktop = isStaff
         ? `<a href="${href}" class="nav-btn nav-btn--admin"><i class="fas fa-gauge-high"></i> ${title}</a>`
-        : `<a href="${href}" class="nav-user" title="${title}"><span class="nav-user__avatar" aria-hidden="true">${initial}</span><span class="nav-user__name">${esc(firstName)}</span></a>`;
+        : `<a href="${href}" class="nav-user" title="${esc(fullName ? fullName + ' · ' + title : title)}"><span class="nav-user__avatar" aria-hidden="true">${initial}</span><span class="nav-user__name">${esc(fullName)}</span></a>`;
     const mobile = `<a href="${href}" class="mobile-btn">${isStaff ? '<i class="fas fa-gauge-high"></i>' : `<span class="nav-user__avatar nav-user__avatar--sm" aria-hidden="true">${initial}</span>`} ${title}</a>`;
 
     let navAuth = document.getElementById('navAuth');

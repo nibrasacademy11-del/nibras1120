@@ -3,6 +3,7 @@ import { useAuth } from '../auth.jsx';
 import { useI18n } from '../i18n.jsx';
 import { Loading, Pill, useLoad } from '../components/ui.jsx';
 import ReferralCard from '../components/ReferralCard.jsx';
+import StaffContactCard from '../components/StaffContact.jsx';
 
 // The employee's own file: who they are in the academy, their team and leader, and the way
 // to everything personal (tasks, attendance, leave, money, reviews, account security).
@@ -51,6 +52,7 @@ export default function MyProfile() {
           </div>
         )}
       </Loading>
+      <StaffContactCard />
       <ReferralCard />
     </>
   );

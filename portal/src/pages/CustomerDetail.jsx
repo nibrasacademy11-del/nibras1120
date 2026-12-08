@@ -12,6 +12,7 @@ import { CustomerPrograms, ModuleStatus } from './Enrollments.jsx';
 import { CustomerFinance } from './Finance.jsx';
 import { CustomerGroups } from './Groups.jsx';
 import { Summary360, WhatsAppButton } from './Crm360.jsx';
+import { EmailButton } from '../components/StaffContact.jsx';
 import { PrintButton, PrintHeader } from '../components/Print.jsx';
 import { AccountCard } from './CustomerAccounts.jsx';
 import { rulesOk } from '../rules.js';
@@ -540,6 +541,7 @@ export default function CustomerDetail() {
               {c.access === 'full' && c.status !== 'merged' && (
                 <div className="row no-print">
                   <WhatsAppButton c={c} />
+                  <EmailButton c={c} />
                   <PrintButton what={`customer:${c.customerNo}`} title={c.customerNo} />
                   {ownsNumbers && <button type="button" className="btn btn--ghost" onClick={() => setDialog('number')}>{t('changeNumber')}</button>}
                   {(c.permissions.canEdit || c.permissions.canEditSection.contact || c.permissions.canEditSection.identity) && <button type="button" className="btn btn--primary" onClick={() => setDialog('edit')}>{t('edit')}</button>}

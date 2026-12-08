@@ -166,6 +166,8 @@ app.get(['/programs/:slug', '/en/programs/:slug'], async (req, res) => {
     }
 });
 // a staff member's personal sign-up link (lib/referral.js)
+// the WhatsApp number of the staff member whose link the visitor came through (empty: the academy's)
+app.get('/api/ref/contact', (req, res, next) => require('./modules/crm/staffContact').refContact(req, res).catch(next));
 app.get(['/r/:code', '/r/:code/:where'], (req, res, next) => require('./lib/referral').landing(req, res).catch(next));
 
 app.get('/llms.txt', async (req, res) => {

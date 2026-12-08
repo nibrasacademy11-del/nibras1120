@@ -43,10 +43,20 @@ const userSchema = new mongoose.Schema({
     tempPasswordEnc: { type: String, default: '' },
     // A staff member's personal sign-up link (/r/<code>): customers who sign up through it are theirs
     refCode: { type: String, default: undefined, index: { unique: true, sparse: true } },
+    // A staff member's own WhatsApp number (digits with the country code, 9 Dec 2026). Visitors who came
+    // through their link reach this number from the website's WhatsApp buttons.
+    whatsapp: { type: String, default: '' },
+    // A team leader's (or higher) own mailbox on the academy's domain, for emailing customers from the
+    // portal under their own name (9 Dec 2026). The password is encrypted (lib/fieldCrypto) and never read.
+    mailbox: {
+        address: { type: String, default: '' },
+        passEnc: { type: String, default: '', select: false },
+        connectedAt: { type: Date, default: null }
+    },
     lastLoginAt: Date
 }, { timestamps: true });
 
 // Fields never sent to the browser
-userSchema.statics.PRIVATE_FIELDS = '-password -tempPasswordEnc -resetPasswordToken -resetPasswordExpire -emailVerifyToken -emailVerifyExpire -tokenVersion -twoFactor';
+userSchema.statics.PRIVATE_FIELDS = '-password -mailbox.passEnc -tempPasswordEnc -resetPasswordToken -resetPasswordExpire -emailVerifyToken -emailVerifyExpire -tokenVersion -twoFactor';
 
 module.exports = mongoose.model('User', userSchema);

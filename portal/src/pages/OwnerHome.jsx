@@ -160,7 +160,7 @@ export default function OwnerHome() {
       <div className="oh-head no-print">
         <div>
           <h1 className="page-title">{t('dbOwnerTitle')}</h1>
-          <p className="muted" style={{ margin: 0 }}>{t('welcome')}، {me.user.name.split(' ')[0]}</p>
+          <p className="muted" style={{ margin: 0 }}>{t('welcome')}، {me.user.name}</p>
         </div>
         <button type="button" className="btn btn--ghost" onClick={() => window.print()}>{t('printPdf')}</button>
       </div>
