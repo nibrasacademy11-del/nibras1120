@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { compressForDocuments } from '../compress.js';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
@@ -13,6 +14,7 @@ import { CustomerFinance } from './Finance.jsx';
 import { CustomerGroups } from './Groups.jsx';
 import { Summary360, WhatsAppButton } from './Crm360.jsx';
 import { EmailButton } from '../components/StaffContact.jsx';
+import { DocumentButtons } from './IssuedDocs.jsx';
 import { PrintButton, PrintHeader } from '../components/Print.jsx';
 import { AccountCard } from './CustomerAccounts.jsx';
 import { rulesOk } from '../rules.js';
@@ -439,9 +441,7 @@ function UploadDialog({ c, doc, onClose, onDone }) {
   const submit = (e) => {
     e.preventDefault();
     if (!f.file) return;
-    if (f.file.size > 4 * 1024 * 1024) return setError(t('fileHint'));
     const fd = new FormData();
-    fd.append('file', f.file);
     fd.append('note', f.note);
     if (doc) fd.append('__v', String(doc.__v));
     else {
@@ -451,6 +451,8 @@ function UploadDialog({ c, doc, onClose, onDone }) {
     }
     const url = doc ? `/api/v2/documents/${doc._id}/versions` : `/api/v2/customers/${c.id}/documents`;
     run(async () => {
+      const file = await compressForDocuments(f.file);
+      fd.append('file', file, file.name);
       const res = await fetch(url, { method: 'POST', body: fd, credentials: 'same-origin' });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.message || 'Upload failed');
@@ -542,6 +544,7 @@ export default function CustomerDetail() {
                 <div className="row no-print">
                   <WhatsAppButton c={c} />
                   <EmailButton c={c} />
+                  <DocumentButtons c={c} />
                   <PrintButton what={`customer:${c.customerNo}`} title={c.customerNo} />
                   {ownsNumbers && <button type="button" className="btn btn--ghost" onClick={() => setDialog('number')}>{t('changeNumber')}</button>}
                   {(c.permissions.canEdit || c.permissions.canEditSection.contact || c.permissions.canEditSection.identity) && <button type="button" className="btn btn--primary" onClick={() => setDialog('edit')}>{t('edit')}</button>}

@@ -315,7 +315,7 @@ app.use((req, res) => {
 app.use((err, req, res, next) => {
     console.error('Unhandled Error:', err?.message || err);
     if (err.code === 'LIMIT_FILE_SIZE') {
-        return res.status(413).json({ message: 'File too large. Max 4MB allowed.' });
+        return res.status(413).json({ message: 'الملف أكبر من المسموح (300 ميجا). / The file is larger than 300 MB.', code: 'TOO_LARGE' });
     }
     if (err.name === 'MulterError') {
         return res.status(400).json({ message: 'Invalid upload.' });

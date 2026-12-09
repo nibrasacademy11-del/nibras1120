@@ -155,5 +155,7 @@ test('uploads are checked by content, not by name', () => {
     assert.match(storage.validate(png, 'application/pdf'), /does not match/);
     assert.match(storage.validate(Buffer.from('<script>alert(1)</script>'), 'application/pdf'), /Only PDF/);
     assert.match(storage.validate(Buffer.alloc(0)), /empty/);
-    assert.match(storage.validate(Buffer.concat([Buffer.from('%PDF'), Buffer.alloc(5 * 1024 * 1024)])), /4MB/);
+    // 9 Dec 2026: no practical size limit any more (300MB safety net); a 5MB file passes
+    assert.equal(storage.validate(Buffer.concat([Buffer.from('%PDF'), Buffer.alloc(5 * 1024 * 1024)])), null);
+    assert.match(storage.validate(Buffer.concat([Buffer.from('%PDF'), Buffer.alloc(storage.MAX_BYTES)])), /too large/);
 });

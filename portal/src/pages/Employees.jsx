@@ -7,7 +7,7 @@ import { useI18n } from '../i18n.jsx';
 import { ErrorBox, Field, Loading, Modal, Pill, StaffSelect, useAction, useLoad } from '../components/ui.jsx';
 
 // The academy's staff roles (PLAN-V2): the owner is set from the server, not here
-const STAFF_ROLES = ['employee', 'team_leader', 'assistant'];
+const STAFF_ROLES = ['employee', 'team_leader', 'customer_service', 'assistant'];
 
 function useOrg() {
   const teams = useLoad('/api/v2/teams');

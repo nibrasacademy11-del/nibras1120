@@ -216,7 +216,7 @@ export function SmartSearch() {
 export default function Customers() {
   const { t, en, fmtDay } = useI18n();
   const { can, me } = useAuth();
-  const searchesAll = ['super_admin', 'assistant', 'team_leader'].includes(me?.user?.role);
+  const searchesAll = ['super_admin', 'assistant', 'team_leader', 'customer_service'].includes(me?.user?.role);
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState(params.get('q') || '');

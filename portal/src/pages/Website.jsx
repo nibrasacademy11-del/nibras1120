@@ -16,46 +16,54 @@ const STATUSES = ['available', 'coming_soon', 'unavailable', 'hidden'];
 const lines = (v) => (Array.isArray(v) ? v.join('\n') : v || '');
 const toList = (v) => String(v || '').split('\n').map((x) => x.trim()).filter(Boolean);
 
-// Images are shrunk in the browser first (the server accepts up to 4 MB)
-async function shrink(file, max = 1600) {
-  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return file;
-  const bitmap = await createImageBitmap(file).catch(() => null);
-  if (!bitmap || (bitmap.width <= max && bitmap.height <= max && file.size < 900 * 1024)) return file;
-  const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  return new Promise((resolve) => canvas.toBlob((b) => resolve(b ? new File([b], 'image.jpg', { type: 'image/jpeg' }) : file), 'image/jpeg', 0.85));
-}
-
-async function uploadImage(file) {
-  const fd = new FormData();
-  fd.append('image', await shrink(file));
-  const res = await fetch('/api/admin/media', { method: 'POST', body: fd, credentials: 'same-origin' });
-  const d = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(d.message || 'Upload failed');
-  return d.url;
+// Website files are uploaded exactly as chosen, at full quality (9 Dec 2026): no shrinking, with
+// progress for big files. The server keeps the original bytes.
+export function uploadMediaFile(file, onProgress = () => {}) {
+  return new Promise((resolve, reject) => {
+    const fd = new FormData();
+    fd.append('image', file, file.name);
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/admin/media');
+    xhr.withCredentials = true;
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100)); };
+    xhr.onload = () => {
+      let d = {};
+      try { d = JSON.parse(xhr.responseText || '{}'); } catch { d = {}; }
+      if (xhr.status >= 200 && xhr.status < 300 && d.url) resolve(d);
+      else reject(new Error(d.message || (xhr.status === 413 ? 'الملف أكبر من المسموح. / The file is too large.' : `Upload failed (${xhr.status})`)));
+    };
+    xhr.onerror = () => reject(new Error('مفيش اتصال بالسيرفر. / Could not reach the server.'));
+    xhr.send(fd);
+  });
 }
 
 export function ImagePick({ value, onChange }) {
   const { t, lang } = useI18n();
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState(0);
   const [error, setError] = useState('');
+  const [fresh, setFresh] = useState(false);
   const pick = async (e) => {
     const file = e.target.files[0];
+    e.target.value = '';
     if (!file) return;
     setBusy(true);
+    setProgress(0);
     setError('');
-    try { onChange(await uploadImage(file)); } catch (err) { setError(pickMessage(err.message, lang)); } finally { setBusy(false); }
+    try {
+      const r = await uploadMediaFile(file, setProgress);
+      onChange(r.url);
+      setFresh(true);
+    } catch (err) { setError(pickMessage(err.message, lang)); } finally { setBusy(false); }
   };
   return (
     <div className="image-pick">
       {value ? <img src={value} alt="" /> : <div className="image-empty">—</div>}
       <div className="row">
-        <label className="btn btn--small btn--ghost">{busy ? '…' : t('wsChooseImage')}<input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={pick} /></label>
-        {value && <button type="button" className="btn btn--small btn--ghost" onClick={() => onChange('')}>{t('wsRemoveImage')}</button>}
+        <label className="btn btn--small btn--ghost">{busy ? `${progress}%` : t('wsChooseImage')}<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden disabled={busy} onChange={pick} /></label>
+        {value && <button type="button" className="btn btn--small btn--ghost" onClick={() => { onChange(''); setFresh(false); }}>{t('wsRemoveImage')}</button>}
       </div>
+      {fresh && !error && <small className="ok-note">{t('wsSaveToPublish')}</small>}
       {error && <small className="late">{error}</small>}
     </div>
   );

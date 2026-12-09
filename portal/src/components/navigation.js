@@ -9,7 +9,7 @@
 const T = (to, key) => ({ to, key });
 
 const HOME = { to: '/', key: 'nv_home', icon: '⌂', end: true, tabs: [T('/', 'nv_dashboard'), T('/reports', 'reportsNav')] };
-const CUSTOMERS = { to: '/customers', key: 'customers', icon: '◉', tabs: [T('/customers', 'customers'), T('/requests', 'nv_requests')], also: ['/customer-accounts', '/profile-requests', '/access-requests', '/lookup', '/leads', '/duplicates'] };
+const CUSTOMERS = { to: '/customers', key: 'customers', icon: '◉', tabs: [T('/customers', 'customers'), T('/requests', 'nv_requests'), T('/issued-documents', 'doc_title')], also: ['/customer-accounts', '/profile-requests', '/access-requests', '/lookup', '/leads', '/duplicates'] };
 const FOLLOW_UP = { to: '/tasks', key: 'nv_followUp', icon: '✓', tabs: [T('/tasks', 'tasks'), T('/complaints', 'complaintsNav')] };
 // everything of a program (its modules, lectures and groups) is added inside the program itself
 const LEARNING = { to: '/programs', key: 'nv_learning', icon: '▤', tabs: [T('/programs', 'nv_programsAll'), T('/enrollments', 'enrollmentsNav'), T('/certificates', 'certificatesNav')], also: ['/groups', '/group-certificates'] };
@@ -38,6 +38,15 @@ export const MENUS = {
     { to: '/employees', key: 'nv_team', icon: '▦', tabs: [T('/employees', 'employees'), T('/teams', 'teams'), T('/attendance', 'attendanceNav'), T('/leaves', 'leavesNav'), T('/performance', 'reviewsNav'), T('/my-team', 'mt_invitations')] },
     { to: '/website', key: 'nv_site', icon: '◍', tabs: [T('/website', 'websiteNav'), T('/user-accounts', 'userAccountsNav')] },
     mine([T('/my-payslips', 'myPayslipsNav')])
+  ],
+  // Customer service (8 Dec 2026): every customer file, certificates, payment statements and price quotes
+  customer_service: [
+    { to: '/', key: 'navMyDay', icon: '⌂', end: true },
+    CUSTOMERS,
+    { to: '/certificates', key: 'certificatesNav', icon: '✪', tabs: [T('/certificates', 'certificatesNav'), T('/enrollments', 'enrollmentsNav')], also: ['/group-certificates'] },
+    FOLLOW_UP,
+    { to: '/attendance', key: 'navMyAttendance', icon: '◷', tabs: [T('/attendance', 'navMyAttendance'), T('/leaves', 'navMyLeaves')] },
+    mine([T('/my-payslips', 'myPayslipsNav'), T('/my-performance', 'nv_myReview')])
   ],
   // A team leader: their own work and their team
   team_leader: [

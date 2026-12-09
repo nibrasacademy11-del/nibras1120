@@ -46,7 +46,8 @@ const sensitive = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, message: tooMan
 // Looking customers up by identity number is limited, so numbers cannot be tried in bulk
 const lookupLimit = rateLimit({ windowMs: 15 * 60 * 1000, max: 60, message: tooMany, keyBy: 'user' });
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 4 * 1024 * 1024, files: 1, fields: 10 } });
+// customer documents and receipts (9 Dec 2026: no practical size limit; images are compressed in the browser first)
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 300 * 1024 * 1024, files: 1, fields: 10 } });
 const uploadFile = (req, res, next) => upload.single('file')(req, res, (err) => (err ? next(err) : next()));
 
 const can = requirePermission;
@@ -69,6 +70,8 @@ const kioskLimit = rateLimit({ windowMs: 60 * 1000, max: 30, message: tooMany })
 router.get('/attendance/kiosk/:id', validId(), kioskLimit, handle(attendance.kiosk));
 // Anyone holding a printed receipt can check it (the QR carries a signature)
 router.get('/public/receipts/:no', rateLimit({ windowMs: 60 * 1000, max: 30, message: tooMany }), handle(money.verifyReceipt));
+// payment statements and price quotes: the QR check page (8 Dec 2026)
+router.get('/public/documents/:no', rateLimit({ windowMs: 60 * 1000, max: 30, message: tooMany }), handle(require('../modules/crm/issuedDocController').verify));
 router.post('/attendance/sync', rateLimit({ windowMs: 60 * 1000, max: 30, message: tooMany }), handle(attendance.sync));
 
 // The person who received a team invitation answers it from the link, without an account yet
@@ -191,6 +194,12 @@ router.put('/notes/:noteId', validId('noteId'), can('customer_notes.update'), ha
 router.get('/customers/:id/communications', validId(), customerReader, handle(activity.listCommunications));
 router.post('/customers/:id/communications', validId(), can('customers.update'), handle(activity.addCommunication));
 
+// payment statements and price quotes (8 Dec 2026)
+const issuedDocs = require('../modules/crm/issuedDocController');
+router.get('/issued-documents', all('documents.view'), handle(issuedDocs.list));
+router.post('/issued-documents', all('documents.create'), rateLimit({ windowMs: 60 * 60 * 1000, max: 120, message: tooMany, keyBy: 'user' }), handle(issuedDocs.create));
+router.get('/issued-documents/:id', validId(), all('documents.view'), handle(issuedDocs.get));
+router.post('/issued-documents/:id/cancel', validId(), all('documents.archive'), handle(issuedDocs.cancel));
 router.get('/customers/:id/documents', validId(), customerReader, handle(documents.list));
 router.post('/customers/:id/documents', validId(), can('customer_documents.create'), uploadFile, handle(documents.upload));
 router.post('/documents/:docId/versions', validId('docId'), can('customer_documents.update'), uploadFile, handle(documents.addVersion));

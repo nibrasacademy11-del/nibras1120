@@ -198,7 +198,7 @@ export function CertificateDetail() {
   const navigate = useNavigate();
   const state = useLoad(`/api/v2/certificates/${id}`, [id]);
   const [dialog, setDialog] = useState(null);
-  const ownerLevel = me.user.isStaff && ['super_admin', 'assistant'].includes(me.user.role);
+  const ownerLevel = me.user.isStaff && ['super_admin', 'assistant', 'customer_service'].includes(me.user.role);
   return (
     <Loading state={state}>
       {({ item: c, verifyUrl }) => (
@@ -229,7 +229,7 @@ export function CertificateDetail() {
               </div>
             </section>
           )}
-          {c.kind === 'manual' && ['super_admin', 'assistant'].includes(me.user.role) && <LinkCard c={c} onChanged={state.reload} />}
+          {c.kind === 'manual' && ['super_admin', 'assistant', 'customer_service'].includes(me.user.role) && <LinkCard c={c} onChanged={state.reload} />}
           {me.user.isStaff && c.kind !== 'legacy' && <DeliveryCard c={c} canUpdate={can('certificates.update')} onChanged={state.reload} />}
           {!me.user.isStaff && c.delivery?.paper && c.delivery.paper.status !== 'none' && (
             <section className="card no-print"><p>{t('cdPaperYours')}: <Pill tone={PAPER_TONE[c.delivery.paper.status]}>{t(`paper_${c.delivery.paper.status}`)}</Pill>{c.delivery.paper.trackingNo && <small dir="ltr"> {c.delivery.paper.carrier} {c.delivery.paper.trackingNo}</small>}</p></section>
@@ -411,7 +411,7 @@ export default function Certificates() {
   if (filter.status) q.set('status', filter.status);
   if (filter.delivery) q.set('delivery', filter.delivery);
   const state = useLoad(tab === 'issued' ? `/api/v2/certificates?${q}` : null, [tab]);
-  const byHand = can('certificates.create', 'all') && ['super_admin', 'assistant'].includes(me?.user?.role);
+  const byHand = can('certificates.create', 'all') && ['super_admin', 'assistant', 'customer_service'].includes(me?.user?.role);
   const tabs = ['issued', ...(byHand ? ['manualTab'] : []), ...(can('certificates.create', 'all') || can('certificates.approve', 'all') ? ['eligibleTab'] : [])];
   return (
     <>

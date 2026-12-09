@@ -105,7 +105,7 @@ function emailHtml(text, sender) {
         + `</div></div>`;
 }
 
-const ROLE_AR = { super_admin: 'الإدارة', assistant: 'المساعد', team_leader: 'قائد فريق' };
+const ROLE_AR = { super_admin: 'الإدارة', assistant: 'المدير العام', team_leader: 'قائد فريق' };
 
 // POST /customers/:id/email { subject, text }
 exports.emailCustomer = async (req, res) => {

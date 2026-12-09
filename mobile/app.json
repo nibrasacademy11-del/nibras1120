@@ -1,0 +1,75 @@
+{
+  "expo": {
+    "name": "نبراس",
+    "slug": "nibras",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/nibras-logo.png",
+    "scheme": "nibras",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "com.nibrasac.app",
+      "supportsTablet": true,
+      "config": {
+        "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "CFBundleDevelopmentRegion": "ar"
+      }
+    },
+    "android": {
+      "package": "com.nibrasac.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#ffffff",
+        "foregroundImage": "./assets/images/nibras-logo.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "output": "single",
+      "favicon": "./assets/images/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#5a020e",
+          "image": "./assets/images/nibras-logo.png",
+          "imageWidth": 120
+        }
+      ],
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": "نبراس بيستخدم Face ID عشان تدخل حسابك بسرعة وأمان."
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "نبراس بيستخدم Face ID عشان تدخل حسابك بسرعة وأمان."
+        }
+      ],
+      [
+        "expo-localization",
+        {
+          "supportsRTL": false,
+          "supportedLocales": [
+            "ar",
+            "en"
+          ]
+        }
+      ],
+      "expo-font",
+      "expo-web-browser"
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    },
+    "extra": {
+      "apiUrl": "https://www.nibras-ac.com"
+    }
+  }
+}

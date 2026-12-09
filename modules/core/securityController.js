@@ -79,10 +79,11 @@ exports.changePassword = async (req, res) => {
     user.tokenVersion = (user.tokenVersion || 0) + 1;
     await user.save();
     await sessions.revokeAllSessions(user._id, { reason: 'password_changed' });
-    await sessions.startSession(req, res, user, { twoFactor: !!user.twoFactor?.enabled });
+    const mobile = sessions.isMobile(req);
+    const fresh = await sessions.startSession(req, res, user, { twoFactor: !!user.twoFactor?.enabled, mobile });
     await audit.record(req, { action: 'security.password_changed', resource: 'users', resourceId: user._id, summary: 'Password changed' });
     await require('../../controllers/authController')._tellPasswordChanged(req, user, req.body.lang);
-    res.json({ message: 'تم تغيير كلمة المرور. / Password changed.' });
+    res.json({ message: 'تم تغيير كلمة المرور. / Password changed.', ...(mobile ? { token: fresh.token } : {}) });
 };
 
 // Step 1: a new secret, kept pending until the user proves the app shows the right codes

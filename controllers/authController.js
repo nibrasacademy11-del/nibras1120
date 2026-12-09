@@ -217,6 +217,54 @@ exports.login = async (req, res) => {
     }
 };
 
+// The phone app (8 Dec 2026): one app for customers and staff, so there is no "wrong place".
+// The same checks as the website (lock after repeated failures, disabled accounts); the session
+// token is returned for the app to keep in the phone's secure store instead of a cookie.
+exports.mobileLogin = async (req, res) => {
+    try {
+        const { email, password } = req.body || {};
+        if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
+            return res.status(400).json({ message: 'Email and password are required.' });
+        }
+        const normalizedEmail = email.trim().toLowerCase();
+        if (await sessions.isLocked(normalizedEmail)) {
+            await sessions.logAttempt(req, { email: normalizedEmail, success: false, reason: 'locked' });
+            return res.status(429).json({ message: LOCKED_MESSAGE, code: 'LOCKED' });
+        }
+        const user = await User.findOne({ email: normalizedEmail });
+        if (!user || !(await bcrypt.compare(password, user.password))) {
+            await sessions.logAttempt(req, { email: normalizedEmail, user, success: false, reason: user ? 'bad_password' : 'unknown_email' });
+            return res.status(401).json({ message: 'الإيميل أو كلمة السر غلط. / Invalid email or password.', code: 'BAD_CREDENTIALS' });
+        }
+        if (user.status === 'disabled') {
+            await sessions.logAttempt(req, { email: normalizedEmail, user, success: false, reason: 'disabled' });
+            return res.status(403).json({ message: 'هذا الحساب معطل. يرجى التواصل مع الإدارة. / This account is disabled.', code: 'DISABLED' });
+        }
+        const session = await sessions.startSession(req, res, user, { mobile: true });
+        user.lastLoginAt = new Date();
+        await user.save();
+        await sessions.logAttempt(req, { email: user.email, user, success: true, reason: 'ok_app' });
+        if (isStaffRole(user.role)) {
+            await audit.record(req, { actor: { id: user._id, name: user.name, role: user.role }, action: 'auth.login', resource: 'users', resourceId: user._id, summary: 'Signed in on the phone app' });
+        }
+        res.json({ token: session.token, expiresAt: session.expiresAt, user: { ...publicUser(user), mustChangePassword: !!user.mustChangePassword } });
+    } catch (error) {
+        console.error('App login error:', error);
+        res.status(500).json({ message: 'Server error during login.' });
+    }
+};
+
+// What the phone app needs before signing in: the oldest version still allowed and the store links
+exports.appConfig = async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+        minVersion: process.env.APP_MIN_VERSION || '1.0.0',
+        latestVersion: process.env.APP_LATEST_VERSION || '1.0.0',
+        stores: { ios: process.env.APP_STORE_URL || '', android: process.env.PLAY_STORE_URL || '' },
+        support: { whatsapp: '201112220796', email: 'info@nibras-ac.com' }
+    });
+};
+
 exports.logout = async (req, res) => {
     try {
         const { userFromToken } = require('../middleware/auth');

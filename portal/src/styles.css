@@ -546,3 +546,15 @@ tr.row-late td:first-child { border-inline-start: 3px solid var(--danger); }
 .tr-rows th:nth-child(4) { width: 44px; }
 .tr-rows-box { overflow-x: auto; }
 .tr-rows-box .row { margin-top: 8px; gap: 12px; align-items: center; flex-wrap: wrap; }
+
+/* payment statements and price quotes (8 Dec 2026) */
+.doc-picker { display: grid; gap: 6px; max-height: 260px; overflow: auto; border: 1px solid var(--border); border-radius: 12px; padding: 8px; }
+.doc-pick { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; cursor: pointer; }
+.doc-pick:hover { background: var(--bg); }
+.doc-pick.on { background: var(--gold-light, #f8efdc); }
+.doc-pick span { flex: 1; }
+.doc-items { margin: 10px 0 14px; }
+.doc-items th { background: var(--bg); color: var(--muted); font-weight: 600; }
+.doc-sheet .receipt-line { line-height: 1.9; }
+
+.ok-note { color: var(--success, #1d7a4f); font-weight: 600; }

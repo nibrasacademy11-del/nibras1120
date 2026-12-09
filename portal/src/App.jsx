@@ -32,6 +32,7 @@ import Payroll, { MyPayslips } from './pages/Payroll.jsx';
 import PerformanceReviews, { MyReviews as MyPerformance } from './pages/Reviews.jsx';
 import MyTeam from './pages/MyTeam.jsx';
 import MyProfile from './pages/MyProfile.jsx';
+import { IssuedDocPage, IssuedDocsList } from './pages/IssuedDocs.jsx';
 import InviteResponse from './pages/InviteResponse.jsx';
 import PrintSamples from './pages/PrintSamples.jsx';
 import Leads from './pages/Crm360.jsx';
@@ -142,6 +143,8 @@ export default function App() {
           : can('website.manage', 'all') ? <Website /> : <div className="card empty">{t('forbidden')}</div>} />
         <Route path="/user-accounts" element={<Guard permission="users.view" minScope="all"><SignInAccounts /></Guard>} />
         <Route path="/customers/:id" element={<Guard permission="customer_lookup.view"><CustomerDetail /></Guard>} />
+        <Route path="/issued-documents" element={<Guard permission="documents.view" minScope="all"><IssuedDocsList /></Guard>} />
+        <Route path="/issued-documents/:id" element={<Guard permission="documents.view" minScope="all"><IssuedDocPage /></Guard>} />
         <Route path="/lookup" element={<Guard permission="customer_lookup.view"><Lookup /></Guard>} />
         <Route path="/tasks" element={<Guard permission="tasks.view"><Tasks /></Guard>} />
         <Route path="/access-requests" element={<Guard permission="access_requests.view"><AccessRequests /></Guard>} />

@@ -217,57 +217,89 @@ exports.deleteTestimonial = async (req, res) => {
 };
 
 // --- Media ---
-// The file must really be an image of the type it claims, judged by its first bytes
-function sniffImage(buffer) {
+// The file must really be what it claims, judged by its first bytes: images, PDF brochures, MP4 video
+function sniffMedia(buffer) {
     if (buffer.length > 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return 'image/jpeg';
     if (buffer.length > 8 && buffer.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
     if (buffer.length > 12 && buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
+    if (buffer.length > 6 && /^GIF8[79]a$/.test(buffer.toString('ascii', 0, 6))) return 'image/gif';
+    if (buffer.length > 4 && buffer.toString('ascii', 0, 4) === '%PDF') return 'application/pdf';
+    if (buffer.length > 12 && buffer.toString('ascii', 4, 8) === 'ftyp') return 'video/mp4';
     return null;
 }
 
-// Uploads that nothing points to a day later (replaced or abandoned images) are removed
+// Uploads that nothing points to a week later (replaced or abandoned files) are removed. Every
+// collection is searched for the file's address (programs, articles, pages, testimonials, anything),
+// and nothing is removed if the search cannot finish. (9 Dec 2026: it used to look in three places
+// only, so a picture used anywhere else, like an article cover, was deleted the next day.)
+let sweeping = false;
 async function sweepOrphanMedia() {
-    const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
-    const old = await Media.find({ createdAt: { $lt: cutoff } }).select('_id').lean();
-    if (!old.length) return;
-    const [settings, courses, testimonials] = await Promise.all([
-        SiteSettings.findOne().lean(),
-        Course.find({ image: /^\/api\/media\// }).select('image').lean(),
-        Testimonial.find({ image: /^\/api\/media\// }).select('image').lean()
-    ]);
-    const used = JSON.stringify([settings, courses, testimonials]);
-    const orphans = old.filter((m) => !used.includes(String(m._id))).map((m) => m._id);
-    if (!orphans.length) return;
-    await Media.deleteMany({ _id: { $in: orphans } });
+    if (sweeping) return;
+    sweeping = true;
+    try {
+        const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+        const old = await Media.find({ createdAt: { $lt: cutoff } }).select('_id gridId').lean();
+        if (!old.length) return;
+        const db = require('mongoose').connection.db;
+        const used = new Set();
+        const skip = ['media', 'storedfiles', 'uploads.files', 'uploads.chunks', 'ratehits', 'sessions', 'loginattempts', 'auditlogs', 'errorlogs'];
+        for (const { name } of await db.listCollections().toArray()) {
+            if (skip.includes(name) || name.startsWith('system.')) continue;
+            for await (const d of db.collection(name).find({}, { projection: { pdf_data: 0, data: 0 } })) {
+                for (const m of JSON.stringify(d).matchAll(/\/api\/media\/([0-9a-f]{24})/g)) used.add(m[1]);
+            }
+        }
+        const orphans = old.filter((m) => !used.has(String(m._id)));
+        if (!orphans.length) return;
+        const grid = require('../lib/gridStore');
+        for (const m of orphans) if (m.gridId) await grid.remove(m.gridId);
+        await Media.deleteMany({ _id: { $in: orphans.map((m) => m._id) } });
+    } finally {
+        sweeping = false;
+    }
 }
 
+const cleanName = (n) => String(n || 'file').replace(/[\\/:*?"<>|\r\n]+/g, '_').slice(0, 150);
+
+// Kept exactly as uploaded: no resizing or recompression, at any size the upload limit allows
 exports.uploadMedia = async (req, res) => {
     try {
-        if (!req.file || !req.file.buffer) return res.status(400).json({ message: 'لم يتم اختيار صورة.' });
-        const mimetype = sniffImage(req.file.buffer);
-        if (!mimetype) return res.status(400).json({ message: 'الملف ليس صورة صالحة (JPG أو PNG أو WebP).' });
-        const media = await Media.create({ data: req.file.buffer, mimetype, size: req.file.size });
+        if (!req.file || !req.file.buffer) return res.status(400).json({ message: 'لم يتم اختيار ملف. / No file chosen.' });
+        const mimetype = sniffMedia(req.file.buffer);
+        if (!mimetype) return res.status(400).json({ message: 'الملف لازم يكون صورة (JPG أو PNG أو WebP أو GIF) أو PDF أو فيديو MP4. / The file must be an image, a PDF or an MP4 video.' });
+        const grid = require('../lib/gridStore');
+        const filename = cleanName(req.file.originalname);
+        const gridId = await grid.save(req.file.buffer, { filename, contentType: mimetype, metadata: { kind: 'media' } });
+        const media = await Media.create({ gridId, filename, mimetype, size: req.file.size });
         sweepOrphanMedia().catch((err) => console.error('Media sweep failed:', err.message));
-        res.status(201).json({ url: media.url() });
+        res.status(201).json({ url: media.url(), mimetype, size: media.size, filename });
     } catch (error) {
         console.error('Media upload error:', error);
-        res.status(500).json({ message: 'تعذر رفع الصورة.' });
+        res.status(500).json({ message: 'تعذر رفع الملف. / Could not upload the file.' });
     }
 };
 
 exports.getMedia = async (req, res) => {
     try {
-        const media = await Media.findById(req.params.id);
+        const media = await Media.findById(req.params.id).select('-data').lean();
         if (!media) return res.status(404).json({ message: 'Not found.' });
-        const data = media.data;
-        if (!data) return res.status(404).json({ message: 'Not found.' });
         // An id always names the same bytes, so browsers and the CDN may keep it for a year
+        const cache = 'public, max-age=31536000, s-maxage=31536000, immutable';
+        res.setHeader('ETag', `"${media._id}"`);
+        if (media.filename && media.mimetype === 'application/pdf') res.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(media.filename)}`);
+        if (media.gridId) {
+            const ok = await require('../lib/gridStore').stream(media.gridId, req, res, { contentType: media.mimetype, cache });
+            if (!ok && !res.headersSent) res.status(404).json({ message: 'Not found.' });
+            return;
+        }
+        const withData = await Media.findById(req.params.id).select('data').lean();
+        const data = withData && withData.data ? Buffer.from(withData.data.buffer || withData.data) : null;
+        if (!data) return res.status(404).json({ message: 'Not found.' });
         res.setHeader('Content-Type', media.mimetype);
         res.setHeader('Content-Length', data.length);
-        res.setHeader('Cache-Control', 'public, max-age=31536000, s-maxage=31536000, immutable');
-        res.setHeader('ETag', `"${media._id}"`);
+        res.setHeader('Cache-Control', cache);
         res.send(data);
     } catch (error) {
-        res.status(500).json({ message: 'Could not load image.' });
+        if (!res.headersSent) res.status(500).json({ message: 'Could not load the file.' });
     }
 };

@@ -216,7 +216,7 @@ async function assertAssignable(req, scope, ownerId) {
 
 // A customer number typed by the owner or the assistant: the rules, and nobody else's (now or before)
 async function freeCustomerNo(req, raw, exceptId = null) {
-    if (P.roleLevel(req.user.role) !== 'owner') throw new HttpError(403, 'رقم العميل بيكتبه المالك أو المساعد بس. / Only the owner or the assistant types a customer number.', 'FORBIDDEN');
+    if (P.roleLevel(req.user.role) !== 'owner') throw new HttpError(403, 'رقم العميل بيكتبه المالك أو المدير العام بس. / Only the owner or the general manager types a customer number.', 'FORBIDDEN');
     const no = require('../../lib/inputCheck').clean('customerNo', String(raw));
     if (!no) throw new HttpError(400, 'اكتب رقم العميل. / Write the customer number.', 'INVALID_INPUT');
     const taken = await Customer.findOne({ $or: [{ customerNo: no }, { previousNumbers: no }], ...(exceptId ? { _id: { $ne: exceptId } } : {}) }).select('customerNo').lean();
@@ -445,7 +445,7 @@ exports.lookup = async (req, res) => {
 // the data shown follows the file: the owner and the assistant see it all, a team leader sees the
 // files of their teams in full and anyone else's name, number and who they are with, and can ask.
 exports.search = async (req, res) => {
-    if (!['owner', 'manager'].includes(P.roleLevel(req.user.role))) throw new HttpError(403, 'Forbidden.');
+    if (!['owner', 'manager', 'service'].includes(P.roleLevel(req.user.role))) throw new HttpError(403, 'Forbidden.');
     const q = String(req.query.q || '').trim().slice(0, 80);
     if (q.length < 2) return res.json({ items: [] });
     const fuzzy = require('../../lib/fuzzySearch');

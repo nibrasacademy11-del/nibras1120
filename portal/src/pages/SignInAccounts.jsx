@@ -9,7 +9,7 @@ import { useAuth } from '../auth.jsx';
 import { useI18n } from '../i18n.jsx';
 import { Loading, Modal, Pager, Pill, useLoad, useTyped } from '../components/ui.jsx';
 
-const ROLES = ['super_admin', 'assistant', 'team_leader', 'employee', 'customer'];
+const ROLES = ['super_admin', 'assistant', 'team_leader', 'customer_service', 'employee', 'customer'];
 
 // Choosing someone's role; used here and on the Employees page
 export function RoleDialog({ user, onClose, onSaved }) {

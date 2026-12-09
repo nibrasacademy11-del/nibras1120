@@ -13,7 +13,7 @@ import { SmartSearch } from './Customers.jsx';
 // People who are not responsible for the customer see the basic card and can ask for more.
 export default function Lookup() {
   const { me } = useAuth();
-  const searchesAll = ['super_admin', 'assistant', 'team_leader'].includes(me?.user?.role);
+  const searchesAll = ['super_admin', 'assistant', 'team_leader', 'customer_service'].includes(me?.user?.role);
   return searchesAll ? <><SmartSearch /></> : <ExactLookup />;
 }
 

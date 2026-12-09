@@ -1,4 +1,5 @@
 import QRCode from 'qrcode';
+import { compressForDocuments } from '../compress.js';
 import { BrandBand, PrintFooter } from '../components/Print.jsx';
 import { useState, useEffect } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -26,7 +27,7 @@ export function Amounts({ list, strong, empty = '—' }) {
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-function QrImg({ text }) {
+export function QrImg({ text }) {
   const [src, setSrc] = useState('');
   useEffect(() => { QRCode.toDataURL(text, { margin: 1, width: 180, color: { dark: '#2f0108', light: '#ffffff' } }).then(setSrc).catch(() => {}); }, [text]);
   return src ? <img src={src} alt="QR" /> : null;
@@ -671,9 +672,10 @@ export function Expenses() {
 }
 
 // Sends a photo or PDF of an expense's receipt
-async function uploadReceipt(id, file) {
+async function uploadReceipt(id, original) {
+  const file = await compressForDocuments(original);
   const fd = new FormData();
-  fd.append('file', file);
+  fd.append('file', file, file.name);
   const res = await fetch(`/api/v2/expenses/${id}/receipt`, { method: 'POST', body: fd, credentials: 'same-origin' });
   const d = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(d.message || 'Upload failed');
