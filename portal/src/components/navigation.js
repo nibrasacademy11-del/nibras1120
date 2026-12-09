@@ -27,7 +27,9 @@ export const MENUS = {
     LEARNING,
     MONEY,
     { to: '/employees', key: 'nv_team', icon: '▦', tabs: [T('/employees', 'employees'), T('/teams', 'teams'), T('/attendance', 'attendanceNav'), T('/leaves', 'leavesNav'), T('/payroll', 'payrollNav'), T('/performance', 'reviewsNav'), T('/my-team', 'mt_invitations')] },
-    { to: '/settings', key: 'nv_settings', icon: '⚙', tabs: [T('/settings', 'settings'), T('/website', 'websiteNav'), T('/user-accounts', 'userAccountsNav'), T('/audit', 'audit'), T('/security', 'security')] }
+    { to: '/settings', key: 'nv_settings', icon: '⚙', tabs: [T('/settings', 'settings'), T('/website', 'websiteNav'), T('/user-accounts', 'userAccountsNav'), T('/audit', 'audit')] },
+    // (9 Dec 2026) the owner's own page too: WhatsApp number, official mailbox, personal link
+    mine()
   ],
   // The assistant: the owner's work without the money (no accounts, commissions, payroll, audit, settings)
   assistant: [
