@@ -8,7 +8,7 @@ export const unstable_settings = { anchor: 'index' };
 export default function StaffTabs() {
   const { t, rtl } = useI18n();
   return (
-    <Tabs screenOptions={tabOptions(rtl)}>
+    <Tabs screenOptions={tabOptions(rtl)} backBehavior="initialRoute">
       <Tabs.Screen name="index" options={{ title: t('today'), tabBarIcon: tabIcon('today-outline', 'today') }} />
       <Tabs.Screen name="customers" options={{ title: t('customers'), tabBarIcon: tabIcon('people-outline', 'people') }} />
       <Tabs.Screen name="tasks" options={{ title: t('tasks'), tabBarIcon: tabIcon('checkmark-done-outline', 'checkmark-done') }} />

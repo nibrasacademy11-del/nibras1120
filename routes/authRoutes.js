@@ -16,6 +16,9 @@ router.post('/login', officeLimiter, authLimiter, authController.login);
 // the phone app: returns a session token instead of setting a cookie (8 Dec 2026)
 router.post('/app/login', officeLimiter, authLimiter, authController.mobileLogin);
 router.get('/app/config', authController.appConfig);
+// a website page opened from the app already signed in (one use, one minute)
+router.post('/app/handoff', authRequired, officeLimiter, authController.appHandoff);
+router.get('/app/open/:token', officeLimiter, authController.appOpen);
 router.post('/logout', authController.logout);
 router.post('/forgot-password', officeLimiter, authLimiter, authController.forgotPassword);
 router.post('/reset-password', officeLimiter, authController.resetPassword);

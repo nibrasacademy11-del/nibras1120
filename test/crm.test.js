@@ -62,14 +62,14 @@ test('an approved request opens only the requested sections', () => {
     assert.equal(withId.canRevealIdentity, true);
 });
 
-test('a team leader sees the team customers in full, without the identity and without editing; the owner reveals identity', () => {
+test('a team leader controls the team customers in full (edit and move, 10 Dec 2026), without the identity; the owner reveals identity', () => {
     const tl = customerAccess({ actor: leader, grants: grants('team_leader'), customer });
     assert.equal(tl.level, 'full');
     assert.equal(tl.sections.contact && tl.sections.financial && tl.sections.notes, true);
     assert.equal(tl.sections.identity, false);
     assert.equal(tl.canRevealIdentity, false);
-    assert.equal(tl.canEdit, false);
-    assert.equal(tl.canManage, false);
+    assert.equal(tl.canEdit, true, 'edits the team files (10 Dec 2026)');
+    assert.equal(tl.canManage, true, 'moves the team customers between members (10 Dec 2026)');
     const opened = customerAccess({ actor: leader, grants: P.withExtras(grants('team_leader'), { 'customers.view': 'team', 'customers.manage': 'team' }), customer });
     assert.equal(opened.level, 'full', 'extra permission from the owner');
     assert.equal(opened.canManage, true);

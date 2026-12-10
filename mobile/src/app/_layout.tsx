@@ -36,7 +36,15 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
         </Stack.Protected>
         <Stack.Protected guard={!me}>
           <Stack.Screen name="sign-in" />
+          <Stack.Screen name="register" />
+          <Stack.Screen name="forgot" />
         </Stack.Protected>
+        {/* open to everyone, signed in or not: the programs, articles, certificate checks, contact */}
+        <Stack.Screen name="catalog" />
+        <Stack.Screen name="program/[slug]" />
+        <Stack.Screen name="articles" />
+        <Stack.Screen name="verify" />
+        <Stack.Screen name="contact" />
       </Stack>
     </>
   );

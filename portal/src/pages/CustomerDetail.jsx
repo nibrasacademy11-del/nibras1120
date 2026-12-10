@@ -575,7 +575,7 @@ export default function CustomerDetail() {
             {dialog === 'number' && <NumberDialog c={c} onClose={() => setDialog(null)} onDone={() => { setDialog(null); reload(); }} />}
             {dialog === 'transfer' && (
               <ReasonDialog title={t('transfer')} onClose={() => setDialog(null)} onSubmit={(reason) => api(`/api/v2/customers/${c.id}/transfer`, { method: 'POST', body: { to: transferTo, reason } }).then(reload)}>
-                <Field label={t('transferTo')}><StaffSelect value={transferTo} onChange={setTransferTo} exclude={c.owner ? [c.owner.id] : []} required /></Field>
+                <Field label={t('transferTo')}><StaffSelect value={transferTo} onChange={setTransferTo} exclude={c.owner ? [c.owner.id] : []} required teamIds={can('customers.manage', 'all') ? undefined : me.user.teamIds || []} meId={me.user.id} /></Field>
               </ReasonDialog>
             )}
             {dialog === 'archive' && (

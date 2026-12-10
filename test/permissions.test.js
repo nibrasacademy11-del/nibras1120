@@ -47,7 +47,7 @@ test('the assistant does everything except the money, the audit log, roles and s
 test('employees and team leaders work on their own customers; a search shows a name and asks for the rest', () => {
     assert.equal(P.effectiveGrants('employee')['customers.view'], 'own');
     assert.equal(P.effectiveGrants('team_leader')['customers.view'], 'team', 'the leader opens the team files (24 Nov 2026)');
-    assert.equal(P.effectiveGrants('team_leader')['customers.update'], 'own');
+    assert.equal(P.effectiveGrants('team_leader')['customers.update'], 'team', 'the leader edits and moves the team files (10 Dec 2026)');
     assert.equal(P.effectiveGrants('team_leader')['customer_identity.view'], undefined);
     assert.equal(P.effectiveGrants('team_leader')['commissions.view'], 'own', 'nobody else\'s pay');
     assert.equal(P.effectiveGrants('employee')['customer_lookup.view'], 'all');

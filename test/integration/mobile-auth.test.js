@@ -79,6 +79,21 @@ test('phone app sign-in with a bearer token', { skip }, async () => {
         assert.equal((await call('GET', '/api/v2/customers', { token: e.data.token })).status, 200);
         assert.equal((await call('GET', '/api/v2/me', { token: 'not-a-real-token-at-all-xxxxx' })).status, 401);
 
+        // (9 Dec 2026) a website page opened from the app already signed in: once, customers only, this site only
+        const h = await call('POST', '/api/auth/app/handoff', { token: c.data.token, body: { to: '/pages/ar/certificate.html?id=x' } });
+        assert.equal(h.status, 200);
+        const openPath = new URL(h.data.url).pathname;
+        const first = await fetch(base + openPath, { redirect: 'manual' });
+        assert.equal(first.status, 302);
+        assert.equal(first.headers.get('location'), '/pages/ar/certificate.html?id=x');
+        assert.ok(first.headers.getSetCookie().some((x) => x.startsWith('nibras_token=')), 'a website session starts');
+        const again = await fetch(base + openPath, { redirect: 'manual' });
+        assert.equal(again.headers.get('location'), '/pages/ar/login.html', 'the link works once');
+        assert.equal((await call('POST', '/api/auth/app/handoff', { token: e.data.token, body: { to: '/' } })).status, 403, 'not for staff');
+        const evil = await call('POST', '/api/auth/app/handoff', { token: c.data.token, body: { to: '//evil.example' } });
+        const ev = await fetch(base + new URL(evil.data.url).pathname, { redirect: 'manual' });
+        assert.equal(ev.headers.get('location'), '/', 'never another site');
+
         // a password change gives the app a new token; the old one stops working
         const ch = await call('POST', '/api/v2/me/password', { token: c.data.token, body: { currentPassword: pw, newPassword: 'New-password-456' } });
         assert.equal(ch.status, 200, JSON.stringify(ch.data));

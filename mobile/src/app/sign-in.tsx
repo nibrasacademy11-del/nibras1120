@@ -1,12 +1,12 @@
 // Sign in: one screen for customers and staff. The account decides what opens next.
 import { Image } from 'expo-image';
-import * as WebBrowser from 'expo-web-browser';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/nibras-ui';
 import { Brand, Fonts, Radius, Space } from '@/constants/brand';
-import { API_URL, pickMessage } from '@/lib/api';
+import { pickMessage } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 
@@ -30,7 +30,6 @@ export default function SignIn() {
     }
   };
 
-  const page = (p: string) => WebBrowser.openBrowserAsync(`${API_URL}/pages/${lang}/${p}`);
   const input = [st.input, { textAlign: start, writingDirection: rtl ? 'rtl' : 'ltr' } as const];
 
   return (
@@ -84,12 +83,17 @@ export default function SignIn() {
 
           <Button title={busy ? t('signingIn') : t('signIn')} onPress={submit} busy={busy} style={{ marginTop: Space.md }} />
 
-          <Pressable onPress={() => page('forgot-password.html')} style={st.linkRow}>
+          <Pressable onPress={() => router.push('/forgot')} style={st.linkRow}>
             <Text style={st.link}>{t('forgot')}</Text>
           </Pressable>
           <View style={st.divider} />
           <Text style={[st.hint, { textAlign: 'center' }]}>{t('noAccount')}</Text>
-          <Button title={t('register')} kind="ghost" onPress={() => page('register.html')} />
+          <Button title={t('register')} kind="ghost" onPress={() => router.push('/register')} />
+          <View style={st.quick}>
+            <Pressable onPress={() => router.push('/catalog')} style={st.quickItem}><Text style={st.quickT}>{t('programs')}</Text></Pressable>
+            <Pressable onPress={() => router.push('/verify')} style={st.quickItem}><Text style={st.quickT}>{t('verifyTitle')}</Text></Pressable>
+            <Pressable onPress={() => router.push('/contact')} style={st.quickItem}><Text style={st.quickT}>{t('contactTitle')}</Text></Pressable>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
@@ -118,4 +122,7 @@ const st = StyleSheet.create({
   linkRow: { alignSelf: 'center', paddingVertical: Space.md },
   link: { color: Brand.primary, fontFamily: Fonts.bodySemi, fontSize: 14, textDecorationLine: 'underline' },
   divider: { height: 1, backgroundColor: Brand.border, marginVertical: Space.sm },
+  quick: { flexDirection: 'row', gap: Space.sm, marginTop: Space.md },
+  quickItem: { flex: 1, paddingVertical: 12, borderRadius: Radius.md, backgroundColor: Brand.goldLight, alignItems: 'center' },
+  quickT: { fontFamily: Fonts.bodySemi, color: Brand.goldDark, fontSize: 13 },
 });

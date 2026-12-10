@@ -11,7 +11,8 @@ const pages = (items) => [...new Set(items.flatMap((i) => [i.to, ...(i.tabs || [
 
 test('every role has a short menu', async () => {
     const { menuItems } = await load();
-    for (const [role, max] of [['super_admin', 7], ['assistant', 7], ['team_leader', 6], ['employee', 5], ['customer', 6]]) {
+    // the owner got «حسابي» (9 Dec 2026), customer service has its own menu
+    for (const [role, max] of [['super_admin', 8], ['assistant', 7], ['team_leader', 6], ['customer_service', 6], ['employee', 5], ['customer', 6]]) {
         const n = menuItems({ role }).length;
         assert.ok(n <= max, `${role}: ${n}`);
     }

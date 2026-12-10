@@ -6,6 +6,7 @@ import { Brand, Fonts, Space } from '@/constants/brand';
 import { API_URL } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useApi } from '@/lib/use-api';
+import { openSignedIn } from '@/lib/web';
 
 type Cert = {
   _id: string;
@@ -45,7 +46,8 @@ export default function Certificates() {
                   <Muted>{t('issued')}</Muted>
                   <Text style={st.val}>{fmtDay(c.issuedAt || c.issue_date)}</Text>
                 </Row>
-                <Row style={{ marginTop: Space.sm }}>
+                {c.kind !== 'legacy' && <Button title={t('crPdf')} kind="gold" small style={{ marginTop: Space.sm }} onPress={() => openSignedIn(`/pages/${lang}/certificate.html?id=${encodeURIComponent(c._id)}`)} />}
+                <Row style={{ marginTop: Space.xs }}>
                   <Button title={t('verify')} small kind="ghost" style={{ flex: 1 }} onPress={() => WebBrowser.openBrowserAsync(verifyUrl(c))} />
                   <Button title={t('share')} small style={{ flex: 1 }} onPress={() => Share.share({ message: `${t('shareText')}\n${verifyUrl(c)}` })} />
                 </Row>

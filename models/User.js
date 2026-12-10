@@ -50,6 +50,8 @@ const userSchema = new mongoose.Schema({
     // portal under their own name (9 Dec 2026). The password is encrypted (lib/fieldCrypto) and never read.
     mailbox: {
         address: { type: String, default: '' },
+        // mailbox: their own mailbox and password; alias: a forwarder of the academy's mailbox (9 Dec 2026)
+        mode: { type: String, enum: ['mailbox', 'alias'], default: 'mailbox' },
         passEnc: { type: String, default: '', select: false },
         connectedAt: { type: Date, default: null }
     },

@@ -42,16 +42,30 @@ async function checkMailbox(address, pass) {
     }
 }
 
+// Addresses of the academy itself that no staff member may send as (9 Dec 2026)
+const RESERVED = ['info', 'support', 'admin', 'administrator', 'ceo', 'owner', 'management', 'accounts', 'finance', 'hr', 'admissions', 'certificates', 'sales', 'marketing', 'noreply', 'no-reply', 'postmaster', 'webmaster', 'abuse'];
+const isReserved = (address) => {
+    const local = address.split('@')[0];
+    const system = String(process.env.EMAIL_USER || '').toLowerCase();
+    return RESERVED.includes(local) || address === system;
+};
+
+// Whether the academy's mailbox owns the alias (it may send as it). Outside production nothing real is reached.
+async function checkAlias(address) {
+    if (!production() && (process.env.MAIL_CAPTURE === '1' || process.env.MAIL_OUTBOX_DIR)) return { ok: true };
+    return require('../../lib/aliasCheck').check(address);
+}
+
 const view = (u) => ({
     whatsapp: u.whatsapp || '',
     canMailbox: canMailbox(u),
     domain: mailDomain(),
-    mailbox: u.mailbox && u.mailbox.address ? { address: u.mailbox.address, connectedAt: u.mailbox.connectedAt } : null
+    mailbox: u.mailbox && u.mailbox.address ? { address: u.mailbox.address, mode: u.mailbox.mode || 'mailbox', connectedAt: u.mailbox.connectedAt } : null
 });
 
 // GET /me/contact
 exports.mine = async (req, res) => {
-    const u = await User.findById(req.user.id).select('role whatsapp mailbox.address mailbox.connectedAt').lean();
+    const u = await User.findById(req.user.id).select('role whatsapp mailbox.address mailbox.mode mailbox.connectedAt').lean();
     if (!u) throw new HttpError(404, 'Not found.');
     res.json(view({ ...u, role: req.user.role }));
 };
@@ -67,7 +81,8 @@ exports.setWhatsapp = async (req, res) => {
     res.json({ whatsapp: number });
 };
 
-// PUT /me/mailbox { address, password }
+// PUT /me/mailbox { address, password } — with a password: their own mailbox; without (9 Dec 2026):
+// an alias (forwarder) of the academy's mailbox, which the mail server must confirm it owns
 exports.connectMailbox = async (req, res) => {
     if (!canMailbox(req.user)) throw new HttpError(403, 'Forbidden.');
     const address = str(req.body && req.body.address, 120).toLowerCase();
@@ -76,22 +91,31 @@ exports.connectMailbox = async (req, res) => {
     if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(address) || address.split('@')[1] !== domain) {
         throw new HttpError(400, `اكتب إيميلك الرسمي على @${domain}. / Write your official email on @${domain}.`, 'BAD_ADDRESS');
     }
-    if (!password || password.length > 200) throw new HttpError(400, 'اكتب كلمة سر الإيميل. / Write the mailbox password.', 'NO_PASSWORD');
+    if (password.length > 200) throw new HttpError(400, 'كلمة السر طويلة جدًا. / The password is too long.', 'BAD_PASSWORD');
+    if (isReserved(address)) throw new HttpError(400, 'الإيميل ده بتاع الأكاديمية نفسها، اختار إيميلك أنت. / This address belongs to the academy itself.', 'RESERVED');
     const taken = await User.exists({ _id: { $ne: req.user.id }, 'mailbox.address': address });
     if (taken) throw new HttpError(409, 'الإيميل ده متوصل بحساب موظف تاني. / This mailbox is connected to another staff account.', 'TAKEN');
-    if (!(await checkMailbox(address, password))) {
+    const mode = password ? 'mailbox' : 'alias';
+    if (mode === 'mailbox' && !(await checkMailbox(address, password))) {
         throw new HttpError(400, 'مقدرناش ندخل الإيميل بالبيانات دي. اتأكد من الإيميل وكلمة السر. / Could not sign in to the mailbox with these details.', 'MAILBOX_LOGIN_FAILED');
     }
+    if (mode === 'alias') {
+        const r = await checkAlias(address);
+        if (!r.ok) {
+            if (r.reason === 'not_owned') throw new HttpError(400, 'الإيميل ده مش متعمل تحويل على إيميل الأكاديمية. اتأكد من الكتابة، أو لو ليه صندوق خاص اكتب كلمة سره. / This address is not an alias of the academy mailbox.', 'NOT_ALIAS');
+            throw new HttpError(502, 'مقدرناش نتأكد من الإيميل دلوقتي، حاول تاني بعد شوية. / Could not check the address right now.', 'CHECK_FAILED');
+        }
+    }
     const connectedAt = new Date();
-    await User.updateOne({ _id: req.user.id }, { $set: { 'mailbox.address': address, 'mailbox.passEnc': encrypt(password), 'mailbox.connectedAt': connectedAt } });
-    await audit.record(req, { action: 'staff.mailbox_connected', resource: 'users', resourceId: req.user.id, summary: `Mailbox connected: ${address}` });
-    res.json({ mailbox: { address, connectedAt } });
+    await User.updateOne({ _id: req.user.id }, { $set: { 'mailbox.address': address, 'mailbox.mode': mode, 'mailbox.passEnc': password ? encrypt(password) : '', 'mailbox.connectedAt': connectedAt } });
+    await audit.record(req, { action: 'staff.mailbox_connected', resource: 'users', resourceId: req.user.id, summary: `${mode === 'alias' ? 'Alias' : 'Mailbox'} connected: ${address}` });
+    res.json({ mailbox: { address, mode, connectedAt } });
 };
 
 // DELETE /me/mailbox
 exports.disconnectMailbox = async (req, res) => {
     const u = await User.findById(req.user.id).select('mailbox.address').lean();
-    await User.updateOne({ _id: req.user.id }, { $set: { 'mailbox.address': '', 'mailbox.passEnc': '', 'mailbox.connectedAt': null } });
+    await User.updateOne({ _id: req.user.id }, { $set: { 'mailbox.address': '', 'mailbox.mode': 'mailbox', 'mailbox.passEnc': '', 'mailbox.connectedAt': null } });
     if (u && u.mailbox && u.mailbox.address) await audit.record(req, { action: 'staff.mailbox_disconnected', resource: 'users', resourceId: req.user.id, summary: `Mailbox disconnected: ${u.mailbox.address}` });
     res.json({ mailbox: null });
 };
@@ -119,14 +143,18 @@ exports.emailCustomer = async (req, res) => {
     const subject = str(req.body && req.body.subject, 200);
     const text = str(req.body && req.body.text, 5000);
     if (!subject || !text) throw new HttpError(400, 'اكتب عنوان الرسالة ونصها. / Write the subject and the message.');
-    const me = await User.findById(req.user.id).select('name whatsapp mailbox.address +mailbox.passEnc').lean();
-    if (!me || !me.mailbox || !me.mailbox.address || !me.mailbox.passEnc) {
+    const me = await User.findById(req.user.id).select('name whatsapp mailbox.address mailbox.mode +mailbox.passEnc').lean();
+    const alias = !!(me && me.mailbox && me.mailbox.mode === 'alias');
+    if (!me || !me.mailbox || !me.mailbox.address || (!alias && !me.mailbox.passEnc)) {
         throw new HttpError(400, 'وصّل إيميلك الرسمي الأول من صفحة «ملفي». / Connect your official mailbox first, from My profile.', 'NO_MAILBOX');
     }
-    let pass;
-    try { pass = decrypt(me.mailbox.passEnc); } catch (e) { pass = ''; }
-    if (!pass) throw new HttpError(400, 'وصّل إيميلك الرسمي تاني من صفحة «ملفي». / Connect your mailbox again, from My profile.', 'NO_MAILBOX');
-    const sender = { address: me.mailbox.address, pass, name: `${me.name} | أكاديمية نبراس`, };
+    let pass = '';
+    if (!alias) {
+        try { pass = decrypt(me.mailbox.passEnc); } catch (e) { pass = ''; }
+        if (!pass) throw new HttpError(400, 'وصّل إيميلك الرسمي تاني من صفحة «ملفي». / Connect your mailbox again, from My profile.', 'NO_MAILBOX');
+    }
+    // an alias goes out through the academy's mailbox (pass empty), under the person's name and address
+    const sender = { address: me.mailbox.address, pass, name: `${me.name} | أكاديمية نبراس` };
     const r = await mail.send({ to, subject, text: `${text}\n\n${me.name}\n${me.mailbox.address}`, html: emailHtml(text, { name: me.name, roleAr: ROLE_AR[req.user.role] || '', address: me.mailbox.address, whatsapp: me.whatsapp }), kind: 'staff_email', sender });
     if (!mail.delivered(r)) {
         throw new HttpError(502, 'الإيميل متبعتش. لو غيرت كلمة سر الإيميل، وصّله تاني من «ملفي». / The email was not sent. If the mailbox password changed, connect it again.', 'SEND_FAILED');

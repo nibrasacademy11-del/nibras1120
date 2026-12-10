@@ -15,10 +15,12 @@ export type Lecture = {
   hasLink?: boolean;
   groupName?: string;
   programTitle?: { ar: string; en?: string };
+  recordings?: { _id: string; title?: string }[];
 };
 
 export type MyLectures = {
   now: string;
+  programs?: { program: string; titleAr: string; titleEn?: string; modules: { module: string; titleAr: string; titleEn?: string; quiz: { questions: number; best: number | null } | null }[] }[];
   groups: { _id: string; nameAr: string; nameEn?: string; program?: { titleAr: string; titleEn?: string }; lectures: Lecture[] }[];
 };
 
@@ -58,6 +60,13 @@ export function countdown(to: string, now: number) {
   const h = Math.floor(s / 3600); s -= h * 3600;
   const m = Math.ceil(s / 60);
   return { d, h, m };
+}
+
+// A recording of a past lecture: the link comes from the server when it is opened
+export async function openRecording(lectureId: string, recordingId: string): Promise<{ url: string; passcode?: string }> {
+  const r = await api<{ url: string; passcode?: string }>(`/api/v2/my/lectures/${lectureId}/recordings/${recordingId}`, { method: 'POST' });
+  await Linking.openURL(r.url);
+  return r;
 }
 
 export async function joinLecture(id: string): Promise<{ url: string; passcode?: string }> {

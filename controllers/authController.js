@@ -254,6 +254,36 @@ exports.mobileLogin = async (req, res) => {
     }
 };
 
+// Opening a website page from the phone app already signed in (9 Dec 2026), for what the app shows
+// through the website (a certificate's PDF, a receipt): the app asks for a link, which works once,
+// within a minute, for a customer account, and only for a path on this site. Opening it starts an
+// ordinary website session in that browser and goes to the page.
+const HANDOFF_SECONDS = 60;
+const usedHandoffs = new Map();
+exports.appHandoff = async (req, res) => {
+    const { getJwtSecret } = require('../middleware/auth');
+    const jwt = require('jsonwebtoken');
+    if (!req.user || req.user.isStaff) return res.status(403).json({ message: 'Forbidden.' });
+    const to = require('../lib/referral').safeTarget(req.body && req.body.to);
+    const token = jwt.sign({ id: req.user.id, purpose: 'handoff', to, jti: crypto.randomBytes(9).toString('hex') }, getJwtSecret(), { expiresIn: HANDOFF_SECONDS });
+    res.json({ url: `${siteUrl(req)}/api/auth/app/open/${token}` });
+};
+
+exports.appOpen = async (req, res) => {
+    const { getJwtSecret } = require('../middleware/auth');
+    const jwt = require('jsonwebtoken');
+    const now = Date.now();
+    for (const [k, t] of usedHandoffs) if (t < now) usedHandoffs.delete(k);
+    let p = null;
+    try { p = jwt.verify(String(req.params.token || ''), getJwtSecret()); } catch (e) { p = null; }
+    if (!p || p.purpose !== 'handoff' || !p.jti || usedHandoffs.has(p.jti)) return res.redirect(302, '/pages/ar/login.html');
+    usedHandoffs.set(p.jti, now + HANDOFF_SECONDS * 1000);
+    const user = await User.findById(p.id);
+    if (!user || user.status === 'disabled' || isStaffRole(user.role)) return res.redirect(302, '/pages/ar/login.html');
+    await sessions.startSession(req, res, user, { zone: 'site' });
+    res.redirect(302, require('../lib/referral').safeTarget(p.to));
+};
+
 // What the phone app needs before signing in: the oldest version still allowed and the store links
 exports.appConfig = async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');

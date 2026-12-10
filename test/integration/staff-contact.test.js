@@ -101,7 +101,7 @@ test('staff WhatsApp numbers, referral WhatsApp and team leaders emailing custom
         // mailbox: team leaders and above only, on the academy's domain
         assert.equal((await e('PUT', '/api/v2/me/mailbox', { address: `x${tag}@nibras-ac.com`, password: 'p' })).status, 403);
         assert.equal((await ld('PUT', '/api/v2/me/mailbox', { address: `x${tag}@gmail.com`, password: 'p' })).data.code, 'BAD_ADDRESS');
-        assert.equal((await ld('PUT', '/api/v2/me/mailbox', { address: box })).data.code, 'NO_PASSWORD');
+        assert.equal((await ld('PUT', '/api/v2/me/mailbox', { address: 'info@nibras-ac.com' })).data.code, 'RESERVED', 'the academy addresses are not for staff');
         const con = await ld('PUT', '/api/v2/me/mailbox', { address: box, password: 'Mailbox-pass-1' });
         assert.equal(con.status, 200, JSON.stringify(con.data));
         const stored = await User.findById(leader._id).select('+mailbox.passEnc').lean();
@@ -130,6 +130,17 @@ test('staff WhatsApp numbers, referral WhatsApp and team leaders emailing custom
         assert.ok(msg.html.includes('مالك التجربة'), 'signed with the sender\'s name');
         const log = await Communication.findOne({ customer: cust._id, kind: 'staff_email' }).lean();
         assert.ok(log && log.channel === 'email' && String(log.by) === String(owner._id) && log.summary.startsWith('موعد المحاضرة'));
+
+        // (9 Dec 2026) an alias of the academy mailbox: no password; it sends under the leader's name and address
+        await o('DELETE', '/api/v2/me/mailbox');
+        const al = await o('PUT', '/api/v2/me/mailbox', { address: `al${tag}@nibras-ac.com` });
+        assert.equal(al.status, 200, JSON.stringify(al.data));
+        assert.equal(al.data.mailbox.mode, 'alias');
+        assert.equal((await o('GET', '/api/v2/me/contact')).data.mailbox.mode, 'alias');
+        const before2 = mail.outbox.length;
+        const viaAlias = await o('POST', `/api/v2/customers/${cust._id}/email`, { subject: 'تحويل', text: 'من التحويل' });
+        assert.equal(viaAlias.status, 200, JSON.stringify(viaAlias.data));
+        assert.equal(mail.outbox.slice(before2).find((m) => m.kind === 'staff_email').from, `al${tag}@nibras-ac.com`);
 
         // disconnecting removes the password
         await ld('DELETE', '/api/v2/me/mailbox');

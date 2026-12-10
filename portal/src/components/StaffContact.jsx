@@ -62,7 +62,7 @@ function MailboxForm({ d, onSaved }) {
     return (
       <div className="stack">
         <div className="info-grid">
-          <div className="info"><small>{t('sc_mailConnected')}</small><div dir="ltr"><strong>{d.mailbox.address}</strong></div></div>
+          <div className="info"><small>{t('sc_mailConnected')}</small><div dir="ltr"><strong>{d.mailbox.address}</strong></div><small className="muted">{d.mailbox.mode === 'alias' ? t('sc_mailModeAlias') : t('sc_mailModeBox')}</small></div>
           <div className="info"><small>{t('sc_mailSince')}</small><div>{fmtDate(d.mailbox.connectedAt)}</div></div>
         </div>
         <p className="muted"><small>{t('sc_mailUse')}</small></p>
@@ -75,7 +75,7 @@ function MailboxForm({ d, onSaved }) {
     <form onSubmit={connect} className="stack" autoComplete="off">
       <p className="muted"><small>{t('sc_mailHint').replace('{domain}', d.domain)}</small></p>
       <Field label={t('sc_mailAddress')}><input dir="ltr" type="email" placeholder={`name@${d.domain}`} value={address} onChange={(e) => setAddress(e.target.value)} required /></Field>
-      <Field label={t('sc_mailPassword')} hint={t('sc_mailPasswordHint')}><input dir="ltr" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></Field>
+      <Field label={t('sc_mailPassword')} hint={t('sc_mailPasswordHint')}><input dir="ltr" type="password" autoComplete="new-password" value={password} placeholder={t('sc_mailPasswordOptional')} onChange={(e) => setPassword(e.target.value)} /></Field>
       <ErrorBox error={error} />
       <div className="row"><button type="submit" className="btn btn--primary btn--small" disabled={busy}>{busy ? t('sc_mailChecking') : t('sc_mailConnect')}</button></div>
     </form>

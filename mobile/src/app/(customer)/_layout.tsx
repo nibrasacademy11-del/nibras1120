@@ -1,18 +1,17 @@
-// The customer's app: home, lectures, certificates, account.
-import { Tabs } from 'expo-router';
-import { tabIcon, tabOptions } from '@/components/tab-bar';
-import { useI18n } from '@/lib/i18n';
+// The customer's app: the tabs, and the pages opened from them on top (with a back arrow)
+import { Stack } from 'expo-router';
+import { Brand } from '@/constants/brand';
 
-export const unstable_settings = { anchor: 'index' };
+export const unstable_settings = { anchor: '(tabs)' };
 
-export default function CustomerTabs() {
-  const { t, rtl } = useI18n();
+export default function CustomerStack() {
   return (
-    <Tabs screenOptions={tabOptions(rtl)}>
-      <Tabs.Screen name="index" options={{ title: t('home'), tabBarIcon: tabIcon('home-outline', 'home') }} />
-      <Tabs.Screen name="lectures" options={{ title: t('lectures'), tabBarIcon: tabIcon('videocam-outline', 'videocam') }} />
-      <Tabs.Screen name="certificates" options={{ title: t('certificates'), tabBarIcon: tabIcon('ribbon-outline', 'ribbon') }} />
-      <Tabs.Screen name="account" options={{ title: t('account'), tabBarIcon: tabIcon('person-circle-outline', 'person-circle') }} />
-    </Tabs>
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Brand.ivory } }}>
+      <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="payments" />
+      <Stack.Screen name="profile" />
+      <Stack.Screen name="complaints" />
+      <Stack.Screen name="quiz" />
+    </Stack>
   );
 }

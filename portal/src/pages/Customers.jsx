@@ -106,7 +106,7 @@ export function CustomerForm({ onClose, onCreated }) {
             <Field label={t('passport')}><input dir="ltr" autoComplete="off" data-rule="passport" value={f.passport} onChange={set('passport')} /></Field>
           </>
         )}
-        {canAssign && <Field label={t('owner')}><StaffSelect value={f.owner} onChange={set('owner')} allowEmpty /></Field>}
+        {canAssign && <Field label={t('owner')}><StaffSelect value={f.owner} onChange={set('owner')} allowEmpty teamIds={can('customers.manage', 'all') ? undefined : me.user.teamIds || []} meId={me.user.id} /></Field>}
 
         {dups && (
           <div className="field--wide">
@@ -128,6 +128,9 @@ export function CustomerForm({ onClose, onCreated }) {
 
 function AssignBar({ ids, onDone }) {
   const { t } = useI18n();
+  const { can, me } = useAuth();
+  // a team leader moves customers only between the members of their team
+  const teamIds = can('customers.manage', 'all') ? undefined : me.user.teamIds || [];
   const [to, setTo] = useState('');
   const [even, setEven] = useState([]);
   const [mode, setMode] = useState('one');
@@ -144,8 +147,8 @@ function AssignBar({ ids, onDone }) {
         <option value="one">{t('assignSelected')}</option>
         <option value="even">{t('assignEven')}</option>
       </select>
-      {mode === 'one' ? <StaffSelect value={to} onChange={setTo} /> : (
-        <StaffMulti value={even} onChange={setEven} />
+      {mode === 'one' ? <StaffSelect value={to} onChange={setTo} teamIds={teamIds} meId={me.user.id} /> : (
+        <StaffMulti value={even} onChange={setEven} teamIds={teamIds} meId={me.user.id} />
       )}
       <button type="button" className="btn btn--primary" disabled={busy || (mode === 'one' ? !to : even.length < 1)} onClick={() => submit().catch(() => {})}>{t('confirm')}</button>
       <ErrorBox error={error} />
@@ -153,9 +156,10 @@ function AssignBar({ ids, onDone }) {
   );
 }
 
-function StaffMulti({ value, onChange }) {
+function StaffMulti({ value, onChange, teamIds, meId }) {
   const { lang } = useI18n();
-  const staff = useStaff();
+  const all = useStaff() || [];
+  const staff = teamIds ? all.filter((s) => s.id === meId || (s.team && teamIds.includes(String(s.team)))) : all;
   return (
     <select multiple size={4} value={value} onChange={(e) => onChange([...e.target.selectedOptions].map((o) => o.value))}>
       {(staff || []).map((s) => <option key={s.id} value={s.id}>{lang === 'en' && s.nameEn ? s.nameEn : s.name}</option>)}

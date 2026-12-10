@@ -1,5 +1,6 @@
 // "Account" for customers and staff: who is signed in, the language, support, and signing out.
 import Constants from 'expo-constants';
+import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -41,6 +42,17 @@ export function AccountScreen() {
         <Text style={[st.email, { textAlign: start }]}>{u?.email}</Text>
         {!!u?.roleLabel && <Text style={[st.role, { textAlign: start }]}>{t('role')}: {pick(u.roleLabel.ar, u.roleLabel.en)}</Text>}
       </Card>
+
+      {!u?.isStaff && (
+        <Card style={{ paddingVertical: Space.xs, gap: 0 }}>
+          <Item icon="card-outline" label={t('payments')} onPress={() => router.push('/payments')} />
+          <Item icon="id-card-outline" label={t('profile')} onPress={() => router.push('/profile')} />
+          <Item icon="chatbubbles-outline" label={t('complaints')} onPress={() => router.push('/complaints')} />
+          <Item icon="newspaper-outline" label={t('articles')} onPress={() => router.push('/articles')} />
+          <Item icon="shield-checkmark-outline" label={t('verifyTitle')} onPress={() => router.push('/verify')} />
+          <Item icon="call-outline" label={t('contactTitle')} onPress={() => router.push('/contact')} />
+        </Card>
+      )}
 
       <Section title={t('language')}>
         <Row>
