@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { RoleDialog } from './SignInAccounts.jsx';
+import { AddExisting } from './MyTeam.jsx';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useI18n } from '../i18n.jsx';
@@ -189,6 +190,7 @@ export function Teams() {
   const departments = useLoad('/api/v2/departments');
   const [dialog, setDialog] = useState(null);
   const canEdit = can('teams.update', 'all');
+  const canMove = can('teams.assign', 'all');
   const done = () => { setDialog(null); teams.reload(); departments.reload(); };
 
   return (
@@ -216,7 +218,10 @@ export function Teams() {
                       <td>{x.department ? label({ ar: x.department.nameAr, en: x.department.nameEn }) : '—'}</td>
                       <td>{x.leader ? x.leader.name : '—'}</td>
                       <td>{x.members}</td>
-                      <td>{canEdit && <button type="button" className="btn btn--small" onClick={() => setDialog({ kind: 'team', item: x })}>{t('edit')}</button>}</td>
+                      <td className="actions">
+                        {canMove && <button type="button" className="btn btn--small btn--primary" onClick={() => setDialog({ kind: 'members', item: x })}>{t('tm_members')}</button>}
+                        {canEdit && <button type="button" className="btn btn--small" onClick={() => setDialog({ kind: 'team', item: x })}>{t('edit')}</button>}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -237,8 +242,49 @@ export function Teams() {
           ))}
         </Loading>
       </section>
-      {dialog && <OrgForm kind={dialog.kind} item={dialog.item} departments={departments.data?.items || []} onClose={() => setDialog(null)} onSaved={done} />}
+      {dialog && dialog.kind === 'members' && <TeamMembers team={dialog.item} teams={teams.data?.items || []} onClose={() => setDialog(null)} onChanged={teams.reload} />}
+      {dialog && dialog.kind !== 'members' && <OrgForm kind={dialog.kind} item={dialog.item} departments={departments.data?.items || []} onClose={() => setDialog(null)} onSaved={done} />}
     </>
+  );
+}
+
+// Who is in a team: add someone, move them to another team or take them out, all at once
+function TeamMembers({ team, teams, onClose, onChanged }) {
+  const { t, label, en } = useI18n();
+  const list = useLoad(`/api/v2/employees?status=active&team=${team._id}&limit=500`);
+  const [adding, setAdding] = useState(false);
+  const { busy, error, run } = useAction();
+  const changed = () => { list.reload(); onChanged(); };
+  const move = (emp, to) => run(() => api(`/api/v2/employees/${emp._id}`, { method: 'PUT', body: { team: to || null, __v: emp.__v } })).then(changed).catch(() => {});
+  const others = teams.filter((x) => x.active && x._id !== team._id);
+  if (adding) return <AddExisting fixedTeam={team} onClose={() => setAdding(false)} onSent={() => { setAdding(false); changed(); }} />;
+  return (
+    <Modal title={`${t('tm_members')}: ${label({ ar: team.nameAr, en: team.nameEn })}`} onClose={onClose} wide>
+      <div className="stack">
+        <p className="muted" style={{ margin: 0 }}>{t('tm_hint')}</p>
+        {team.active && <div><button type="button" className="btn btn--primary" onClick={() => setAdding(true)}>+ {t('tm_add')}</button></div>}
+        <ErrorBox error={error} />
+        <Loading state={list}>
+          {(d) => (!d.items.length ? <p className="empty">{t('tm_empty')}</p> : (
+            <ul className="pick-list">
+              {d.items.map((e) => (
+                <li key={e._id}>
+                  <span><strong>{e.nameAr}</strong><br /><small className="muted">{e.employeeNo} · {en('role', e.user?.role)}{e.jobTitle ? ` · ${e.jobTitle}` : ''}</small></span>
+                  <span className="row">
+                    <select aria-label={`${t('tm_moveTo')} ${e.nameAr}`} value="" disabled={busy || !others.length} onChange={(ev) => ev.target.value && move(e, ev.target.value)}>
+                      <option value="">{t('tm_moveTo')}</option>
+                      {others.map((x) => <option key={x._id} value={x._id}>{label({ ar: x.nameAr, en: x.nameEn })}</option>)}
+                    </select>
+                    <button type="button" className="btn btn--small btn--ghost" disabled={busy} onClick={() => window.confirm(t('tm_removeConfirm')) && move(e, null)}>{t('tm_remove')}</button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ))}
+        </Loading>
+        <div className="row"><button type="button" className="btn btn--ghost" onClick={onClose}>{t('close')}</button></div>
+      </div>
+    </Modal>
   );
 }
 

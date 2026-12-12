@@ -28,7 +28,7 @@ exports.listSalaries = async (req, res) => {
 exports.setSalary = async (req, res) => {
     const emp = await Employee.findById(req.params.id).select('+salary employeeNo nameAr user');
     if (!emp) throw new HttpError(404, 'Not found.');
-    if (String(emp.user) === String(req.user.id) && req.user.role !== 'super_admin') throw new HttpError(403, 'لا يمكنك تعديل مرتبك. / You cannot change your own salary.', 'SELF_APPROVAL');
+    if (String(emp.user) === String(req.user.id) && !P.isManagement(req.user.role)) throw new HttpError(403, 'لا يمكنك تعديل مرتبك. / You cannot change your own salary.', 'SELF_APPROVAL');
     const basic = num(req.body.basic);
     const currency = str(req.body.currency || 'EGP', 3).toUpperCase();
     if (!(basic >= 0) || !CURRENCIES.test(currency)) throw new HttpError(400, 'اكتب مرتب صحيح والعملة. / Enter a valid salary and currency.');
@@ -52,7 +52,7 @@ exports.createAdvance = async (req, res) => {
     const user = oid(req.body.user);
     const emp = user && (await Employee.findOne({ user, status: 'active' }).select('+salary team nameAr'));
     if (!emp) throw new HttpError(400, 'اختر موظف. / Choose an employee.');
-    if (String(user) === String(req.user.id) && req.user.role !== 'super_admin') throw new HttpError(403, 'لا يمكنك تسجيل سلفة لنفسك. / You cannot record your own advance.', 'SELF_APPROVAL');
+    if (String(user) === String(req.user.id) && !P.isManagement(req.user.role)) throw new HttpError(403, 'لا يمكنك تسجيل سلفة لنفسك. / You cannot record your own advance.', 'SELF_APPROVAL');
     const amount = num(req.body.amount);
     const installments = Math.round(num(req.body.installments));
     const startMonth = monthOf(req.body.startMonth);
@@ -148,7 +148,7 @@ exports.updateLine = async (req, res) => {
     assertVersion(run, req.body.__v);
     const line = run.lines.find((l) => String(l.user) === String(req.params.userId));
     if (!line) throw new HttpError(404, 'Not found.');
-    if (String(line.user) === String(req.user.id) && req.user.role !== 'super_admin') throw new HttpError(403, 'لا يمكنك تعديل سطر مرتبك. / You cannot edit your own line.', 'SELF_APPROVAL');
+    if (String(line.user) === String(req.user.id) && !P.isManagement(req.user.role)) throw new HttpError(403, 'لا يمكنك تعديل سطر مرتبك. / You cannot edit your own line.', 'SELF_APPROVAL');
     const before = { bonus: line.bonus, deduction: line.deduction };
     for (const k of ['bonus', 'deduction']) {
         if (req.body[k] === undefined) continue;

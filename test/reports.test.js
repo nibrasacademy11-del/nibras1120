@@ -23,7 +23,8 @@ test('reports follow the role permissions', () => {
     assert.ok(!ids('employee').includes('revenue_expenses'));
     assert.ok(!ids('employee').includes('employee_performance'));
     assert.ok(!ids('team_leader').includes('team_performance'), 'team leaders get no reports unless the owner opens them');
-    assert.ok(!ids('customer_support').includes('revenue_expenses'));
+    assert.deepEqual(ids('assistant'), ids('super_admin'), 'the general manager reads every report (12 Dec 2026)');
+    assert.ok(!ids('customer_service').includes('revenue_expenses'));
     assert.ok(!ids('admin').includes('audit'), 'an old admin account is an employee now');
     assert.equal(ids('super_admin').length, REPORTS.length);
 });

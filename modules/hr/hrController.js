@@ -234,7 +234,7 @@ exports.updateEmployee = async (req, res) => {
         const deptTeams = (req.user.departmentTeamIds || []).map(String);
         const inDept = scope === 'department' && (!before.team || deptTeams.includes(before.team)) && (!next.team || deptTeams.includes(String(next.team)));
         if (scope !== 'all' && !inDept) throw new HttpError(403, 'نقل الموظفين بين الفرق للمالك والموارد البشرية. / Only the owner and HR move employees between teams.', 'FORBIDDEN');
-        if (String(emp.user._id || emp.user) === String(req.user.id) && req.user.role !== 'super_admin') throw new HttpError(403, 'لا يمكنك نقل نفسك. / You cannot move yourself.', 'SELF_APPROVAL');
+        if (String(emp.user._id || emp.user) === String(req.user.id) && !P.isManagement(req.user.role)) throw new HttpError(403, 'لا يمكنك نقل نفسك. / You cannot move yourself.', 'SELF_APPROVAL');
         if (next.team) {
             const target = await Team.findById(next.team).select('active department');
             if (!target || !target.active) throw new HttpError(400, 'الفريق مش موجود أو موقوف. / The team does not exist or is inactive.');

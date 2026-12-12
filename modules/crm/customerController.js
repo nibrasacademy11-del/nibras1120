@@ -325,11 +325,11 @@ exports.update = async (req, res) => {
     if (generalChanged && !access.canEdit) throw new HttpError(403, 'Forbidden.');
     if (hasAny(input.contact) && !access.canEditSection.contact) throw new HttpError(403, 'ليس لديك صلاحية تعديل بيانات التواصل. / You may not edit contact data.');
     if (hasAny(input.identity) && !access.canEditSection.identity) throw new HttpError(403, 'ليس لديك صلاحية تعديل بيانات الهوية. / You may not edit identity data.');
-    // Once the name is printed on a certificate, only the owner changes it (or the customer, by a request they approve)
+    // Once the name is printed on a certificate, only the owner or the general manager changes it (or the customer, by a request they approve)
     const namesChanging = (input.nameAr && input.nameAr !== customer.nameAr) || (input.nameEn !== undefined && input.nameEn !== (customer.nameEn || ''));
-    if (namesChanging && req.user.role !== 'super_admin'
+    if (namesChanging && !P.isManagement(req.user.role)
         && await require('../../models/Certificate').exists({ customer: customer._id, status: { $in: ['Valid', 'Suspended'] } })) {
-        throw new HttpError(403, 'الاسم مكتوب على شهادات صادرة: يعدّله المالك، أو يطلبه العميل من صفحته. / The name is on issued certificates: the owner changes it, or the customer asks from their profile.', 'NAME_LOCKED');
+        throw new HttpError(403, 'الاسم مكتوب على شهادات صادرة: يعدّله المالك أو المدير العام، أو يطلبه العميل من صفحته. / The name is on issued certificates: the owner changes it, or the customer asks from their profile.', 'NAME_LOCKED');
     }
 
     const keys = data.duplicateKeys({

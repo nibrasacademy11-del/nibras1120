@@ -814,7 +814,7 @@ export function Periods() {
                       <td>{(p.history || []).slice(-1).map((h, i) => <small key={i} className="muted">{h.byName} · {fmtDate(h.at)} · {h.reason}</small>)}</td>
                       <td>
                         {p.status !== 'closed' && can('accounts.approve', 'all') && <button type="button" className="btn btn--small" onClick={() => setDialog({ key: p.key, status: 'closed' })}>{t('closePeriod')}</button>}
-                        {p.status === 'closed' && me.user.role === 'super_admin' && <button type="button" className="btn btn--small" onClick={() => setDialog({ key: p.key, status: 'open' })}>{t('reopenPeriod')}</button>}
+                        {p.status === 'closed' && ['super_admin', 'assistant'].includes(me.user.role) && <button type="button" className="btn btn--small" onClick={() => setDialog({ key: p.key, status: 'open' })}>{t('reopenPeriod')}</button>}
                       </td>
                     </tr>
                   ))}

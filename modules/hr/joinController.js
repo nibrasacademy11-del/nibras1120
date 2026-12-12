@@ -2,6 +2,8 @@
 // The leader searches those people by name or phone while typing, sends a request, and the
 // employee accepts or rejects it from the portal. Nothing moves until the employee accepts, and
 // the server checks everything again at that moment (still in no team, the team still active).
+// (12 Dec 2026) Whoever may move employees everywhere (teams.assign: the owner and the general
+// manager) adds or moves anyone at once, from another team too, with no request to accept.
 const mongoose = require('mongoose');
 const JoinRequest = require('../../models/TeamJoinRequest');
 const Team = require('../../models/Team');
@@ -25,6 +27,21 @@ async function addableTeams(req) {
     return [];
 }
 
+// Moves people at once, between any teams
+const movesDirectly = (req) => P.scopeFor(req.user.grants, 'teams.assign') === 'all';
+
+// Puts an employee in a team: the file's history, their customers and enrollments, and any open request
+async function placeInTeam(emp, team, by, reason) {
+    const now = new Date();
+    const openRow = emp.history.find((h) => !h.to);
+    if (openRow) openRow.to = now;
+    emp.history.push({ team: team._id, department: team.department || emp.department || null, jobTitle: emp.jobTitle, from: now, by, reason });
+    emp.team = team._id;
+    if (team.department) emp.department = team.department;
+    await emp.save();
+    await require('../../lib/teams').moveRecordsToTeam(emp.user._id || emp.user, team._id);
+}
+
 // Requests past their date stop being open
 async function expireOld() {
     await JoinRequest.updateMany({ status: 'pending', expiresAt: { $lt: new Date() } }, { $set: { status: 'expired', decidedAt: new Date() } });
@@ -33,8 +50,10 @@ exports.expireOld = expireOld;
 
 // The staff who are in no team, as long as they may be added by a team leader: active, signed in
 // as staff, not an owner, and not the one asking
-async function teamless(req) {
-    const emps = await Employee.find({ status: 'active', team: null }).select('user employeeNo nameAr nameEn jobTitle phone').populate('user', 'role status').lean();
+// (people who move employees directly find everyone, with the team they are in now)
+async function candidates(req) {
+    const filter = { status: 'active', ...(movesDirectly(req) ? {} : { team: null }) };
+    const emps = await Employee.find(filter).select('user employeeNo nameAr nameEn jobTitle phone team').populate('user', 'role status').populate('team', 'nameAr').lean();
     return emps.filter((e) => e.user && e.user.status === 'active' && P.isStaffRole(e.user.role) && e.user.role !== 'super_admin' && String(e.user._id) !== String(req.user.id));
 }
 
@@ -45,7 +64,7 @@ exports.available = async (req, res) => {
     const q = str(req.query.q, 60);
     if (F.normText(q).replace(/\s/g, '').length < 2) return res.json({ items: [] });
     await expireOld();
-    const people = await teamless(req);
+    const people = await candidates(req);
     const open = await JoinRequest.find({ status: 'pending', employee: { $in: people.map((e) => e._id) } }).populate('team', 'nameAr').lean();
     const ranked = people.map((e) => {
         const qText = F.normText(q);
@@ -59,6 +78,7 @@ exports.available = async (req, res) => {
         return { e, score };
     }).filter((r) => r.score >= 55).sort((a, b) => b.score - a.score).slice(0, 15);
     res.json({
+        direct: movesDirectly(req),
         items: ranked.map(({ e, score }) => {
             const req0 = open.find((o) => String(o.employee) === String(e._id));
             const digits = F.digitsOf(e.phone);
@@ -67,6 +87,7 @@ exports.available = async (req, res) => {
                 // the last digits only: enough to tell two people apart, not their number
                 phoneEnd: digits.length >= 4 ? digits.slice(-3) : '',
                 close: score < 75,
+                team: e.team ? { _id: e.team._id, nameAr: e.team.nameAr } : null,
                 pending: req0 ? { team: req0.team ? req0.team.nameAr : '' } : null
             };
         })
@@ -78,11 +99,21 @@ exports.create = async (req, res) => {
     const wanted = oid(req.body.team);
     const team = wanted ? teams.find((t) => String(t._id) === String(wanted)) : teams.length === 1 ? teams[0] : null;
     if (!team) throw new HttpError(403, 'مش مسموحلك تضيف لفريق ده. / You may not add people to this team.', 'FORBIDDEN');
-    const emp = await Employee.findById(oid(req.body.employee)).select('user employeeNo nameAr team status').populate('user', 'role status');
+    const emp = await Employee.findById(oid(req.body.employee)).select('user employeeNo nameAr jobTitle team department history status').populate('user', 'role status');
     if (!emp || emp.status !== 'active' || !emp.user || emp.user.status !== 'active' || !P.isStaffRole(emp.user.role) || emp.user.role === 'super_admin') {
         throw new HttpError(404, 'الموظف مش موجود. / Employee not found.');
     }
     if (String(emp.user._id) === String(req.user.id)) throw new HttpError(400, 'Forbidden.');
+    if (movesDirectly(req)) {
+        const from = emp.team ? String(emp.team) : null;
+        if (from === String(team._id)) throw new HttpError(409, 'الموظف ده في الفريق ده بالفعل. / This employee is already in this team.', 'SAME_TEAM');
+        await placeInTeam(emp, team, req.user.id, str(req.body.note, 300) || 'added to the team');
+        await JoinRequest.updateMany({ employee: emp._id, status: 'pending' }, { $set: { status: 'void', decidedAt: new Date() } });
+        await audit.record(req, { action: 'employee.moved', resource: 'employees', resourceId: emp._id, summary: `Employee ${emp.employeeNo}`, changes: { team: { from, to: String(team._id) } } });
+        await notify(emp.user._id, { type: 'team.moved', titleAr: `اتنقلت لفريق ${team.nameAr}`, titleEn: `You moved to the team ${team.nameAr}`, link: '/', dedupeKey: `moved:${emp._id}:${Date.now()}` });
+        if (team.leader && String(team.leader) !== String(emp.user._id)) await notify(team.leader, { type: 'team.member_added', titleAr: `${emp.nameAr} انضم لفريقك`, titleEn: `${emp.nameAr} joined your team`, link: '/my-team', dedupeKey: `moved-in:${emp._id}:${Date.now()}` });
+        return res.status(201).json({ moved: true, employee: emp._id, team: team._id });
+    }
     if (emp.team) throw new HttpError(409, 'الموظف ده في فريق بالفعل. نقله بين الفرق بيكون من المالك أو الموارد البشرية. / This employee is already in a team.', 'IN_A_TEAM');
     await expireOld();
     const open = await JoinRequest.findOne({ employee: emp._id, status: 'pending' }).populate('team', 'nameAr').lean();
@@ -143,13 +174,7 @@ async function answer(req, accept) {
             throw new HttpError(409, 'إنت في فريق بالفعل. / You are already in a team.', 'IN_A_TEAM');
         }
         const now = new Date();
-        const openRow = emp.history.find((h) => !h.to);
-        if (openRow) openRow.to = now;
-        emp.history.push({ team: team._id, department: team.department || emp.department || null, jobTitle: emp.jobTitle, from: now, by: jr.invitedBy, reason: 'join request accepted' });
-        emp.team = team._id;
-        if (team.department) emp.department = team.department;
-        await emp.save();
-        await require('../../lib/teams').moveRecordsToTeam(emp.user, team._id);
+        await placeInTeam(emp, team, jr.invitedBy, 'join request accepted');
         // any other open request for this person ends here
         await JoinRequest.updateMany({ employee: emp._id, status: 'pending', _id: { $ne: jr._id } }, { $set: { status: 'void', decidedAt: now } });
     }

@@ -34,6 +34,8 @@ exports.updateRole = async (req, res) => {
     const role = req.params.role;
     if (!P.ROLES.includes(role)) throw new HttpError(404, 'Not found.');
     if (role === 'super_admin') throw new HttpError(400, 'صلاحيات مدير النظام ثابتة. / Super admin permissions are fixed.');
+    // nobody but an owner changes their own role's permissions
+    if (role === P.normalizeRole(req.user.role) && req.user.role !== 'super_admin') throw new HttpError(403, 'صلاحيات دورك يعدّلها المالك. / The owner changes the permissions of your own role.', 'SELF_APPROVAL');
     const reason = String(req.body.reason || '').trim();
     if (!reason) throw new HttpError(400, 'سبب التعديل مطلوب. / A reason is required.', 'REASON_REQUIRED');
 

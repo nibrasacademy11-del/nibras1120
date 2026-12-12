@@ -40,7 +40,7 @@ async function amountFor(currency, raw) {
 }
 
 async function notifyApprovers(message) {
-    const users = await User.find({ role: 'super_admin', status: 'active' }).select('_id').lean();
+    const users = await User.find({ role: { $in: P.MANAGEMENT_ROLES }, status: 'active' }).select('_id').lean();
     for (const u of users) await notify(u._id, message);
 }
 
@@ -432,7 +432,7 @@ exports.decideApproval = async (req, res) => {
     const a = await F.Approval.findById(req.params.id);
     if (!a) throw new HttpError(404, 'Not found.');
     if (a.status !== 'pending') throw new HttpError(400, 'تم البت في هذا الطلب. / Already decided.');
-    if (String(a.requestedBy) === req.user.id && req.user.role !== 'super_admin') {
+    if (String(a.requestedBy) === req.user.id && !P.isManagement(req.user.role)) {
         throw new HttpError(403, 'لا يمكنك اعتماد طلب قدمته بنفسك. / You cannot approve your own request.', 'SELF_APPROVAL');
     }
     assertVersion(a, req.body.__v);

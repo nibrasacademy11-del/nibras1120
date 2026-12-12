@@ -421,7 +421,7 @@ exports.transition = async (req, res) => {
 };
 
 async function notifyAdmins(message) {
-    const admins = await User.find({ role: 'super_admin', status: 'active' }).select('_id').lean();
+    const admins = await User.find({ role: { $in: P.MANAGEMENT_ROLES }, status: 'active' }).select('_id').lean();
     for (const a of admins) await notify(a._id, message);
 }
 

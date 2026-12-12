@@ -153,31 +153,34 @@ function JoinRequests({ items, onChange }) {
   );
 }
 
-// Add someone already on the staff and in no team: search while typing, pick, send a request
-function AddExisting({ onClose, onSent }) {
+// Add someone already on the staff: search while typing and pick. A team leader sends a request to
+// someone in no team; the owner and the general manager add or move anyone at once.
+export function AddExisting({ onClose, onSent, fixedTeam }) {
   const { t } = useI18n();
+  const { can } = useAuth();
+  const direct = can('teams.assign', 'all');
   const teams = useLoad('/api/v2/team-invitations/teams');
-  const [team, setTeam] = useState('');
+  const [team, setTeam] = useState(fixedTeam ? fixedTeam._id : '');
   const search = useLiveSearch((q) => `/api/v2/team-join-requests/available?q=${encodeURIComponent(q)}`);
   const { busy, error, run } = useAction();
   const send = (p) => run(async () => { await api('/api/v2/team-join-requests', { method: 'POST', body: { employee: p.employee, team: team || undefined } }); onSent(); });
   const many = teams.data && teams.data.items.length > 1;
   return (
-    <Modal title={t('jr_add')} onClose={onClose}>
+    <Modal title={fixedTeam ? `${t('tm_add')}: ${fixedTeam.nameAr}` : t('jr_add')} onClose={onClose}>
       <div className="stack">
-        <p className="muted" style={{ margin: 0 }}>{t('jr_hint')}</p>
-        <Loading state={teams}>
+        <p className="muted" style={{ margin: 0 }}>{t(direct ? 'tm_addHint' : 'jr_hint')}</p>
+        {!fixedTeam && <Loading state={teams}>
           {(d) => (d.items.length > 1 ? (
             <Field label={t('mt_team')}><select required value={team} onChange={(e) => setTeam(e.target.value)}><option value="">—</option>{d.items.map((x) => <option key={x._id} value={x._id}>{x.nameAr}</option>)}</select></Field>
           ) : d.items.length === 1 ? <p style={{ margin: 0 }}><strong>{t('mt_team')}:</strong> {d.items[0].nameAr}</p> : <p className="alert alert--warn">{t('mt_noTeamToInvite')}</p>)}
-        </Loading>
+        </Loading>}
         <label className="smart-search__box">
           <span className="smart-search__icon" aria-hidden="true">⌕</span>
           <input type="search" autoFocus autoComplete="off" value={search.q} onChange={(e) => search.setQ(e.target.value)} placeholder={t('jr_placeholder')} />
         </label>
         {search.loading && <small className="muted">{t('loading')}</small>}
         {search.error && <div className="alert alert--error">{search.error}</div>}
-        {search.items && !search.loading && !search.items.length && <p className="muted" style={{ margin: 0 }}>{t('jr_noMatch')}</p>}
+        {search.items && !search.loading && !search.items.length && <p className="muted" style={{ margin: 0 }}>{t(direct ? 'tm_noMatch' : 'jr_noMatch')}</p>}
         {search.items && search.items.length > 0 && (
           <ul className="pick-list">
             {search.items.map((p) => (
@@ -185,9 +188,10 @@ function AddExisting({ onClose, onSent }) {
                 <span>
                   <strong>{p.name}</strong> {p.close && <Pill tone="gold">{t('ss_close')}</Pill>}<br />
                   <small className="muted">{p.employeeNo}{p.jobTitle ? ` · ${p.jobTitle}` : ''}{p.phoneEnd ? <> · <span dir="ltr">…{p.phoneEnd}</span></> : null}</small>
+                  {direct && <><br /><small className="muted">{p.team ? `${t('tm_now')} ${p.team.nameAr}` : t('tm_noTeam')}</small></>}
                   {p.pending && <><br /><small className="muted">{t('jr_hasOpen')} {p.pending.team}</small></>}
                 </span>
-                <button type="button" className="btn btn--small btn--primary" disabled={busy || !!p.pending || (many && !team)} onClick={() => send(p).catch(() => {})}>{t('jr_send')}</button>
+                <button type="button" className="btn btn--small btn--primary" disabled={busy || (!direct && !!p.pending) || (many && !team) || (!!p.team && p.team._id === team)} onClick={() => send(p).catch(() => {})}>{direct ? (p.team ? (p.team._id === team ? t('tm_here') : t('tm_moveHere')) : t('tm_addHere')) : t('jr_send')}</button>
               </li>
             ))}
           </ul>

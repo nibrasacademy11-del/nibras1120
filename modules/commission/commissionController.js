@@ -175,8 +175,8 @@ exports.approve = async (req, res) => {
         filter.period = String(req.body.period);
         if (oid(req.body.beneficiary)) filter.beneficiary = oid(req.body.beneficiary);
     }
-    // Nobody approves their own commission, except the super admin
-    if (req.user.role !== 'super_admin') filter.beneficiary = filter.beneficiary && String(filter.beneficiary) === req.user.id ? null : (filter.beneficiary || { $ne: oid(req.user.id) });
+    // Nobody approves their own commission, except the owner and the general manager
+    if (!P.isManagement(req.user.role)) filter.beneficiary = filter.beneficiary && String(filter.beneficiary) === req.user.id ? null : (filter.beneficiary || { $ne: oid(req.user.id) });
     if (filter.beneficiary === null) throw new HttpError(403, 'لا يمكنك اعتماد عمولتك. / You cannot approve your own commission.', 'SELF_APPROVAL');
     const r = await C.CommissionLine.updateMany(filter, { $set: { status: 'approved', approvedBy: req.user.id, approvedAt: new Date() } });
     await audit.record(req, { action: 'commission.approved', resource: 'commissions', summary: `${r.modifiedCount} lines approved`, meta: { period: filter.period, beneficiary: filter.beneficiary && String(filter.beneficiary) } });
@@ -229,7 +229,7 @@ exports.listPayouts = async (req, res) => {
 exports.createPayout = async (req, res) => {
     const beneficiary = oid(req.body.beneficiary);
     if (!beneficiary) throw new HttpError(400, 'اختر الموظف. / Choose the employee.');
-    if (String(beneficiary) === req.user.id && req.user.role !== 'super_admin') throw new HttpError(403, 'لا يمكنك صرف عمولتك. / You cannot pay out your own commission.', 'SELF_APPROVAL');
+    if (String(beneficiary) === req.user.id && !P.isManagement(req.user.role)) throw new HttpError(403, 'لا يمكنك صرف عمولتك. / You cannot pay out your own commission.', 'SELF_APPROVAL');
     const account = await F.FinanceAccount.findById(oid(req.body.account));
     if (!account || !account.active) throw new HttpError(400, 'اختر الحساب. / Choose the account.');
     const paidAt = L.checkDate(req.body.paidAt);

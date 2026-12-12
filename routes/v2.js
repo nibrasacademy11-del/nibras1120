@@ -1,3 +1,4 @@
+const P = require('../lib/permissions');
 const express = require('express');
 const multer = require('multer');
 const router = express.Router();
@@ -441,7 +442,7 @@ router.post('/payroll/runs/:id/approve', validId(), all('payroll.approve'), hand
 router.delete('/payroll/runs/:id', validId(), all('payroll.archive'), handle(payroll.deleteRun));
 
 // ---- the owner's analytics (owner only) ----
-router.get('/insights', (req, res, next) => (req.user.role === 'super_admin' || req.user.role === 'assistant' ? next() : res.status(403).json({ message: 'ليس لديك صلاحية لهذا الإجراء. / You do not have permission for this action.', code: 'FORBIDDEN' })), handle(insights.overview));
+router.get('/insights', (req, res, next) => (req.user.role === 'super_admin' ? next() : res.status(403).json({ message: 'ليس لديك صلاحية لهذا الإجراء. / You do not have permission for this action.', code: 'FORBIDDEN' })), handle(insights.overview));
 
 // ---- monthly performance reviews ----
 router.get('/performance/mine', can('reviews.view'), handle(reviews.mine));
@@ -456,7 +457,7 @@ router.post('/performance/:id/submit', validId(), can('reviews.update', 'team'),
 router.post('/performance/:id/acknowledge', validId(), can('reviews.view'), handle(reviews.acknowledge));
 
 // ---- system health ----
-router.get('/system/health', (req, res, next) => (req.user.role === 'super_admin' ? next() : res.status(403).json({ message: 'Forbidden.' })), handle(system.health));
+router.get('/system/health', (req, res, next) => (P.isManagement(req.user.role) ? next() : res.status(403).json({ message: 'Forbidden.' })), handle(system.health));
 router.post('/client-errors', rateLimit({ windowMs: 60 * 1000, max: 20, message: tooMany, keyBy: 'user' }), handle(system.clientError));
 
 // ---- tasks and follow-ups ----

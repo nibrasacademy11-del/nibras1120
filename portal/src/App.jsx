@@ -96,7 +96,7 @@ export default function App() {
         <Route path="/my-payments" element={<MyPayments />} />
         <Route path="/my-certificates" element={<MyCertificates />} />
         <Route path="/my-complaints" element={<MyComplaints />} />
-        <Route path="/system" element={me.user.role === 'super_admin' ? <SystemHealth /> : <div className="card empty">{t('forbidden')}</div>} />
+        <Route path="/system" element={['super_admin', 'assistant'].includes(me.user.role) ? <SystemHealth /> : <div className="card empty">{t('forbidden')}</div>} />
         <Route path="/attend" element={<Attend />} />
         <Route path="/attend/pair" element={<PairDevice />} />
         <Route path="/attendance" element={<Guard permission="attendance.view"><Attendance /></Guard>} />
@@ -136,7 +136,7 @@ export default function App() {
         <Route path="/customers" element={<Guard permission="customers.view"><Customers /></Guard>} />
         <Route path="/requests" element={<Guard permission="access_requests.view"><Requests /></Guard>} />
         <Route path="/customer-accounts" element={<Guard permission="customer_accounts.view" minScope="all"><CustomerAccounts /></Guard>} />
-        <Route path="/print-samples" element={me.user.role === 'super_admin' ? <PrintSamples /> : <div className="card empty">{t('forbidden')}</div>} />
+        <Route path="/print-samples" element={['super_admin', 'assistant'].includes(me.user.role) ? <PrintSamples /> : <div className="card empty">{t('forbidden')}</div>} />
         <Route path="/leads" element={<Guard permission="customers.view"><Leads /></Guard>} />
         <Route path="/website" element={zone === 'staff' && urls.cms
           ? <ElsewhereCard text={t('cmsMoved')} href={`${urls.cms || ''}/portal/website`} label={t('openCms')} />

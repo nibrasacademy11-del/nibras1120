@@ -565,6 +565,9 @@ exports.deleteUser = async (req, res) => {
             await audit.record(req, { action: 'security.primary_owner_change_refused', resource: 'users', resourceId: target._id, summary: 'Refused deleting the primary owner account' });
             return res.status(403).json({ message: owner.MESSAGE, code: 'PRIMARY_OWNER' });
         }
+        if (ADMIN_ROLES.includes(normalizeRole(target.role)) && req.user.role !== 'super_admin') {
+            return res.status(403).json({ message: 'فقط مدير النظام يمكنه حذف حساب مدير.' });
+        }
         // Accounts with history in the management system are never deleted (their records point to them)
         const Employee = require('../models/Employee');
         const Customer = require('../models/Customer');
@@ -579,9 +582,6 @@ exports.deleteUser = async (req, res) => {
             const used = (await Enrollment.exists({ customer: file._id })) || (await Payment.exists({ customer: file._id })) || (await Certificate.exists({ $or: [{ customer: file._id }, { userId: target._id }] }));
             if (used) return res.status(400).json({ message: `للعميل ${file.customerNo} تسجيلات أو مدفوعات أو شهادات؛ لا يمكن حذف حسابه. يمكن أرشفة ملفه من نظام الإدارة.` });
             await Customer.updateOne({ _id: file._id }, { $set: { user: null } });
-        }
-        if (ADMIN_ROLES.includes(normalizeRole(target.role)) && req.user.role !== 'super_admin') {
-            return res.status(403).json({ message: 'فقط مدير النظام يمكنه حذف حساب مدير.' });
         }
         await User.deleteOne({ _id: target._id });
         await sessions.revokeAllSessions(target._id, { reason: 'account_deleted' });

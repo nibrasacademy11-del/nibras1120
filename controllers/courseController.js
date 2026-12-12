@@ -1,5 +1,6 @@
 const Course = require('../models/Course');
 const mongoose = require('mongoose');
+const P = require('../lib/permissions');
 const specialties = require('../assets/js/specialties');
 
 const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -79,7 +80,7 @@ function saveError(res, error, fallback) {
 exports.getAllCourses = async (req, res) => {
     try {
         const { type, specialty, status, search, featured, ids, limit, page } = req.query;
-        const isAdmin = !!req.user && req.user.role === 'super_admin';
+        const isAdmin = !!req.user && P.isManagement(req.user.role);
         const query = {};
 
         // The cart and checkout ask for the programs they hold, to show current prices
@@ -166,7 +167,7 @@ exports.getCourseById = async (req, res) => {
             course = await Course.findOne({ slug: identifier });
         }
 
-        const isAdmin = !!req.user && req.user.role === 'super_admin';
+        const isAdmin = !!req.user && P.isManagement(req.user.role);
         if (!course || (course.status === 'hidden' && !isAdmin)) {
             return res.status(404).json({ message: 'Program not found.' });
         }

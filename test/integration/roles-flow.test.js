@@ -78,23 +78,48 @@ test('roles flow', { skip }, async (t) => {
         const O = await login(owner);
         const A = await login(assistant);
 
-        await t.test('the assistant: the owner dashboard without money, no finance figures or reports', async () => {
-            const me = (await A('GET', '/api/auth/me')).data;
-            assert.ok(me);
-            const ins = await A('GET', '/api/v2/insights');
-            assert.equal(ins.status, 200);
-            assert.equal(ins.data.money, null, 'no money figures');
-            assert.equal(ins.data.attention.payments, undefined);
-            assert.ok(ins.data.sales && ins.data.learning, 'the rest is there');
-            assert.ok((await O('GET', '/api/v2/insights')).data.money, 'the owner sees the money');
-            for (const url of ['/api/v2/finance/today', '/api/v2/finance/receivables', '/api/v2/finance/summary', '/api/v2/audit', '/api/v2/settings']) {
-                assert.equal((await A('GET', url)).status, 403, url);
+        await t.test('the general manager: everything of the owner except the home page totals and charts (12 Dec 2026)', async () => {
+            assert.equal((await A('GET', '/api/v2/insights')).status, 403, 'the totals and the charts are the owner\'s');
+            assert.ok((await O('GET', '/api/v2/insights')).data.money, 'the owner sees them');
+            const home = (await A('GET', '/api/v2/dashboard')).data;
+            assert.equal(home.academy, undefined, 'no totals on the home page');
+            assert.equal(typeof home.attention.payments, 'number', 'what waits for a decision');
+            for (const url of ['/api/v2/finance/today', '/api/v2/finance/receivables', '/api/v2/finance/summary', '/api/v2/audit', '/api/v2/settings', '/api/v2/roles', '/api/v2/payroll/runs', '/api/v2/system/health', '/api/auth/users']) {
+                assert.equal((await A('GET', url)).status, 200, url);
             }
-            const ids = (await A('GET', '/api/v2/reports')).data.items.map((r) => r.id);
-            for (const id of ['payments', 'installments', 'program_profit', 'revenue_expenses', 'commissions', 'audit']) assert.ok(!ids.includes(id), id);
-            for (const id of ['customers', 'enrollments', 'certificates', 'complaints']) assert.ok(ids.includes(id), id);
-            assert.equal((await A('GET', '/api/v2/reports/payments')).status, 403);
+            const ids = async (c) => (await c('GET', '/api/v2/reports')).data.items.map((r) => r.id);
+            assert.deepEqual(await ids(A), await ids(O), 'the same reports');
             assert.equal((await A('GET', `/api/v2/customers/${cust._id}`)).data.item.access, 'full', 'every customer, in full');
+            assert.equal((await A('PUT', '/api/v2/roles/assistant', { grants: {}, reason: 'x' })).data.code, 'SELF_APPROVAL', 'the owner decides for the manager role');
+            assert.equal((await A('DELETE', `/api/auth/users/${owner._id}`)).status, 403, 'never an owner account');
+            assert.equal((await A('PUT', `/api/auth/users/${owner._id}`, { name: 'x' })).status, 403);
+        });
+
+        await t.test('the general manager adds to teams and moves between them at once; the customers follow', async () => {
+            const team2 = await Team.create({ nameAr: `فريق تاني ${tag}` });
+            const emp = await Employee.create({ user: emp1._id, employeeNo: `EMP-T${tag}`, nameAr: `منقول ${tag}`, status: 'active' });
+            const found = (await A('GET', `/api/v2/team-join-requests/available?q=${encodeURIComponent(`منقول ${tag}`)}`)).data;
+            assert.equal(found.direct, true);
+            assert.ok(found.items.some((i) => String(i.employee) === String(emp._id)));
+            const add = await A('POST', '/api/v2/team-join-requests', { employee: emp._id, team: team._id });
+            assert.equal(add.status, 201, JSON.stringify(add.data));
+            assert.equal(String((await Employee.findById(emp._id)).team), String(team._id), 'in the team with no request to accept');
+            // already in a team: found with their team, and moved to another one
+            const again = (await A('GET', `/api/v2/team-join-requests/available?q=${encodeURIComponent(`منقول ${tag}`)}`)).data;
+            assert.equal(String(again.items.find((i) => String(i.employee) === String(emp._id)).team._id), String(team._id));
+            assert.equal((await A('POST', '/api/v2/team-join-requests', { employee: emp._id, team: team._id })).data.code, 'SAME_TEAM');
+            assert.equal((await A('POST', '/api/v2/team-join-requests', { employee: emp._id, team: team2._id })).status, 201);
+            assert.equal(String((await Customer.findById(cust._id)).team), String(team2._id), 'the customers go along');
+            const now = await Employee.findById(emp._id);
+            assert.equal(now.history.filter((h) => !h.to).length, 1);
+            // and back, then out, from the team's members
+            const back = await A('PUT', `/api/v2/employees/${emp._id}`, { team: team._id, __v: now.__v });
+            assert.equal(back.status, 200, JSON.stringify(back.data));
+            // a team leader still sends requests, only to people in no team
+            const L = await login(leader);
+            assert.equal((await L('POST', '/api/v2/team-join-requests', { employee: emp._id })).data.code, 'IN_A_TEAM');
+            await Employee.deleteOne({ _id: emp._id });
+            await Customer.updateOne({ _id: cust._id }, { $set: { team: team._id } });
         });
 
         await t.test('anyone\'s role from the sign-in accounts page; the employee file follows', async () => {

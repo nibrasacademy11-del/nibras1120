@@ -67,7 +67,11 @@ exports.dashboard = async (req, res) => {
         out.team = { customers: counts, members, byOwner };
     }
 
-    if (custScope === 'all') {
+    // The general manager does everything the owner does but does not see the academy's totals and
+    // charts on the home page (12 Dec 2026): only what waits for a decision
+    if (P.normalizeRole(me.role) === 'assistant') {
+        out.attention = await require('../reports/insightsController').attention();
+    } else if (custScope === 'all') {
         const [counts, newThisMonth, unassigned, bySource, byCountry] = await Promise.all([
             statusCounts({}),
             Customer.countDocuments({ registeredAt: { $gte: startOfMonth() }, status: { $ne: 'merged' } }),

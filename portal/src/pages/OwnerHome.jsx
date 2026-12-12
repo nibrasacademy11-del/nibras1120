@@ -118,10 +118,10 @@ function ChartCard({ title, hint, children, table, wide }) {
   );
 }
 
-function Attention({ a }) {
+export function Attention({ a }) {
   const { t } = useI18n();
   const items = [
-    // money waiting for a decision: the owner only (the assistant's data comes without it)
+    // money waiting for a decision: only with the money permissions
     ...(a.payments === undefined ? [] : [['/approvals', 'oh_att_payments', a.payments + a.approvals + a.refunds, 'hot']]),
     ['/tasks', 'oh_att_tasks', a.tasksOverdue, 'warm'],
     ['/complaints', 'oh_att_complaints', a.complaintsOpen, 'warm'],

@@ -32,16 +32,14 @@ test('four staff accounts and the customer; old roles read as their replacement 
     assert.equal(P.effectiveGrants('admin')['payments.approve'], undefined, 'an old admin account gets no admin rights');
 });
 
-test('the assistant does everything except the money, the audit log, roles and settings', () => {
+test('the general manager holds every permission of the owner (12 Dec 2026), and is not an owner', () => {
     const g = P.effectiveGrants('assistant');
-    for (const k of ['customers.update', 'customer_identity.view', 'enrollments.approve', 'certificates.approve', 'employees.update', 'website.manage', 'users.manage', 'reports.view']) assert.equal(g[k], 'all', k);
-    assert.equal(g['payments.view'], 'all', 'the payments of a customer, to record and follow them');
-    for (const k of ['accounts.view', 'expenses.view', 'currencies.view', 'payments.approve', 'audit.view', 'roles.manage', 'settings.manage']) assert.equal(g[k], undefined, k);
-    assert.equal(g['payroll.view'], 'own');
-    assert.equal(g['commissions.view'], 'own');
-    assert.equal(P.seesMoney(g), false);
-    assert.equal(P.seesMoney(P.effectiveGrants('super_admin')), true);
-    assert.equal(P.roleLevel('assistant'), 'owner', 'the owner dashboard, without the money');
+    assert.deepEqual(g, P.effectiveGrants('super_admin'));
+    assert.equal(P.seesMoney(g), true);
+    assert.equal(P.isManagement('assistant'), true);
+    assert.equal(P.isManagement('team_leader'), false);
+    assert.equal(P.isAdminRole('assistant'), false, 'owner accounts stay with the owners');
+    assert.equal(P.roleLevel('assistant'), 'owner');
 });
 
 test('employees and team leaders work on their own customers; a search shows a name and asks for the rest', () => {

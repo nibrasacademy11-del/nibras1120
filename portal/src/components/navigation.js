@@ -15,6 +15,9 @@ const FOLLOW_UP = { to: '/tasks', key: 'nv_followUp', icon: '✓', tabs: [T('/ta
 const LEARNING = { to: '/programs', key: 'nv_learning', icon: '▤', tabs: [T('/programs', 'nv_programsAll'), T('/enrollments', 'enrollmentsNav'), T('/certificates', 'certificatesNav')], also: ['/groups', '/group-certificates'] };
 const MONEY = { to: '/finance', key: 'nv_money', icon: '¤', tabs: [T('/finance', 'fhTitle'), T('/commissions', 'commissionsNav')] };
 
+const TEAM = { to: '/employees', key: 'nv_team', icon: '▦', tabs: [T('/employees', 'employees'), T('/teams', 'teams'), T('/attendance', 'attendanceNav'), T('/leaves', 'leavesNav'), T('/payroll', 'payrollNav'), T('/performance', 'reviewsNav'), T('/my-team', 'mt_invitations')] };
+const SETTINGS = { to: '/settings', key: 'nv_settings', icon: '⚙', tabs: [T('/settings', 'settings'), T('/website', 'websiteNav'), T('/user-accounts', 'userAccountsNav'), T('/audit', 'audit')] };
+
 // a staff member's own things: their file, entitlements, review and account security
 const mine = (extra = []) => ({ to: '/my-profile', key: 'nv_mine', icon: '☺', tabs: [T('/my-profile', 'mp_title'), ...extra, T('/security', 'security')] });
 
@@ -26,19 +29,20 @@ export const MENUS = {
     FOLLOW_UP,
     LEARNING,
     MONEY,
-    { to: '/employees', key: 'nv_team', icon: '▦', tabs: [T('/employees', 'employees'), T('/teams', 'teams'), T('/attendance', 'attendanceNav'), T('/leaves', 'leavesNav'), T('/payroll', 'payrollNav'), T('/performance', 'reviewsNav'), T('/my-team', 'mt_invitations')] },
-    { to: '/settings', key: 'nv_settings', icon: '⚙', tabs: [T('/settings', 'settings'), T('/website', 'websiteNav'), T('/user-accounts', 'userAccountsNav'), T('/audit', 'audit')] },
+    TEAM,
+    SETTINGS,
     // (9 Dec 2026) the owner's own page too: WhatsApp number, official mailbox, personal link
     mine()
   ],
-  // The assistant: the owner's work without the money (no accounts, commissions, payroll, audit, settings)
+  // The general manager: every page of the owner (12 Dec 2026); only the home page differs
   assistant: [
     HOME,
     CUSTOMERS,
     FOLLOW_UP,
     LEARNING,
-    { to: '/employees', key: 'nv_team', icon: '▦', tabs: [T('/employees', 'employees'), T('/teams', 'teams'), T('/attendance', 'attendanceNav'), T('/leaves', 'leavesNav'), T('/performance', 'reviewsNav'), T('/my-team', 'mt_invitations')] },
-    { to: '/website', key: 'nv_site', icon: '◍', tabs: [T('/website', 'websiteNav'), T('/user-accounts', 'userAccountsNav')] },
+    MONEY,
+    TEAM,
+    SETTINGS,
     mine([T('/my-payslips', 'myPayslipsNav')])
   ],
   // Customer service (8 Dec 2026): every customer file, certificates, payment statements and price quotes

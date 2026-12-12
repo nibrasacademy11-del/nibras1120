@@ -2,7 +2,7 @@ const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const Session = require('../models/Session');
-const { normalizeRole, isStaffRole, isAdminRole, scopeFor, hasScope, withExtras } = require('../lib/permissions');
+const { normalizeRole, isStaffRole, isManagement, scopeFor, hasScope, withExtras } = require('../lib/permissions');
 const policyStore = require('../lib/policyStore');
 const { teamIdsFor, departmentTeamIdsFor } = require('../lib/teams');
 const zones = require('../lib/zones');
@@ -120,13 +120,13 @@ const attachUser = async (req, res, next) => {
 
 // Runs after authRequired, which already loaded the current role from the database
 const adminRequired = (req, res, next) => {
-    if (!req.user || !isAdminRole(req.user.role)) {
+    if (!req.user || !isManagement(req.user.role)) {
         return res.status(403).json({ message: 'Forbidden.' });
     }
     next();
 };
 
-const isAdmin = (req) => !!req.user && isAdminRole(req.user.role);
+const isAdmin = (req) => !!req.user && isManagement(req.user.role);
 
 // Runs after authRequired. Puts the granted scope on req.scope for the handler to filter by.
 function requirePermission(permission, minScope = 'own') {

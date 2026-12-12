@@ -5,6 +5,7 @@ import { api } from '../api.js';
 import { ErrorBox, Loading, Pill, useAction, useLoad } from '../components/ui.jsx';
 import { Amounts } from './Finance.jsx';
 import OwnerHome from './OwnerHome.jsx';
+import ManagerHome from './ManagerHome.jsx';
 import ReferralCard from '../components/ReferralCard.jsx';
 
 const ORDER = ['lead', 'interested', 'customer', 'lost', 'inactive'];
@@ -132,7 +133,8 @@ export default function Dashboard() {
   const { user } = me;
   const level = user.level || 'employee';
   // The owner's home is the full analytics of the academy
-  if (level === 'owner') return <OwnerHome />;
+  // the general manager's is the work itself, without the totals and the charts
+  if (level === 'owner') return user.role === 'super_admin' ? <OwnerHome /> : <ManagerHome />;
 
   return (
     <>

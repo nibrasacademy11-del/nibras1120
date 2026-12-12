@@ -293,7 +293,7 @@ async function staff(p, a, b, f) {
     };
 }
 
-// What waits for the owner right now (not limited to the period)
+// What waits for the owner or the general manager right now (not limited to the period)
 async function attention() {
     const now = new Date();
     const A = require('../../models/attendance');
@@ -308,11 +308,12 @@ async function attention() {
     ]);
     return { payments, approvals, refunds, tasksOverdue, complaintsOpen, leaves, reviewsDraft };
 }
+exports.attention = attention;
 
 exports.overview = async (req, res) => {
     const p = periodOf(req.query);
     const f = await filtersOf(req.query);
-    // the assistant sees everything here except the money: no figures, no money columns
+    // only the owner reaches this page (routes/v2.js); without the money permission, no figures
     const seeMoney = P.seesMoney(req.user.grants);
     const [m, s, l, sv, st, att, options] = await Promise.all([seeMoney ? money(p, p.from, p.to, f) : null, sales(p, p.from, p.to, f), learning(p, p.from, p.to, f), service(p, p.from, p.to, f), staff(p, p.from, p.to, f), attention(), filterOptions()]);
     if (!seeMoney) {
