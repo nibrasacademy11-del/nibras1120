@@ -76,7 +76,34 @@ document.addEventListener('DOMContentLoaded', () => {
     initPublicAuth(isEN);
     updateNavAuth(isEN);
     initHeroVideo();
+    initSpecialtyGallery();
 });
+
+// «Specialties» on the home page: each card shows the picture of the professional master's in
+// that specialty, so changing the master's picture in the portal (Website → Programs) changes the
+// card too. A master without its own picture keeps the specialty cover the card already shows.
+// The card's link stays as it is. Several masters in one specialty: the one whose title names the
+// card wins (MBA for Business Administration), then the featured one, then the first.
+const SPECIALTY_CARD_TITLE = {
+    business: 'إدارة الأعمال', leadership: 'القيادة', projects: 'المشروعات', finance: 'المحاسبة', ai: 'الذكاء الاصطناعي', health: 'الصحية'
+};
+async function initSpecialtyGallery() {
+    const cards = [...document.querySelectorAll('.specialty-gallery .specialty-card')];
+    if (!cards.length || typeof NIBRAS_SPECIALTIES === 'undefined') return;
+    let masters;
+    try { masters = (await apiFetch('/api/courses?type=master&limit=200')).courses || []; } catch (e) { return; }
+    for (const card of cards) {
+        const key = new URL(card.href, location.href).searchParams.get('specialty');
+        const img = card.querySelector('img');
+        if (!key || !img) continue;
+        const mine = masters.filter((m) => specialtyOf(m).key === key);
+        const named = SPECIALTY_CARD_TITLE[key];
+        const pick = mine.find((m) => named && (m.titleAr || '').includes(named)) || mine.find((m) => m.featured) || mine[0];
+        if (!pick) continue;
+        const src = coverOf(pick);
+        if (img.getAttribute('src') !== src) img.src = src;
+    }
+}
 
 // The promo video at the top of the home page: plays silently on a loop (browsers only allow
 // that), and one button starts it from the beginning with the voice-over.
