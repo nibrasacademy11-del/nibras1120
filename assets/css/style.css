@@ -659,7 +659,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); widt
 /* ===== Footer ===== */
 .footer { color: var(--on-dark-muted); background: #210106; }
 .footer-top { padding-block: 60px 34px; }
-.footer-grid { display: grid; grid-template-columns: 1.5fr repeat(3, 1fr); gap: 32px; }
+.footer-grid { display: grid; grid-template-columns: 2.2fr repeat(3, 1fr); gap: 32px; }
 .footer-brand img { width: 72px; height: 72px; object-fit: contain; margin-bottom: 12px; }
 .footer-brand h4 { color: #fff; margin-bottom: 6px; }
 .footer-brand p { color: var(--on-dark-muted); font-size: .95rem; margin-bottom: 16px; }
@@ -667,6 +667,14 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); widt
 .footer-links-col a { display: inline-block; padding-block: 5px; font-size: .95rem; transition: color .2s; }
 .footer-links-col a:hover { color: #fff; }
 .social-links { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Tabby and Tamara beside the social pages; under them on a phone */
+.footer-social-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.footer-pay { display: flex; align-items: center; gap: 10px; padding-inline-start: 14px; border-inline-start: 1px solid rgba(224, 188, 114, .25); }
+.footer-pay img { height: 24px; width: auto; display: block; }
+@media (max-width: 600px) {
+  .footer-social-row { flex-direction: column; align-items: flex-start; }
+  .footer-pay { padding-inline-start: 0; border-inline-start: 0; }
+}
 .social-link { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; color: var(--on-dark); border: 1px solid rgba(224, 188, 114, .35); transition: background .2s, color .2s; }
 .social-link:hover { color: var(--primary-dark); background: var(--gold-bright); }
 .footer-help { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-top: 36px; padding: 20px 24px; border-radius: var(--radius); border: 1px solid rgba(224, 188, 114, .3); }
