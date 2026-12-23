@@ -2,14 +2,14 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, pickMessage } from '../api.js';
 import { useI18n } from '../i18n.jsx';
+import { light } from '../media.js';
 import { useAuth } from '../auth.jsx';
 import { ErrorBox, Field, Loading, Modal, Pill, useAction, useLoad } from '../components/ui.jsx';
-import PhoneActions from '../components/PhoneActions.jsx';
 import Articles from './Articles.jsx';
 
 // The public website, managed from the portal (it replaces the old admin page):
 // the programs catalog, page images, pathways, home cards, numbers, testimonials,
-// website requests and user accounts. It uses the same server endpoints the old page used.
+// links and the master's comparison. What customers send is under Customers (WebOrders.jsx).
 
 const TYPES = ['course', 'diploma', 'master', 'phd'];
 const STATUSES = ['available', 'coming_soon', 'unavailable', 'hidden'];
@@ -58,7 +58,7 @@ export function ImagePick({ value, onChange }) {
   };
   return (
     <div className="image-pick">
-      {value ? <img src={value} alt="" /> : <div className="image-empty">—</div>}
+      {value ? <img src={light(value, 800)} alt="" /> : <div className="image-empty">—</div>}
       <div className="row">
         <label className="btn btn--small btn--ghost">{busy ? `${progress}%` : t('wsChooseImage')}<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden disabled={busy} onChange={pick} /></label>
         {value && <button type="button" className="btn btn--small btn--ghost" onClick={() => { onChange(''); setFresh(false); }}>{t('wsRemoveImage')}</button>}
@@ -171,7 +171,7 @@ function Catalog() {
               <tbody>
                 {d.courses.map((c) => (
                   <tr key={c._id}>
-                    <td>{c.image ? <img className="thumb" src={c.image} alt="" /> : null}</td>
+                    <td>{c.image ? <img className="thumb" src={light(c.image, 160)} alt="" /> : null}</td>
                     <td><strong>{c.titleAr}</strong><br /><small className="muted">{c.specialty}</small></td>
                     <td>{t(`wsType_${c.type}`)}</td>
                     <td dir="ltr" className="nowrap">{Number(c.price).toLocaleString('en-US')}{c.pdfPrice ? ` / PDF ${Number(c.pdfPrice).toLocaleString('en-US')}` : ''} {c.currency}{c.discountPercent ? <small className="ok"> −{c.discountPercent}%</small> : null}</td>
@@ -476,53 +476,18 @@ function TestimonialForm({ item, onClose, onSaved }) {
   );
 }
 
-// ---- requests from the website ----
-
-const INQ_STATUSES = ['New', 'In Progress', 'Replied', 'Closed'];
-
-function Inquiries() {
-  const { t, fmtDate } = useI18n();
-  const [f, setF] = useState({ status: '', type: '' });
-  const q = new URLSearchParams(Object.entries(f).filter(([, v]) => v));
-  const state = useLoad(`/api/inquiries?${q}`, [f.status, f.type]);
-  const setStatus = (i, status) => api(`/api/inquiries/${i._id}`, { method: 'PUT', body: { status } }).then(state.reload);
-  return (
-    <section className="card">
-      <div className="row">
-        <select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}><option value="">{t('all')}</option><option value="enrollment">{t('wsInqEnrollment')}</option><option value="message">{t('wsInqMessage')}</option></select>
-        <select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}><option value="">{t('all')}</option>{INQ_STATUSES.map((s) => <option key={s} value={s}>{t(`inq_${s.replace(' ', '')}`)}</option>)}</select>
-      </div>
-      <Loading state={state}>
-        {(d) => (!d.inquiries.length ? <p className="muted">{t('noData')}</p> : (
-          <div className="table-wrap">
-            <table className="table">
-              <thead><tr><th>{t('date')}</th><th>{t('name')}</th><th>{t('wsInqKind')}</th><th>{t('wsInqMessageCol')}</th><th>{t('status')}</th></tr></thead>
-              <tbody>{d.inquiries.map((i) => (
-                <tr key={i._id}>
-                  <td className="nowrap">{fmtDate(i.createdAt)}</td>
-                  <td>{i.customer ? <Link to={`/customers/${i.customer}`}>{i.name}</Link> : i.name}<br /><PhoneActions phone={i.phone} />{i.email && <><br /><small className="muted" dir="ltr">{i.email}</small></>}</td>
-                  <td>{i.application?.nameEn ? <><Pill tone="gold">{t('wsInqApplication')}</Pill><br /><small>{i.programOrService}</small></> : (i.items || []).length ? <><Pill tone="gold">{t('wsInqEnrollment')}</Pill><br /><small>{i.items.map((x) => x.title).join('، ')}</small></> : i.inquiryType}</td>
-                  <td><small>{i.subject ? <strong>{i.subject}: </strong> : null}{String(i.message || '').slice(0, 300)}</small></td>
-                  <td><select value={i.status} onChange={(e) => setStatus(i, e.target.value)}>{INQ_STATUSES.map((s) => <option key={s} value={s}>{t(`inq_${s.replace(' ', '')}`)}</option>)}</select></td>
-                </tr>
-              ))}</tbody>
-            </table>
-          </div>
-        ))}
-      </Loading>
-    </section>
-  );
-}
-
 // ---- user accounts (website sign-ups and staff logins) ----
 
 // Sign-in accounts (customers and staff): a staff page of its own (/user-accounts), not website work
-const TABS = ['catalog', 'articles', 'heroes', 'pathways', 'cards', 'stats', 'testimonials', 'links', 'compare', 'inquiries'];
+const CONTENT = ['heroes', 'pathways', 'cards', 'stats', 'testimonials', 'links', 'compare'];
+const TABS = ['catalog', 'articles', 'content'];
 
 export default function Website() {
   const { t } = useI18n();
   const [params, setParams] = useSearchParams();
-  const tab = TABS.includes(params.get('tab')) ? params.get('tab') : 'catalog';
+  // a part of the page content is opened by its own name (?tab=stats), as before
+  const tab = [...TABS, ...CONTENT].includes(params.get('tab')) ? (params.get('tab') === 'content' ? 'heroes' : params.get('tab')) : 'catalog';
+  const main = CONTENT.includes(tab) ? 'content' : tab;
   return (
     <>
       <div className="page-head">
@@ -530,8 +495,13 @@ export default function Website() {
         <a className="btn btn--ghost" href="/" target="_blank" rel="noreferrer">{t('wsOpenSite')}</a>
       </div>
       <div className="tabs" role="tablist">
-        {TABS.map((k) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={`tab${tab === k ? ' active' : ''}`} onClick={() => setParams({ tab: k })}>{t(`ws_${k}`)}</button>)}
+        {TABS.map((k) => <button key={k} type="button" role="tab" aria-selected={main === k} className={`tab${main === k ? ' active' : ''}`} onClick={() => setParams({ tab: k })}>{t(`ws_${k}`)}</button>)}
       </div>
+      {main === 'content' && (
+        <div className="seg seg--page">
+          {CONTENT.map((k) => <button key={k} type="button" className={tab === k ? 'on' : ''} aria-pressed={tab === k} onClick={() => setParams({ tab: k })}>{t(`ws_${k}`)}</button>)}
+        </div>
+      )}
       {tab === 'catalog' && <Catalog />}
       {tab === 'articles' && <Articles />}
       {tab === 'heroes' && <Heroes />}
@@ -548,7 +518,6 @@ export default function Website() {
       {tab === 'testimonials' && <Testimonials />}
       {tab === 'links' && <SiteLinks />}
       {tab === 'compare' && <MasterCompare />}
-      {tab === 'inquiries' && <Inquiries />}
     </>
   );
 }

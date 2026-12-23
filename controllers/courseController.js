@@ -2,6 +2,7 @@ const Course = require('../models/Course');
 const mongoose = require('mongoose');
 const P = require('../lib/permissions');
 const specialties = require('../assets/js/specialties');
+const { cleanText, cleanList } = require('../lib/cleanText');
 
 const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -46,7 +47,7 @@ exports.publicPlan = publicPlan;
 function pickEditable(body) {
     const data = {};
     for (const field of EDITABLE_FIELDS) {
-        if (body[field] !== undefined) data[field] = body[field];
+        if (body[field] !== undefined) data[field] = Array.isArray(body[field]) ? cleanList(body[field]) : cleanText(body[field]);
     }
     return data;
 }
@@ -76,6 +77,8 @@ function saveError(res, error, fallback) {
     console.error(fallback, error);
     res.status(500).json({ message: fallback });
 }
+
+const CARD_LEAVES_OUT = ['objectives', 'topics', 'audience', 'outcomes', 'seoTitle', 'seoDescription'].map((f) => `-${f}Ar -${f}En`).join(' ') + ' -content -description';
 
 exports.getAllCourses = async (req, res) => {
     try {
@@ -142,7 +145,9 @@ exports.getAllCourses = async (req, res) => {
         const skip = (p - 1) * lim;
 
         const total = await Course.countDocuments(query);
+        // view=card: what a card shows, without the long lists of the program's own page
         const courses = await Course.find(query)
+            .select(req.query.view === 'card' ? CARD_LEAVES_OUT : '')
             .sort({ featured: -1, createdAt: -1 })
             .skip(skip)
             .limit(lim);

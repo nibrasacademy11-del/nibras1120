@@ -88,9 +88,13 @@ test('finance hub flow', { skip }, async (t) => {
 
         await t.test('the daily job reminds on the 7th late day once, never twice', async () => {
             const before = await Notification.countDocuments({ user: learner._id, type: 'payment_reminder' });
-            const r1 = await jobs.run();
+            // "once" rests on a unique index, which a brand-new test database builds in the background
+            await require('../../models/ReminderLog').init();
+            // noon in Cairo today: reminders only go out in working hours
+            const noon = new Date(`${require('../../lib/cairoDay').dayKey(new Date())}T10:00:00Z`);
+            const r1 = await jobs.run(noon);
             const mid = await Notification.countDocuments({ user: learner._id, type: 'payment_reminder' });
-            await jobs.run();
+            await jobs.run(noon);
             const after = await Notification.countDocuments({ user: learner._id, type: 'payment_reminder' });
             assert.ok(r1.installments >= 1, JSON.stringify(r1));
             assert.equal(mid, before + 1);

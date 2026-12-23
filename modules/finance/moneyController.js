@@ -219,6 +219,9 @@ async function postPayment(payment, by, session) {
 
 exports.createPayment = async (req, res) => {
     const customer = await customerFor(req, oid(req.body.customer), { edit: true });
+    // recorded from a transfer receipt the customer sent (receiptController.js)
+    const receipts = require('./receiptController');
+    const receipt = await receipts.forPayment(req, req.body.receipt, customer._id);
     const account = await F.FinanceAccount.findById(oid(req.body.account));
     if (!account || !account.active) throw new HttpError(400, 'اختر الخزينة أو الحساب. / Choose the account.');
     if (!isFinanceStaff(req) && !account.allowEmployees) throw new HttpError(403, 'لا يمكنك التحصيل في هذا الحساب. / You cannot collect into this account.');
@@ -279,6 +282,7 @@ exports.createPayment = async (req, res) => {
         return p;
     });
 
+    if (receipt) await receipts.recorded(receipt, payment._id, req.user.id);
     await addEvent(req, customer._id, 'payment', `${payment.receiptNo}: ${amount} ${currency} (${method})${confirmed ? '' : ' — pending confirmation'}`, { section: 'financial' });
     // Paid in full now: certificates that waited for the payment are issued
     if (confirmed) {

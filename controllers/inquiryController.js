@@ -20,7 +20,7 @@ function readContact(body) {
         name: clean(body.name, 120),
         email: clean(body.email, 160).toLowerCase(),
         phone: clean(body.phone, 30),
-        country: clean(body.country, 80)
+        country: require('../lib/countries').countryName(clean(body.country, 80))
     };
     if (!contact.name || !contact.phone) return { error: 'الاسم ورقم الجوال حقول مطلوبة.' };
     // the input rules (21 Nov 2026): the mobile is digits, the name is letters
@@ -57,6 +57,20 @@ ${inquiry.message}`,
     }
 }
 
+// What happens to every request once it is saved: it joins the sender's customer file or opens a new
+// one, carries the advertisement they came from, goes to the employee whose link they used, and when
+// the customer is with nobody, those who hand customers out are told.
+async function file(req, inquiry, { code } = {}) {
+    const ad = await intake.safely(() => require('../lib/adSource').read(req), 'ad');
+    if (ad) {
+        inquiry.ad = ad;
+        await intake.safely(() => Inquiry.updateOne({ _id: inquiry._id }, { $set: { ad } }), 'ad');
+    }
+    const filed = await intake.safely(() => intake.ingestInquiry(inquiry, { ad }), 'inquiry');
+    if (filed && filed.customer) await intake.safely(() => require('../lib/referral').apply(req, filed.customer, { code }), 'referral');
+    await intake.safely(() => require('../modules/crm/orders').announce(inquiry._id), 'announce');
+}
+
 exports.createInquiry = async (req, res) => {
     try {
         const { contact, error } = readContact(req.body);
@@ -76,8 +90,7 @@ exports.createInquiry = async (req, res) => {
         });
         await notifyAdmin(inquiry);
         // The message joins the sender's customer file, or opens a new lead
-        const filed = await intake.safely(() => intake.ingestInquiry(inquiry), 'inquiry');
-        if (filed && filed.customer) await intake.safely(() => require('../lib/referral').apply(req, filed.customer), 'referral');
+        await file(req, inquiry);
 
         res.status(201).json({ message: 'تم إرسال رسالتك بنجاح! سنتواصل معك قريباً.' });
     } catch (error) {
@@ -128,8 +141,7 @@ exports.createApplication = async (req, res) => {
             application: { nameEn: f.nameEn, nationality: f.nationality, job: f.job, address: f.address, course: course ? course._id : null },
             status: 'New'
         });
-        const filed = await intake.safely(() => intake.ingestInquiry(inquiry), 'application');
-        if (filed && filed.customer) await intake.safely(() => require('../lib/referral').apply(req, filed.customer, { code: clean(body.ref, 16) }), 'referral');
+        await file(req, inquiry, { code: clean(body.ref, 16) });
         await notifyAdmin(inquiry);
         done();
     } catch (error) {
@@ -205,10 +217,9 @@ exports.createEnrollment = async (req, res) => {
         });
         await notifyAdmin(inquiry);
         // The message joins the sender's customer file, or opens a new lead
-        const filed = await intake.safely(() => intake.ingestInquiry(inquiry), 'inquiry');
-        if (filed && filed.customer) await intake.safely(() => require('../lib/referral').apply(req, filed.customer), 'referral');
+        await file(req, inquiry);
 
-        res.status(201).json({ message: isEN ? 'Request saved.' : 'تم حفظ طلبك.', whatsappText: message, total, totals });
+        res.status(201).json({ message: isEN ? 'Request saved.' : 'تم حفظ طلبك.', whatsappText: message, total, totals, receiptToken: require('../modules/finance/receiptController').tokenFor(inquiry._id) });
     } catch (error) {
         console.error('Enrollment error:', error);
         res.status(500).json({ message: isEN ? 'Could not save your request. Please try again.' : 'تعذر حفظ طلبك. يرجى المحاولة مرة أخرى.' });

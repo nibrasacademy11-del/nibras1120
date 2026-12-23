@@ -3,17 +3,12 @@ import { useAuth } from '../auth.jsx';
 import { useI18n } from '../i18n.jsx';
 import { api } from '../api.js';
 import { ErrorBox, Loading, Pill, useAction, useLoad } from '../components/ui.jsx';
-import { Amounts } from './Finance.jsx';
 import OwnerHome from './OwnerHome.jsx';
 import ManagerHome from './ManagerHome.jsx';
+import MyDay from './MyDay.jsx';
 import ReferralCard from '../components/ReferralCard.jsx';
 
 const ORDER = ['lead', 'interested', 'customer', 'lost', 'inactive'];
-
-function Stat({ label, value, to, tone }) {
-  const body = (<><small>{label}</small><strong className={tone || ''}>{value ?? 0}</strong></>);
-  return to ? <Link to={to} className="card stat stat--link">{body}</Link> : <div className="card stat">{body}</div>;
-}
 
 function StatusBars({ counts, base }) {
   const { en } = useI18n();
@@ -31,33 +26,7 @@ function StatusBars({ counts, base }) {
   );
 }
 
-function CountList({ rows, group }) {
-  const { en } = useI18n();
-  if (!rows.length) return <p className="muted">—</p>;
-  return <ul className="plain-list">{rows.map((r) => <li key={r._id || 'none'}>{group ? en(group, r._id) : r._id} <strong>{r.n}</strong></li>)}</ul>;
-}
-
 // ---- blocks shown by permission: the same page serves the owner, admins, managers and employees ----
-
-function FinanceToday() {
-  const { t } = useI18n();
-  const state = useLoad('/api/v2/finance/today');
-  return (
-    <Loading state={state}>
-      {(d) => (
-        <section className="card">
-          <div className="card-head"><h2>{t('dbFinance')}</h2><Link className="btn btn--small" to="/finance">{t('fhTitle')}</Link></div>
-          <div className="grid grid--4">
-            <div className="stat"><small>{t('dbCollectedMonth')}</small><strong><Amounts list={d.month} /></strong></div>
-            <div className="stat"><small>{t('dbExpensesMonth')}</small><strong><Amounts list={d.expensesMonth} /></strong></div>
-            <Link className="stat stat--link" to="/finance?tab=receivables"><small>{t('dbOverdue')} · {d.overdue.customers}</small><strong className={d.overdue.customers ? 'warn' : ''}><Amounts list={d.overdue.amounts} /></strong></Link>
-            <Link className="stat stat--link" to="/approvals"><small>{t('dbPendingMoney')}</small><strong className={d.pending.payments + d.pending.approvals ? 'warn' : ''}>{d.pending.payments + d.pending.approvals + d.pending.refunds}</strong></Link>
-          </div>
-        </section>
-      )}
-    </Loading>
-  );
-}
 
 function AttendanceToday() {
   const { t } = useI18n();
@@ -88,7 +57,7 @@ function MyAttendance() {
         <section className="card">
           <div className="card-head"><h2>{t('dbMyMonth')}</h2><Link className="btn btn--small" to="/attendance">{t('attendanceNav')}</Link></div>
           <div className="grid grid--4">
-            <div className="stat"><small>{t('dbPresentDays')}</small><strong>{d.summary.present} / {d.summary.workingDays}</strong></div>
+            <div className="stat"><small>{t('dbPresentDays')}</small><strong>{d.summary.present} {t('tg_of')} {d.summary.workingDays}</strong></div>
             <div className="stat"><small>{t('dbAbsentDays')}</small><strong className={d.summary.absent ? 'warn' : ''}>{d.summary.absent}</strong></div>
             <div className="stat"><small>{t('dbLateMinutes')}</small><strong className={d.summary.lateMinutes ? 'warn' : ''}>{d.summary.lateMinutes}</strong></div>
             <div className="stat"><small>{t('dbLeaveDays')}</small><strong>{d.summary.leave}</strong></div>
@@ -145,25 +114,22 @@ export default function Dashboard() {
         </div>
       </div>
       {user.isStaff && <JoinInvites />}
-      {can('payments.view', 'all') && <FinanceToday />}
-      {can('attendance.view', 'team') && <AttendanceToday />}
-      {level === 'employee' && can('attendance.view') && <MyAttendance />}
+      <MyDay />
       <Loading state={state}>
         {(d) => (
           <>
             {d.mine && (
               <>
-                <div className="grid grid--4">
-                  <Stat label={t('tasksOverdue')} value={d.mine.tasksOverdue} to="/tasks" tone={d.mine.tasksOverdue ? 'warn' : ''} />
-                  <Stat label={t('tasksToday')} value={d.mine.tasksToday} to="/tasks" />
-                  <Stat label={t('accessPending')} value={d.mine.accessPending} to="/access-requests" tone={d.mine.accessPending ? 'warn' : ''} />
-                  <Stat label={t('noContact7')} value={d.mine.noContact7Days} to="/customers?mine=1&noFollowUpDays=7" />
-                </div>
+                {(d.mine.accessPending > 0 || d.mine.noContact7Days > 0) && (
+                  <div className="attention">
+                    {d.mine.accessPending > 0 && <Link to="/access-requests" className="is-hot"><b>{d.mine.accessPending}</b>{t('accessPending')}</Link>}
+                    {d.mine.noContact7Days > 0 && <Link to="/customers?mine=1&noFollowUpDays=7" className="is-warm"><b>{d.mine.noContact7Days}</b>{t('noContact7')}</Link>}
+                  </div>
+                )}
                 <section className="card">
                   <h2>{t('myCustomers')}</h2>
                   <StatusBars counts={d.mine.customers} base="/customers?mine=1&" />
                 </section>
-                <ReferralCard compact />
               </>
             )}
             {d.team && (
@@ -179,23 +145,12 @@ export default function Dashboard() {
                 </div>
               </section>
             )}
-            {d.academy && (
-              <>
-                <div className="grid grid--4">
-                  <Stat label={t('total')} value={d.academy.total} to="/customers" />
-                  <Stat label={t('newThisMonth')} value={d.academy.newThisMonth} />
-                  <Stat label={t('unassigned')} value={d.academy.unassigned} to="/customers?unassigned=1" tone={d.academy.unassigned ? 'warn' : ''} />
-                  <Stat label={t('conversion')} value={`${d.academy.conversionRate}%`} />
-                </div>
-                <div className="grid grid--2">
-                  <section className="card"><h2>{t('academyCustomers')}</h2><StatusBars counts={d.academy.customers} base="/customers?" /></section>
-                  <section className="card"><h2>{t('bySource')}</h2><CountList rows={d.academy.bySource} group="source" /><h2>{t('byCountry')}</h2><CountList rows={d.academy.byCountry} /></section>
-                </div>
-              </>
-            )}
           </>
         )}
       </Loading>
+      {can('attendance.view', 'team') && <AttendanceToday />}
+      {level !== 'manager' && can('attendance.view') && <MyAttendance />}
+      {user.isStaff && <ReferralCard compact />}
     </>
   );
 }

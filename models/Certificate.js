@@ -56,6 +56,8 @@ const certificateSchema = new mongoose.Schema({
         emailCount: { type: Number, default: 0 },
         viewedAt: { type: Date, default: null },          // the customer first opened it in the portal
         paper: {
+            // false: the customer chose the certificate as a PDF only, so no paper copy waits for them
+            needed: { type: Boolean, default: true },
             status: { type: String, enum: ['none', 'printed', 'ready', 'shipped', 'delivered'], default: 'none', index: true },
             method: { type: String, enum: ['', 'pickup', 'shipping'], default: '' },
             printedAt: { type: Date, default: null },

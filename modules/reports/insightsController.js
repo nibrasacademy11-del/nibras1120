@@ -23,6 +23,7 @@ const workflow = require('../../lib/moduleWorkflow');
 const { HttpError } = require('../../lib/http');
 const { _evaluate: evaluateAttendance } = require('../hr/attendanceController');
 const { _unpaidRows: unpaidRows } = require('../finance/hubController');
+const deeper = require('./deeper');
 
 const DAY = 864e5;
 // Day or month buckets, in Cairo time
@@ -144,6 +145,7 @@ async function money(p, a, b, f) {
         expenseTrend: expenseTrend.map((r) => ({ d: r._id.d, currency: r._id.c, amount: M.round(r.v, 3) })),
         pending, dueNext30: list(soon),
         topCustomers: topCustomers.map((r) => ({ name: r.x[0] ? r.x[0].nameAr : '—', customerNo: r.x[0] ? r.x[0].customerNo : '', id: r._id.k, currency: r._id.c, amount: M.round(r.v, 3), n: r.n })),
+        coming: deeper.receivables(rows, new Date()),
         owedNow: list(owed), overdueNow: list(overdue), lateCustomersNow: new Set(rows.filter((r) => r.late).map((r) => String(r.customerId))).size
     };
 }
@@ -151,13 +153,13 @@ async function money(p, a, b, f) {
 // ---- sales and customers ----
 async function sales(p, a, b, f) {
     const reg = (x, y) => ({ status: { $ne: 'merged' }, ...between('registeredAt', x, y), ...f.customer });
-    const [leads, leadsPrev, converted, convertedPrev, bySource, byCountry, lost, lostReasons, byOwner, collectedByOwner] = await Promise.all([
+    const [leads, leadsPrev, converted, convertedPrev, bySource, profile, lost, lostReasons, byOwner, collectedByOwner] = await Promise.all([
         Customer.countDocuments(reg(a, b)),
         Customer.countDocuments(reg(p.prevFrom, p.prevTo)),
         Customer.countDocuments({ ...reg(a, b), status: 'customer' }),
         Customer.countDocuments({ ...reg(p.prevFrom, p.prevTo), status: 'customer' }),
         Customer.aggregate([{ $match: reg(a, b) }, { $group: { _id: '$source', n: { $sum: 1 }, won: { $sum: { $cond: [{ $eq: ['$status', 'customer'] }, 1, 0] } } } }, { $sort: { n: -1 } }]),
-        groupCount(Customer, { ...reg(a, b), country: { $nin: ['', null] } }, '$country', 8),
+        deeper.profile(reg(a, b)),
         Customer.countDocuments({ status: 'lost', ...between('updatedAt', a, b), ...f.customer }),
         groupCount(Customer, { status: 'lost', ...between('updatedAt', a, b), lostReason: { $nin: ['', null] }, ...f.customer }, { $toLower: { $trim: { input: '$lostReason' } } }, 6),
         Customer.aggregate([{ $match: reg(a, b) }, { $group: { _id: '$owner', n: { $sum: 1 }, won: { $sum: { $cond: [{ $eq: ['$status', 'customer'] }, 1, 0] } } } }, { $lookup: { from: 'users', localField: '_id', foreignField: '_id', as: 'u' } }, { $sort: { won: -1, n: -1 } }]),
@@ -175,7 +177,7 @@ async function sales(p, a, b, f) {
         conversion: leads ? Math.round((converted / leads) * 1000) / 10 : 0,
         conversionPrev: leadsPrev ? Math.round((convertedPrev / leadsPrev) * 1000) / 10 : 0,
         bySource: bySource.map((r) => ({ key: r._id || '—', n: r.n, won: r.won })),
-        byCountry, lost, lostReasons,
+        byCountry: profile.countries, byNationality: profile.nationalities, byJob: profile.jobs, lost, lostReasons,
         funnel: Object.fromEntries(funnel.map((r) => [r.key, r.n])), statusNow: Object.fromEntries(allNow.map((r) => [r.key, r.n])),
         trend: series(leadTrend),
         byEmployee: byOwner.map((r) => ({ name: r.u[0] ? r.u[0].name : null, n: r.n, won: r.won, collected: collected[String(r._id)] || [] }))
@@ -197,7 +199,7 @@ async function learning(p, a, b, f) {
     ]);
     const [enrollTrend, paper, open] = await Promise.all([
         Enrollment.aggregate([{ $match: { ...between('enrolledAt', a, b), ...f.enrollment } }, { $group: { _id: bucket(p, 'enrolledAt'), n: { $sum: 1 } } }, { $sort: { _id: 1 } }]),
-        groupCount(Certificate, { kind: { $in: ['module', 'program'] }, status: 'Valid', ...f.certificate }, '$delivery.paper.status'),
+        groupCount(Certificate, { kind: { $in: ['module', 'program'] }, status: 'Valid', 'delivery.paper.needed': { $ne: false }, ...f.certificate }, '$delivery.paper.status'),
         // how far the learners of each program are now (PLAN-V2 §4: progress by itself)
         Enrollment.find({ status: { $in: ['active', 'on_hold'] }, ...f.enrollment }).select('programTitleAr modules.status modules.required modulesRequired').limit(5000).lean()
     ]);
@@ -308,16 +310,19 @@ async function staff(p, a, b, f) {
 async function attention() {
     const now = new Date();
     const A = require('../../models/attendance');
-    const [payments, approvals, refunds, tasksOverdue, complaintsOpen, leaves, reviewsDraft] = await Promise.all([
+    const [webOrders, payments, approvals, refunds, tasksOverdue, complaintsOpen, leaves, reviewsDraft, dataRequests, receipts] = await Promise.all([
+        require('../crm/orders').waitingCount(),
         F.Payment.countDocuments({ status: 'pending' }),
         F.Approval.countDocuments({ status: 'pending' }),
         F.Refund.countDocuments({ status: 'pending' }),
         Task.countDocuments({ status: 'open', dueAt: { $lt: now } }),
         Complaint.countDocuments({ status: { $in: ['open', 'in_progress'] } }),
         A.LeaveRequest.countDocuments({ status: 'pending' }),
-        Review.countDocuments({ status: 'draft' })
+        Review.countDocuments({ status: 'draft' }),
+        require('../../models/ProfileRequest').countDocuments({ status: 'pending' }),
+        require('../finance/receiptController').waitingCount()
     ]);
-    return { payments, approvals, refunds, tasksOverdue, complaintsOpen, leaves, reviewsDraft };
+    return { webOrders, payments, approvals, refunds, tasksOverdue, complaintsOpen, leaves, reviewsDraft, dataRequests, receipts };
 }
 exports.attention = attention;
 
@@ -326,11 +331,24 @@ exports.overview = async (req, res) => {
     const f = await filtersOf(req.query);
     // only the owner reaches this page (routes/v2.js); without the money permission, no figures
     const seeMoney = P.seesMoney(req.user.grants);
-    const [m, s, l, sv, st, att, options] = await Promise.all([seeMoney ? money(p, p.from, p.to, f) : null, sales(p, p.from, p.to, f), learning(p, p.from, p.to, f), service(p, p.from, p.to, f), staff(p, p.from, p.to, f), attention(), filterOptions()]);
+    const [m, s, l, sv, st, att, options, replies, quality, finished] = await Promise.all([seeMoney ? money(p, p.from, p.to, f) : null, sales(p, p.from, p.to, f), learning(p, p.from, p.to, f), service(p, p.from, p.to, f), staff(p, p.from, p.to, f), attention(), filterOptions(),
+        deeper.replies(p.from, p.to, f.customer), deeper.quality(p.from, p.to, f.program), deeper.finishers(f.customer, { limit: 12 })]);
+    if (seeMoney) {
+        // the targets of the month the period ends in
+        const T = require('../hr/targetController');
+        const month = require('../../lib/cairoDay').monthKey(p.to);
+        const all = await T._rows(month, await T._everyone());
+        const set = (x) => x.amount || x.customers;
+        st.targets = { month, teams: all.teams.filter(set), people: all.people.filter(set) };
+    }
+    s.replies = replies;
+    l.quality = quality;
+    l.finished = finished;
     if (!seeMoney) {
         for (const r of s.byEmployee || []) delete r.collected;
         delete st.payroll;
         delete att.payments;
+        delete att.receipts;
         delete att.approvals;
         delete att.refunds;
     }

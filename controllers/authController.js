@@ -108,7 +108,8 @@ exports.register = async (req, res) => {
         });
         await user.save();
         // New accounts get a customer file of their own
-        const filed = await intake.safely(() => intake.ingestUser(user), 'register');
+        const ad = await intake.safely(() => require('../lib/adSource').read(req), 'ad');
+        const filed = await intake.safely(() => intake.ingestUser(user, { ad }), 'register');
         if (nameEn && filed && filed.customer && !filed.customer.nameEn) {
             await require('../models/Customer').updateOne({ _id: filed.customer._id }, { $set: { nameEn } });
         }

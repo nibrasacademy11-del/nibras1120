@@ -7,7 +7,7 @@ const { pathToFileURL } = require('url');
 
 const load = () => import(pathToFileURL(path.join(__dirname, '..', 'portal', 'src', 'components', 'navigation.js')).href);
 // every page a menu reaches: the items and their tabs
-const pages = (items) => [...new Set(items.flatMap((i) => [i.to, ...(i.tabs || []).map((x) => x.to)]))];
+const pages = (items) => [...new Set(items.flatMap((i) => [i.to, ...(i.tabs || []).flatMap((x) => [x.to, ...(x.sub || []).map((y) => y.to)])]))];
 
 test('every role has a short menu', async () => {
     const { menuItems } = await load();
@@ -54,4 +54,16 @@ test('old roles get their replacement menu; cms shows only the website', async (
     assert.deepEqual(pages(menuItems({ role: 'admin' })), pages(menuItems({ role: 'employee' })));
     assert.deepEqual(pages(menuItems({ role: 'customer_support' })), pages(menuItems({ role: 'assistant' })));
     assert.deepEqual(menuItems({ role: 'super_admin', zone: 'cms' }).map((i) => i.to), ['/website', '/security']);
+});
+
+test('money and the team have few tabs; the merged pages keep their place under them (24 Dec 2026)', async () => {
+    const { menuItems, itemFor, tabFor } = await load();
+    const items = menuItems({ role: 'super_admin' });
+    const team = itemFor(items, '/employees');
+    assert.equal(team.tabs.length, 4);
+    for (const [page, tab] of [['/teams', '/employees'], ['/my-team', '/employees'], ['/leaves', '/attendance'], ['/commissions', '/payroll'], ['/performance', '/performance']]) {
+        assert.equal(itemFor(items, page), team, page);
+        assert.equal(tabFor(team, page).to, tab, page);
+    }
+    for (const page of ['/finance', '/payments/abc', '/approvals', '/periods']) assert.equal(itemFor(items, page).key, 'nv_money', page);
 });

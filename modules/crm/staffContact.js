@@ -15,7 +15,7 @@ const { waNumber } = require('../../lib/receivables');
 const { esc } = require('../../lib/brandEmail');
 const { customerAccess } = require('../../lib/customerAccess');
 const { HttpError } = require('../../lib/http');
-const { addEvent } = require('./service');
+const { addEvent, contacted } = require('./service');
 
 const MAIL_ROLES = ['super_admin', 'assistant', 'team_leader'];
 const canMailbox = (user) => MAIL_ROLES.includes(user && user.role);
@@ -161,7 +161,7 @@ exports.emailCustomer = async (req, res) => {
     }
     const at = new Date();
     await Communication.create({ customer: customer._id, channel: 'email', direction: 'outbound', kind: 'staff_email', summary: `${subject}\n\n${text}`.slice(0, 3000), at, by: req.user.id });
-    await Customer.updateOne({ _id: customer._id }, { $set: { lastContactAt: at } });
+    await contacted(customer._id, { at, by: req.user.id });
     await addEvent(req, customer._id, 'communication', `Email from ${me.mailbox.address}: ${subject}`, { section: 'contact' });
     res.json({ sent: true, from: me.mailbox.address, to });
 };

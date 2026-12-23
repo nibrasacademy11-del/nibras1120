@@ -15,6 +15,27 @@ function safeUrl(url) {
     return /^(https?:\/\/|\/)/i.test(value) ? esc(value) : '#';
 }
 
+// A picture uploaded from the portal is asked for in the width it is shown at: the server keeps
+// lighter copies beside the original (lib/mediaSizes.js). The site's own pictures go as they are.
+const MEDIA_WIDTHS = [160, 480, 800, 1200, 1600];
+const isUpload = (url) => /^\/api\/media\/[0-9a-f]{24}$/.test(String(url || ''));
+function picAttrs(url, sizes) {
+    const src = safeUrl(url);
+    if (!isUpload(url)) return `src="${src}"`;
+    return `src="${src}?w=800" srcset="${MEDIA_WIDTHS.map((w) => `${src}?w=${w} ${w}w`).join(', ')}" sizes="${sizes}"`;
+}
+function setPic(img, url, sizes) {
+    const t = document.createElement('template');
+    t.innerHTML = `<img ${picAttrs(url, sizes)}>`;
+    const next = t.content.firstElementChild;
+    if (img.getAttribute('src') === next.getAttribute('src')) return;
+    for (const a of ['sizes', 'srcset', 'src']) {
+        if (next.hasAttribute(a)) img.setAttribute(a, next.getAttribute(a));
+        else img.removeAttribute(a);
+    }
+}
+const CARD_SIZES = '(max-width: 640px) 94vw, (max-width: 1100px) 46vw, 400px';
+
 // Contact details for links the script builds; static pages carry the same values
 const NIBRAS_CONTACT = { whatsapp: '201112220796', phone: '+20 111 222 0796', email: 'info@nibras-ac.com' };
 
@@ -92,7 +113,7 @@ async function initSpecialtyGallery() {
     const cards = [...document.querySelectorAll('.specialty-gallery .specialty-card')];
     if (!cards.length || typeof NIBRAS_SPECIALTIES === 'undefined') return;
     let masters;
-    try { masters = (await apiFetch('/api/courses?type=master&limit=200')).courses || []; } catch (e) { return; }
+    try { masters = (await apiFetch('/api/courses?type=master&limit=200&view=card')).courses || []; } catch (e) { return; }
     for (const card of cards) {
         const key = new URL(card.href, location.href).searchParams.get('specialty');
         const img = card.querySelector('img');
@@ -101,8 +122,7 @@ async function initSpecialtyGallery() {
         const named = SPECIALTY_CARD_TITLE[key];
         const pick = mine.find((m) => named && (m.titleAr || '').includes(named)) || mine.find((m) => m.featured) || mine[0];
         if (!pick) continue;
-        const src = coverOf(pick);
-        if (img.getAttribute('src') !== src) img.src = src;
+        setPic(img, coverOf(pick), '(max-width: 960px) 46vw, 400px');
     }
 }
 
@@ -218,7 +238,7 @@ function initLayout() {
         if (!mobileMenu.querySelector('.mobile-menu-header')) {
             const isEN = document.documentElement.lang === 'en';
             const brandTitle = isEN ? 'Nibras Academy' : 'أكاديمية نبراس';
-            const logoImg = document.querySelector('.nav-logo img')?.getAttribute('src') || '/assets/img/logo.png';
+            const logoImg = document.querySelector('.nav-logo img')?.getAttribute('src') || '/assets/img/logo-216.webp';
             const homeHref = isEN ? '/en/index.html' : '/index.html';
 
             const headerEl = document.createElement('div');
@@ -667,7 +687,7 @@ function initVerifyForm(isEN) {
                     </div>` : ''}
                 </div>
                 <div class="vc-foot">
-                    <img src="/assets/img/logo.png" alt="" width="34" height="34" loading="lazy" />
+                    <img src="/assets/img/logo-216.webp" alt="" width="34" height="34" loading="lazy" />
                     <span>${isEN ? 'Checked against the official records of Nibras Academy' : 'تم التحقق من السجلات الرسمية لأكاديمية نبراس'} · <bdi>${esc(checkedAt)}</bdi></span>
                 </div>
             `;
@@ -851,6 +871,8 @@ function updateCartBadge() {
     document.querySelectorAll('#cartBadge, .cart-badge, .floating-cart-badge').forEach((badge) => {
         badge.textContent = totalQty;
     });
+    // on a phone the round cart button appears only when there is something in the cart
+    document.querySelectorAll('.floating-cart').forEach((b) => b.classList.toggle('has-items', totalQty > 0));
 }
 
 function renderCart() {
@@ -1106,12 +1128,12 @@ function programCard(item, isEN) {
     return `
         <article class="program-card">
             <a class="program-cover" href="${url}" tabindex="-1" aria-hidden="true">
-                <img src="${safeUrl(coverOf(item))}" alt="" loading="lazy" width="800" height="500" />
+                <img ${picAttrs(coverOf(item), CARD_SIZES)} alt="" loading="lazy" width="800" height="500" />
                 <span class="program-level">${esc(level)}</span>
                 ${item.discountPercent > 0 ? `<span class="program-discount">${isEN ? `${item.discountPercent}% off` : `خصم ${item.discountPercent}%`}</span>` : ''}
             </a>
             <div class="program-body">
-                <div class="program-specialty">${esc(spec[lang])}</div>
+                <div class="program-specialty">${[spec[lang], (isEN && item.durationEn) || item.duration].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join('')}</div>
                 <h3><a href="${url}">${esc(title)}</a></h3>
                 <p class="program-desc">${esc(desc)}</p>
                 <div class="program-foot">
@@ -1128,78 +1150,145 @@ function programCard(item, isEN) {
     `;
 }
 
-// Catalog pages: a search box over the programs of one track (or all of them).
-// A specialty can still arrive from a specialty card's link and shows as a removable chip.
-window.initCatalogPage = async ({ type, gridId, searchId, areaId, countId }) => {
+// The programs page: one page for every track, with the track in its address (masters.html,
+// diploma.html...), a specialty filter, a search box and twelve programs at a time. Choosing a track
+// changes the list in place; the four addresses keep working for old links and search engines.
+const CATALOG_STEP = 12;
+function programCount(n, isEN) {
+    if (isEN) return `${n} ${n === 1 ? 'program' : 'programs'}`;
+    if (n === 1) return 'برنامج واحد';
+    if (n === 2) return 'برنامجان';
+    return `${n} ${n >= 3 && n <= 10 ? 'برامج' : 'برنامجاً'}`;
+}
+window.initCatalogPage = async () => {
+    const root = document.querySelector('[data-catalog]');
+    if (!root) return;
     const isEN = document.documentElement.lang === 'en';
-    const grid = document.getElementById(gridId);
-    const search = document.getElementById(searchId);
-    const area = areaId ? document.getElementById(areaId) : null;
-    const count = countId ? document.getElementById(countId) : null;
-    const requested = new URLSearchParams(window.location.search).get('specialty');
-    let specialty = NIBRAS_SPECIALTIES.find((s) => s.key === requested) || null;
+    const lang = isEN ? 'en' : 'ar';
+    const grid = document.getElementById('catalogGrid');
+    const search = document.getElementById('catalogSearch');
+    const select = document.getElementById('catalogSpecialty');
+    const count = document.getElementById('catalogCount');
+    const more = document.getElementById('catalogMore');
+    const tracks = [...root.querySelectorAll('.catalog-types a')];
+    const pages = NIBRAS_CONTENT.trackPages;
+    const state = { type: root.dataset.type || '', specialty: '', q: '', shown: CATALOG_STEP };
     let courses = [];
 
+    function readAddress() {
+        const file = location.pathname.split('/').pop();
+        const params = new URLSearchParams(location.search);
+        state.type = Object.keys(pages).find((k) => pages[k] === file) || '';
+        const spec = params.get('specialty');
+        state.specialty = NIBRAS_SPECIALTIES.some((s) => s.key === spec) ? spec : '';
+        state.q = (params.get('q') || '').slice(0, 80);
+        search.value = state.q;
+    }
+    const address = (l = lang) => {
+        const params = new URLSearchParams();
+        if (state.specialty) params.set('specialty', state.specialty);
+        if (state.q) params.set('q', state.q);
+        const query = params.toString();
+        return `/pages/${l}/${state.type ? pages[state.type] : 'programs.html'}${query ? `?${query}` : ''}`;
+    };
+
+    // the heading, the picture and the parts below the list that belong to one track only
+    function drawHead() {
+        root.dataset.type = state.type;
+        tracks.forEach((a) => { if (a.dataset.type === state.type) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+        document.querySelectorAll('[data-only]').forEach((el) => { el.hidden = el.dataset.only !== (state.type || 'all'); });
+        document.querySelectorAll('.lang-switch-btn').forEach((a) => { a.href = address(isEN ? 'ar' : 'en'); });
+        drawCatalogHead(readCachedSite() || NIBRAS_CONTENT, isEN);
+    }
+
+    const matches = (c, { type = state.type, specialty = state.specialty } = {}) => (!type || c.type === type)
+        && (!specialty || specialtyOf(c).key === specialty) && (!state.q || c.text.includes(state.q.toLowerCase()));
+
+    function draw() {
+        const list = courses.filter((c) => matches(c));
+        tracks.forEach((a) => { a.querySelector('span').textContent = courses.filter((c) => matches(c, { type: a.dataset.type })).length || ''; });
+        // only the specialties this track has, each with how many
+        const specs = NIBRAS_SPECIALTIES.map((s) => ({ s, n: courses.filter((c) => matches(c, { specialty: s.key })).length })).filter((x) => x.n || x.s.key === state.specialty);
+        select.innerHTML = `<option value="">${isEN ? 'All specialties' : 'كل التخصصات'}</option>`
+            + specs.map(({ s, n }) => `<option value="${s.key}"${s.key === state.specialty ? ' selected' : ''}>${esc(isEN ? s.en : s.ar)} (${n})</option>`).join('');
+        const filtered = state.specialty || state.q;
+        count.innerHTML = `${programCount(list.length, isEN)}${filtered ? ` <button type="button" class="catalog-clear"><i class="fas fa-xmark" aria-hidden="true"></i> ${isEN ? 'Clear the filters' : 'مسح التصفية'}</button>` : ''}`;
+        grid.innerHTML = list.length
+            ? list.slice(0, state.shown).map((c) => programCard(c, isEN)).join('')
+            : `<p class="empty-state"><i class="fas fa-magnifying-glass"></i>${isEN ? 'No programs match your search.' : 'لا توجد برامج مطابقة لبحثك.'}</p>`;
+        more.hidden = list.length <= state.shown;
+    }
+
+    readAddress();
+    drawHead();
     try {
-        const data = await apiFetch(`/api/courses?limit=500${type ? `&type=${type}` : ''}`);
-        courses = data.courses || [];
+        const data = await apiFetch('/api/courses?limit=500&view=card');
+        const order = ['master', 'diploma', 'course', 'phd'];
+        courses = (data.courses || []).map((c) => {
+            const spec = specialtyOf(c);
+            return { ...c, text: [c.titleAr, c.titleEn, c.specialty, c.descriptionAr, c.descriptionEn, spec.ar, spec.en].join(' ').toLowerCase() };
+        }).sort((x, y) => (y.featured ? 1 : 0) - (x.featured ? 1 : 0) || order.indexOf(x.type) - order.indexOf(y.type));
     } catch (err) {
+        count.textContent = '';
         grid.innerHTML = `<p class="empty-state"><i class="fas fa-triangle-exclamation"></i>${isEN ? 'Could not load programs. Please try again.' : 'تعذر تحميل البرامج. يرجى إعادة المحاولة.'}</p>`;
         return;
     }
+    draw();
 
-    const chip = document.createElement('div');
-    chip.className = 'specialty-chip-row';
-    search.closest('.search-box-wrapper').after(chip);
-
-    function renderChip() {
-        chip.innerHTML = specialty
-            ? `<button type="button" class="specialty-chip" aria-label="${isEN ? 'Remove specialty filter' : 'إزالة تصفية التخصص'}">
-                   <i class="fas ${specialty.icon}"></i> ${esc(isEN ? specialty.en : specialty.ar)} <i class="fas fa-xmark"></i>
-               </button>`
-            : '';
-    }
-
-    function apply() {
-        const q = search.value.toLowerCase().trim();
-        if (area) area.classList.toggle('hidden', !specialty && !q);
-        const list = courses.filter((c) => {
-            const spec = specialtyOf(c);
-            const text = [c.titleAr, c.titleEn, c.specialty, c.descriptionAr, c.descriptionEn, spec.ar, spec.en].join(' ').toLowerCase();
-            return (!specialty || spec.key === specialty.key) && (!q || text.includes(q));
-        });
-        if (count) count.textContent = list.length;
-        grid.innerHTML = list.length
-            ? list.map((c) => programCard(c, isEN)).join('')
-            : `<p class="empty-state"><i class="fas fa-magnifying-glass"></i>${isEN ? 'No programs match your search.' : 'لا توجد برامج مطابقة لبحثك.'}</p>`;
-    }
-
-    chip.addEventListener('click', (e) => {
-        if (!e.target.closest('.specialty-chip')) return;
-        specialty = null;
-        history.replaceState(null, '', window.location.pathname);
-        renderChip();
-        apply();
+    const change = (part, push) => {
+        Object.assign(state, part, { shown: CATALOG_STEP });
+        history[push ? 'pushState' : 'replaceState'](null, '', address());
+        drawHead();
+        draw();
+    };
+    tracks.forEach((a) => a.addEventListener('click', (e) => {
+        if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+        e.preventDefault();
+        if (a.dataset.type !== state.type) change({ type: a.dataset.type }, true);
+    }));
+    select.addEventListener('change', () => change({ specialty: select.value }));
+    let typing;
+    search.addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => change({ q: search.value.trim() }), 180); });
+    count.addEventListener('click', (e) => {
+        if (!e.target.closest('.catalog-clear')) return;
+        search.value = '';
+        change({ specialty: '', q: '' });
     });
-    search.addEventListener('input', apply);
+    more.addEventListener('click', () => {
+        const from = state.shown;
+        state.shown += CATALOG_STEP;
+        draw();
+        const next = grid.children[from] && grid.children[from].querySelector('h3 a');
+        if (next) next.focus({ preventScroll: true });
+    });
+    window.addEventListener('popstate', () => { readAddress(); state.shown = CATALOG_STEP; drawHead(); draw(); });
     grid.addEventListener('click', (e) => {
         const btn = e.target.closest('[data-add]');
-        if (!btn) return;
-        const course = courses.find((c) => c._id === btn.dataset.add);
+        const course = btn && courses.find((c) => c._id === btn.dataset.add);
         if (course) window.addCourseToCart(course);
     });
-    window.resetCatalog = () => {
-        specialty = null;
-        search.value = '';
-        history.replaceState(null, '', window.location.pathname);
-        renderChip();
-        apply();
-    };
-
-    renderChip();
-    apply();
-    if (area && specialty) area.scrollIntoView({ behavior: 'smooth', block: 'start' });
 };
+
+// The heading of the programs page: a track's title, tagline and text are the ones of its card on the
+// home page, so they are written once (Website → Page content)
+function drawCatalogHead(data, isEN) {
+    const root = document.querySelector('[data-catalog]');
+    if (!root) return;
+    const type = root.dataset.type;
+    const view = type ? (data.pathways || []).find((p) => p.key === type) : NIBRAS_CONTENT.allPrograms;
+    if (!view) return;
+    const pick = (f) => (isEN && view[`${f}En`]) || view[`${f}Ar`] || '';
+    const set = (key, text) => document.querySelectorAll(`[data-view="${key}"]`).forEach((el) => { el.textContent = text; });
+    set('title', pick('title'));
+    set('tagline', pick('tagline'));
+    set('desc', pick('desc'));
+    set('crumb', type ? pick('title') : pick('crumb'));
+    document.querySelectorAll('[data-crumb-all]').forEach((el) => { el.hidden = !type; });
+    document.title = `${pick('title')} | ${isEN ? 'Nibras Academy' : 'أكاديمية نبراس'}`;
+    const hero = document.querySelector('.page-header[data-hero]');
+    const key = type ? NIBRAS_CONTENT.trackPages[type].replace('.html', '') : 'programs';
+    if (hero && hero.dataset.hero !== key) { hero.dataset.hero = key; drawHeroes(data); }
+}
 
 // --- Admin-managed content (page images, pathways, numbers, cards, testimonials) ---
 const SITE_CACHE_KEY = 'nibras_site_v1';
@@ -1226,6 +1315,18 @@ function initSiteContent(isEN) {
     }).catch(() => {});
 }
 
+// The picture behind a page's heading
+function drawHeroes(data) {
+    const need = window.innerWidth * Math.min(window.devicePixelRatio || 1, 2);
+    const width = MEDIA_WIDTHS.find((w) => w >= need) || 1600;
+    document.querySelectorAll('[data-hero]').forEach((el) => {
+        const url = data.heroes && data.heroes[el.dataset.hero];
+        el.classList.toggle('has-image', !!url);
+        if (url) el.style.setProperty('--hero-image', `url("${safeUrl(url)}${isUpload(url) ? `?w=${width}` : ''}")`);
+        else el.style.removeProperty('--hero-image');
+    });
+}
+
 function renderSiteContent(data, isEN) {
     const lang = isEN ? 'en' : 'ar';
     renderSiteLinks(data);
@@ -1233,7 +1334,7 @@ function renderSiteContent(data, isEN) {
     const pick = (item, field) => (isEN && item[`${field}En`]) || item[`${field}Ar`] || '';
     const trackUrl = (key) => `/pages/${lang}/${NIBRAS_CONTENT.trackPages[key]}`;
     const media = (item, cls) => item.image
-        ? `<div class="${cls}"><img src="${safeUrl(item.image)}" alt="" loading="lazy" /></div>`
+        ? `<div class="${cls}"><img ${picAttrs(item.image, CARD_SIZES)} alt="" loading="lazy" /></div>`
         : `<div class="${cls} ${cls}--icon"><i class="fas ${esc(item.icon || 'fa-star')}" aria-hidden="true"></i></div>`;
     // "Label: text" shows its label in bold
     const point = (text) => {
@@ -1242,12 +1343,8 @@ function renderSiteContent(data, isEN) {
     };
     const arrow = `<i class="fas fa-arrow-left" aria-hidden="true"></i>`;
 
-    document.querySelectorAll('[data-hero]').forEach((el) => {
-        const url = data.heroes && data.heroes[el.dataset.hero];
-        el.classList.toggle('has-image', !!url);
-        if (url) el.style.setProperty('--hero-image', `url("${safeUrl(url)}")`);
-        else el.style.removeProperty('--hero-image');
-    });
+    drawHeroes(data);
+    drawCatalogHead(data, isEN);
 
     document.querySelectorAll('[data-pathways]').forEach((el) => {
         el.innerHTML = (data.pathways || []).map((p, i) => `
@@ -1309,7 +1406,7 @@ function renderSiteContent(data, isEN) {
             <figure class="quote">
                 <blockquote>${esc(pick(t, 'quote'))}</blockquote>
                 <figcaption>
-                    ${t.image ? `<img src="${safeUrl(t.image)}" alt="" loading="lazy" />` : `<span class="quote-avatar" aria-hidden="true">${esc(pick(t, 'name').charAt(0))}</span>`}
+                    ${t.image ? `<img ${picAttrs(t.image, '64px')} alt="" loading="lazy" />` : `<span class="quote-avatar" aria-hidden="true">${esc(pick(t, 'name').charAt(0))}</span>`}
                     <span><strong>${esc(pick(t, 'name'))}</strong>${pick(t, 'role') ? `<span>${esc(pick(t, 'role'))}</span>` : ''}</span>
                 </figcaption>
             </figure>`).join('');
@@ -1326,10 +1423,10 @@ async function initFeaturedPrograms(isEN) {
     let picks = [];
 
     try {
-        const featured = await apiFetch('/api/courses?featured=true&status=available&limit=6');
+        const featured = await apiFetch('/api/courses?featured=true&status=available&limit=6&view=card');
         picks = featured.courses || [];
         if (!picks.length) {
-            const byType = await Promise.all(types.map((t) => apiFetch(`/api/courses?type=${t}&status=available&limit=6`)));
+            const byType = await Promise.all(types.map((t) => apiFetch(`/api/courses?type=${t}&status=available&limit=6&view=card`)));
             byType.forEach(({ courses = [] }) => {
                 if (picks.length >= 3) return;
                 const fresh = courses.filter((c) => !picks.some((p) => p._id === c._id));
@@ -1356,13 +1453,61 @@ async function initFeaturedPrograms(isEN) {
 }
 
 function initContactPrefill() {
-    const subject = new URLSearchParams(window.location.search).get('subject');
+    const params = new URLSearchParams(window.location.search);
+    const subject = params.get('subject');
     const field = document.querySelector('input[name="subject"], input[name="programOrService"]');
     if (subject && field) field.value = subject.slice(0, 200);
+    // the site's one enquiry form: a company is asked for its name and needs, a person for a program
+    const kind = document.getElementById('cKind');
+    if (!kind) return;
+    const COMPANY = { corporate: 'الخدمات التدريبية للشركات', centers: 'خدمات مراكز التدريب' };
+    const asked = COMPANY[params.get('type')];
+    if (asked) kind.value = asked;
+    const show = () => {
+        const who = Object.values(COMPANY).includes(kind.value) ? 'organization' : 'person';
+        document.querySelectorAll('#contactForm [data-for]').forEach((el) => { el.hidden = el.dataset.for !== who; });
+    };
+    kind.addEventListener('change', show);
+    show();
 }
 
 // Checkout shows current prices from the server and sends program ids only.
 // The server prices the order, saves it for the admin and returns the WhatsApp message.
+// A picture of the bank transfer, sent to the academy from the page itself (24 Dec 2026): after an
+// order, and in the customer's page. `send` gets the form's data and returns a promise.
+function receiptBox(box, { send, done }) {
+    const isEN = document.documentElement.lang === 'en';
+    const T = isEN
+        ? { title: 'Already transferred? Send the receipt here', hint: 'A picture or a PDF, up to 10 MB.', file: 'The receipt', amount: 'The amount you transferred (optional)', ph: 'For example: 4000 SAR', send: 'Send the receipt', sending: 'Sending…', ok: 'We have received your receipt.', okText: 'Our team will check it and confirm your payment.', more: 'Send another receipt', big: 'The file is larger than 10 MB.', fail: 'Could not send it. Try again, or send it on WhatsApp.' }
+        : { title: 'هل أتممت التحويل؟ ارفع الإيصال هنا', hint: 'صورة أو ملف PDF، بحد أقصى 10 ميجابايت.', file: 'صورة الإيصال', amount: 'المبلغ الذي حوّلته (اختياري)', ph: 'مثال: 4000 ريال', send: 'إرسال الإيصال', sending: 'جاري الإرسال…', ok: 'تم استلام الإيصال.', okText: 'سيراجعه فريقنا ويؤكد لك الدفع.', more: 'إرسال إيصال آخر', big: 'حجم الملف أكبر من 10 ميجابايت.', fail: 'تعذر الإرسال. حاول مرة أخرى، أو أرسله عبر واتساب.' };
+    const form = () => {
+        box.innerHTML = `<form class="receipt-box"><h4><i class="fas fa-file-arrow-up" aria-hidden="true"></i> ${T.title}</h4><p>${T.hint}</p>
+            <label>${T.file}<input type="file" name="file" required accept="image/jpeg,image/png,image/webp,application/pdf"></label>
+            <label>${T.amount}<input type="text" name="amount" maxlength="60" placeholder="${T.ph}"></label>
+            <button class="btn-primary" type="submit">${T.send}</button></form>`;
+        const f = box.firstElementChild;
+        f.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const file = f.elements.file.files[0];
+            if (!file) return;
+            if (file.size > 10 * 1024 * 1024) { showToast(T.big, true); return; }
+            const button = f.querySelector('button');
+            button.disabled = true; button.textContent = T.sending;
+            try {
+                await send(new FormData(f));
+                box.innerHTML = `<div class="receipt-box is-sent" role="status"><h4><i class="fas fa-circle-check" aria-hidden="true"></i> ${T.ok}</h4><p>${T.okText}</p><button type="button" class="receipt-more">${T.more}</button></div>`;
+                box.querySelector('.receipt-more').addEventListener('click', form);
+                if (done) done();
+            } catch (err) {
+                const parts = String((err.payload && err.message) || T.fail).split(' / ');
+                showToast(isEN ? parts[1] || parts[0] : parts[0], true);
+                button.disabled = false; button.textContent = T.send;
+            }
+        });
+    };
+    form();
+}
+
 async function initCheckout(isEN) {
     const form = document.getElementById('checkoutForm');
     if (!form) return;
@@ -1436,6 +1581,11 @@ async function initCheckout(isEN) {
         show(way);
         const intro = isEN ? 'Hello, this is my bank transfer receipt.' : 'السلام عليكم، هذا إيصال التحويل البنكي.';
         window.NibrasBank.render(box.querySelector('.checkout-bank'), { receiptText: `${intro}\n\n${data.whatsappText}` });
+        if (data.receiptToken) {
+            const place = document.createElement('div');
+            box.querySelector('.checkout-bank .bank-send').before(place);
+            receiptBox(place, { send: (body) => { body.append('token', data.receiptToken); return apiFetch('/api/inquiries/receipt', { method: 'POST', body }); } });
+        }
         layout.classList.add('is-sent');
         window.scrollTo({ top: window.scrollY + layout.getBoundingClientRect().top - 110, behavior: 'smooth' });
     }
@@ -1565,7 +1715,7 @@ window.NibrasArticles = (function () {
     const cut = (s, n) => (s.length > n ? `${s.slice(0, n - 1).trim()}…` : s);
     function card(a) {
         return `<a class="article-card${a.featured ? ' is-featured' : ''}" href="${href(a)}">`
-            + `<span class="article-card__img">${a.image ? `<img src="${esc(a.image)}" alt="" loading="lazy" width="800" height="420" />` : '<i class="fas fa-feather-pointed" aria-hidden="true"></i>'}</span>`
+            + `<span class="article-card__img">${a.image ? `<img ${picAttrs(a.image, CARD_SIZES)} alt="" loading="lazy" width="800" height="420" />` : '<i class="fas fa-feather-pointed" aria-hidden="true"></i>'}</span>`
             + `<span class="article-card__body">${a.featured ? `<span class="article-star"><i class="fas fa-star" aria-hidden="true"></i> ${en() ? 'Featured' : 'مميز'}</span>` : ''}`
             + `<strong>${esc(pick(a, 'title'))}</strong><span class="article-card__excerpt">${esc(cut(pick(a, 'excerpt'), 180))}</span></span></a>`;
     }

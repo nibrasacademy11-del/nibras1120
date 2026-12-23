@@ -72,7 +72,7 @@ export function WhatsAppButton({ c }) {
   );
 }
 
-function WhatsAppDialog({ c, onClose }) {
+export function WhatsAppDialog({ c, onClose }) {
   const { t, lang } = useI18n();
   const templates = useLoad('/api/v2/whatsapp-templates');
   const [key, setKey] = useState('');
@@ -109,7 +109,18 @@ function WhatsAppDialog({ c, onClose }) {
 
 // ---- ready lists and bulk actions (customers page) ----
 
-export const READY_LISTS = ['overdue', 'low_attendance', 'cert_unpaid', 'paper_pending', 'stale'];
+export const READY_LISTS = ['waiting', 'overdue', 'low_attendance', 'cert_unpaid', 'paper_pending', 'stale', 'finished'];
+
+// The customers as a list, or as a board by stage (lead, interested, customer, lost)
+export function CustomersView({ on }) {
+  const { t } = useI18n();
+  return (
+    <nav className="seg" aria-label={t('cu_view')}>
+      <Link to="/customers" className={on === 'list' ? 'on' : ''}>{t('cu_list')}</Link>
+      <Link to="/leads" className={on === 'board' ? 'on' : ''}>{t('cu_board')}</Link>
+    </nav>
+  );
+}
 
 export function ReadyLists({ value, onChange }) {
   const { t } = useI18n();
@@ -222,7 +233,7 @@ export default function Leads() {
     <>
       <div className="page-head">
         <h1 className="page-title">{t('leadsNav')}</h1>
-        <div className="row"><span className="muted">{t('owner')}:</span><StaffSelect value={owner} onChange={setOwner} allowEmpty /></div>
+        <div className="row"><CustomersView on="board" /><span className="muted">{t('owner')}:</span><StaffSelect value={owner} onChange={setOwner} allowEmpty /></div>
       </div>
       <p className="muted"><small>{t('leadsHint')}</small></p>
       <ErrorBox error={error} />

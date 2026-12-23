@@ -23,8 +23,8 @@ const siteSettingsSchema = new mongoose.Schema({
     phone: { type: String, default: '01112220796' },
     email: { type: String, default: 'info@nibras-ac.com' },
     whatsapp: { type: String, default: '201112220796' },
-    addressAr: { type: String, default: 'الشيخ زايد، القاهرة، مصر' },
-    addressEn: { type: String, default: 'Sheikh Zayed, Cairo, Egypt' },
+    addressAr: { type: String, default: 'الشيخ زايد، الجيزة، مصر' },
+    addressEn: { type: String, default: 'Sheikh Zayed, Giza, Egypt' },
     mapUrl: { type: String, default: 'https://maps.google.com/?q=Sheikh+Zayed+City+Giza' },
     socialLinks: {
         facebook: { type: String, default: 'https://www.facebook.com/nibars8883' },

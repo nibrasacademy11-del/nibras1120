@@ -18,7 +18,6 @@ import Programs, { ProgramDetail } from './pages/Programs.jsx';
 import Enrollments, { EnrollmentDetail, MyPrograms, Reviews } from './pages/Enrollments.jsx';
 import Commissions from './pages/Commissions.jsx';
 import Reports, { ReportView } from './pages/Reports.jsx';
-import Analytics from './pages/Analytics.jsx';
 import Complaints, { MyComplaints } from './pages/Complaints.jsx';
 import Attendance, { Attend, Kiosk, Leaves, PairDevice } from './pages/Attendance.jsx';
 import SystemHealth from './pages/SystemHealth.jsx';
@@ -36,6 +35,9 @@ import { IssuedDocPage, IssuedDocsList } from './pages/IssuedDocs.jsx';
 import InviteResponse from './pages/InviteResponse.jsx';
 import PrintSamples from './pages/PrintSamples.jsx';
 import Leads from './pages/Crm360.jsx';
+import WebOrders from './pages/WebOrders.jsx';
+import Ads from './pages/Ads.jsx';
+import Targets from './pages/Targets.jsx';
 import MyLectures from './pages/MyLectures.jsx';
 import ProfileRequests from './pages/ProfileRequests.jsx';
 import Certificates, { CertificateDetail, MyCertificates } from './pages/Certificates.jsx';
@@ -112,7 +114,7 @@ export default function App() {
         <Route path="/reports" element={<Reports />} />
         <Route path="/reports/:id" element={<ReportView />} />
         <Route path="/insights" element={<Navigate to="/" replace />} />
-        <Route path="/analytics" element={<Guard permission="reports.view" minScope="team"><Analytics /></Guard>} />
+        <Route path="/analytics" element={<Navigate to="/" replace />} />
         <Route path="/certificates" element={<Guard permission="certificates.view"><Certificates /></Guard>} />
         <Route path="/certificates/bundle/:no" element={<BundlePage />} />
         <Route path="/certificates/:id" element={<CertificateDetail />} />
@@ -134,6 +136,9 @@ export default function App() {
         <Route path="/enrollments/:id" element={<Guard permission="enrollments.view"><EnrollmentDetail /></Guard>} />
         <Route path="/reviews" element={<Guard permission="enrollments.approve" minScope="team"><Reviews /></Guard>} />
         <Route path="/customers" element={<Guard permission="customers.view"><Customers /></Guard>} />
+        <Route path="/web-orders" element={<Guard permission="customers.view" minScope="all"><WebOrders /></Guard>} />
+        <Route path="/ads" element={['super_admin', 'assistant'].includes(me.user.role) ? <Ads /> : <div className="card empty">{t('forbidden')}</div>} />
+        <Route path="/targets" element={['super_admin', 'assistant'].includes(me.user.role) ? <Targets /> : <div className="card empty">{t('forbidden')}</div>} />
         <Route path="/requests" element={<Guard permission="access_requests.view"><Requests /></Guard>} />
         <Route path="/customer-accounts" element={<Guard permission="customer_accounts.view" minScope="all"><CustomerAccounts /></Guard>} />
         <Route path="/print-samples" element={['super_admin', 'assistant'].includes(me.user.role) ? <PrintSamples /> : <div className="card empty">{t('forbidden')}</div>} />

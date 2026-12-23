@@ -3,7 +3,9 @@ const Enrollment = require('../../models/Enrollment');
 const Course = require('../../models/Course');
 const ProgramModule = require('../../models/ProgramModule');
 const Cohort = require('../../models/Cohort');
+const Certificate = require('../../models/Certificate');
 const Customer = require('../../models/Customer');
+const Inquiry = require('../../models/Inquiry');
 const Team = require('../../models/Team');
 const User = require('../../models/User');
 const audit = require('../../lib/audit');
@@ -175,7 +177,7 @@ exports.create = async (req, res) => {
     if (String(owner) !== req.user.id && req.scope === 'own' && String(owner) !== String(customer.owner)) {
         throw new HttpError(403, 'لا يمكنك إسناد التسجيل لموظف آخر. / You cannot assign the enrollment to someone else.');
     }
-    const e = await createEnrollment(req, { customer, program, cohort, owner, enrolledAt: req.body.enrolledAt ? new Date(req.body.enrolledAt) : new Date(), notes: str(req.body.notes, 2000), waiting });
+    const e = await createEnrollment(req, { customer, program, cohort, owner, enrolledAt: req.body.enrolledAt ? new Date(req.body.enrolledAt) : new Date(), notes: str(req.body.notes, 2000), waiting, certificate: ['delivery', 'pdf'].includes(req.body.certificateDelivery) ? req.body.certificateDelivery : '' });
     res.status(201).json({ item: await view(req, await Enrollment.findById(e._id).populate(POP)) });
 };
 
@@ -191,8 +193,18 @@ async function singleModule(program) {
 
 exports._singleModule = (program) => singleModule(program);
 
+// A course with two prices: the certificate the customer chose in their last order on the website,
+// printed and delivered or as a PDF only. Programs with one price have no choice ('').
+async function certificateChoice(customerId, programId) {
+    const course = await Course.findById(programId).select('pdfPrice').lean();
+    if (!course || !(course.pdfPrice > 0)) return '';
+    const last = await Inquiry.findOne({ customer: customerId, items: { $elemMatch: { course: programId, certificate: { $in: ['delivery', 'pdf'] } } } }).sort({ createdAt: -1 }).select('items').lean();
+    const item = last && last.items.find((i) => String(i.course) === String(programId));
+    return item ? item.certificate : 'delivery';
+}
+
 // Creates an enrollment with the program's current modules; also used when a group adds members
-async function createEnrollment(req, { customer, program, cohort = null, owner = null, enrolledAt = new Date(), notes = '', waiting = false }) {
+async function createEnrollment(req, { customer, program, cohort = null, owner = null, enrolledAt = new Date(), notes = '', waiting = false, certificate = '' }) {
     const team = owner ? await teamOf(owner) : null;
     let modules = await ProgramModule.find({ program: program._id, active: true }).sort({ order: 1 }).lean();
     if (!modules.length) modules = [await singleModule(program)];
@@ -219,6 +231,7 @@ async function createEnrollment(req, { customer, program, cohort = null, owner =
             modules: modules.map(snapshot),
             modulesRequired: program.modulesRequired || 0,
             waitingSince: waiting ? new Date() : null,
+            certificateDelivery: certificate || await certificateChoice(customer._id, program._id),
             notes,
             createdBy: req.user.id
         });
@@ -301,6 +314,12 @@ exports.update = async (req, res) => {
         e.cohort = cohort ? cohort._id : null;
     }
     if (req.body.notes !== undefined) e.notes = str(req.body.notes, 2000);
+    // The customer changed their mind about the printed certificate: the ones already issued follow
+    if (['delivery', 'pdf'].includes(req.body.certificateDelivery) && req.body.certificateDelivery !== e.certificateDelivery) {
+        changes.certificateDelivery = { from: e.certificateDelivery || 'delivery', to: req.body.certificateDelivery };
+        e.certificateDelivery = req.body.certificateDelivery;
+        await Certificate.updateMany({ enrollment: e._id, status: { $in: ['Valid', 'Suspended'] } }, { $set: { 'delivery.paper.needed': e.certificateDelivery !== 'pdf' } });
+    }
     if (req.body.enrolledAt !== undefined) {
         const at = parseDate(req.body.enrolledAt);
         if (!P.isManagement(req.user.role)) throw new HttpError(403, 'تاريخ التسجيل يعدّله المالك أو المدير العام. / Only the owner and the general manager change the enrollment date.');

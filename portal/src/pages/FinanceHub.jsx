@@ -5,6 +5,7 @@ import { useAuth } from '../auth.jsx';
 import { useI18n } from '../i18n.jsx';
 import { ErrorBox, Field, Loading, Modal, Pill, useAction, useLoad } from '../components/ui.jsx';
 import Payments, { Accounts, Amounts, Approvals, Currencies, Expenses, FinanceSummary, Money } from './Finance.jsx';
+import Receipts from './Receipts.jsx';
 import { PrintButton, PrintHeader } from '../components/Print.jsx';
 
 // One place for the academy's money, for an owner without an accountant:
@@ -211,39 +212,45 @@ function MonthClose() {
   );
 }
 
+// Five tabs (24 Dec 2026). What used to be a tab of its own is a view inside one of them, and its
+// old address (?tab=approvals) still opens it.
 const TABS = [
-  { key: 'today', label: 'fhTodayTab' },
+  { key: 'today', label: 'fhTodayTab', views: [['today', 'fhNow'], ['summary', 'financeSummary']] },
   { key: 'receivables', label: 'fhReceivables' },
-  { key: 'payments', label: 'paymentsNav' },
-  { key: 'approvals', label: 'approvalsNav' },
+  { key: 'payments', label: 'paymentsNav', views: [['payments', 'fhPaymentsAll'], ['receipts', 'tr_title'], ['approvals', 'approvalsNav']] },
   { key: 'expenses', label: 'expensesNav' },
-  { key: 'accounts', label: 'accountsNav' },
-  { key: 'summary', label: 'financeSummary' },
-  { key: 'close', label: 'fhClose' },
-  { key: 'currencies', label: 'currenciesNav' }
+  { key: 'accounts', label: 'fhVaults', views: [['accounts', 'accountsNav'], ['currencies', 'currenciesNav'], ['close', 'fhClose']] }
 ];
+const tabOf = (view) => TABS.find((x) => x.key === view || (x.views || []).some(([k]) => k === view));
 
 export default function FinanceHub() {
   const { t } = useI18n();
   const [params, setParams] = useSearchParams();
-  const tab = TABS.some((x) => x.key === params.get('tab')) ? params.get('tab') : 'today';
+  const view = tabOf(params.get('tab')) ? params.get('tab') : 'today';
+  const tab = tabOf(view);
   const go = (key, state) => setParams(state ? { tab: key, state } : { tab: key });
   return (
     <>
       <h1 className="page-title no-print">{t('fhTitle')}</h1>
       <div className="tabs" role="tablist">
-        {TABS.map((x) => <button key={x.key} type="button" role="tab" aria-selected={tab === x.key} className={`tab${tab === x.key ? ' active' : ''}`} onClick={() => go(x.key)}>{t(x.label)}</button>)}
+        {TABS.map((x) => <button key={x.key} type="button" role="tab" aria-selected={tab === x} className={`tab${tab === x ? ' active' : ''}`} onClick={() => go(x.key)}>{t(x.label)}</button>)}
       </div>
+      {tab.views && (
+        <div className="seg seg--page no-print">
+          {tab.views.map(([k, label]) => <button key={k} type="button" className={view === k ? 'on' : ''} aria-pressed={view === k} onClick={() => go(k)}>{t(label)}</button>)}
+        </div>
+      )}
       <div className="hub-body">
-        {tab === 'today' && <Today go={go} />}
-        {tab === 'receivables' && <Receivables key={params.get('state') || 'overdue'} initial={params.get('state') || 'overdue'} />}
-        {tab === 'payments' && <Payments />}
-        {tab === 'approvals' && <Approvals />}
-        {tab === 'expenses' && <Expenses />}
-        {tab === 'accounts' && <Accounts />}
-        {tab === 'summary' && <FinanceSummary />}
-        {tab === 'close' && <MonthClose />}
-        {tab === 'currencies' && <Currencies />}
+        {view === 'today' && <Today go={go} />}
+        {view === 'summary' && <FinanceSummary />}
+        {view === 'receivables' && <Receivables key={params.get('state') || 'overdue'} initial={params.get('state') || 'overdue'} />}
+        {view === 'payments' && <Payments />}
+        {view === 'receipts' && <Receipts />}
+        {view === 'approvals' && <Approvals />}
+        {view === 'expenses' && <Expenses />}
+        {view === 'accounts' && <Accounts />}
+        {view === 'currencies' && <Currencies />}
+        {view === 'close' && <MonthClose />}
       </div>
     </>
   );

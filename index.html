@@ -16,12 +16,12 @@
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://www.nibras-ac.com/" />
   <meta property="og:image" content="https://www.nibras-ac.com/assets/img/logo.png" />
-  <link rel="icon" type="image/png" href="/assets/img/logo.png" />
+  <link rel="icon" type="image/png" sizes="96x96" href="/assets/img/favicon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=El+Messiri:wght@500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=El+Messiri:wght@500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261223f" />
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261224f" />
   <link rel="stylesheet" href="/assets/css/application.css?v=20261223b" />
 </head>
 <body>
@@ -48,18 +48,16 @@
   <nav id="navbar" class="navbar">
     <div class="nav-container">
       <a href="/index.html" class="nav-logo">
-        <img src="/assets/img/logo.png" alt="أكاديمية نبراس للتدريب والتأهيل المهني" width="54" height="54" />
+        <img src="/assets/img/logo-216.webp" alt="أكاديمية نبراس للتدريب والتأهيل المهني" width="54" height="54" />
         <span>أكاديمية نبراس</span>
       </a>
       <ul class="nav-links" id="navLinks">
         <li><a href="/index.html" class="nav-link active">الرئيسية</a></li>
-        <li><a href="/pages/ar/about.html" class="nav-link">عن نبراس</a></li>
-        <li><a href="/pages/ar/programs.html" class="nav-link">البرامج والخدمات</a></li>
+        <li><a href="/pages/ar/programs.html" class="nav-link">البرامج</a></li>
         <li><a href="/pages/ar/corporate.html" class="nav-link">حلول الشركات</a></li>
         <li><a href="/pages/ar/application.html" class="nav-link">استمارة التسجيل</a></li>
-        <li><a href="/articles" class="nav-link">المقالات</a></li>
+        <li><a href="/pages/ar/about.html" class="nav-link">عن نبراس</a></li>
         <li><a href="/pages/ar/contact.html" class="nav-link">تواصل معنا</a></li>
-        <li><a href="/pages/ar/verify.html" class="nav-link">التحقق من الشهادات</a></li>
       </ul>
       <div class="nav-actions">
         <a href="/en/index.html" class="lang-switch-btn"><i class="fas fa-globe"></i> English</a>
@@ -74,13 +72,11 @@
   <div class="mobile-menu" id="mobileMenu">
     <ul>
       <li><a href="/index.html">الرئيسية</a></li>
-      <li><a href="/pages/ar/about.html">عن نبراس</a></li>
-      <li><a href="/pages/ar/programs.html">البرامج والخدمات</a></li>
+      <li><a href="/pages/ar/programs.html">البرامج</a></li>
       <li><a href="/pages/ar/corporate.html">حلول الشركات</a></li>
       <li><a href="/pages/ar/application.html">استمارة التسجيل</a></li>
-      <li><a href="/articles">المقالات</a></li>
+      <li><a href="/pages/ar/about.html">عن نبراس</a></li>
       <li><a href="/pages/ar/contact.html">تواصل معنا</a></li>
-      <li><a href="/pages/ar/verify.html">التحقق من الشهادات</a></li>
       <li id="mobileNavAuth"><a href="/pages/ar/login.html" class="mobile-btn">تسجيل الدخول</a></li>
     </ul>
   </div>
@@ -111,7 +107,6 @@
       </div>
     </div>
   </section>
-
 
   <section class="band band--wine stats-band" aria-labelledby="statsTitle">
     <div class="container">
@@ -180,34 +175,26 @@
   <section class="band" id="pathways">
     <div class="container">
       <div class="section-header">
-        <div class="section-badge">مسارات التعلم</div>
+        <div class="section-badge">برامجنا</div>
         <h2 class="section-title">مسارات تعليمية <span class="highlight">تناسب طموحك المهني</span></h2>
-        <p class="section-subtitle">من تطوير مهارة محددة إلى بناء مسار مهني أكثر تقدماً، اختر المسار الذي يناسب مرحلتك وهدفك.</p>
+        <p class="section-subtitle">كل البرامج عن بُعد بمحاضرات مباشرة ومسجلة، لتتعلم دون أن تترك عملك.</p>
       </div>
       <div class="paths" data-pathways></div>
-    </div>
-  </section>
-
-  <section class="band band--tint" id="featured">
-    <div class="container">
-      <div class="section-header">
-        <div class="section-badge">برامج مختارة</div>
-        <h2 class="section-title">ابدأ من <span class="highlight">برنامج يناسب هدفك</span></h2>
-        <p class="section-subtitle">تُقدَّم جميع برامج نبراس عن بُعد بمحاضرات مباشرة ومسجلة، لتتعلم دون أن تترك عملك.</p>
-      </div>
-      <div class="programs-grid" id="featuredPrograms">
-        <div class="program-card is-loading"></div>
-        <div class="program-card is-loading"></div>
-        <div class="program-card is-loading"></div>
+      <div id="featured">
+        <h3 class="sub-title">برامج مختارة</h3>
+        <div class="programs-grid" id="featuredPrograms">
+          <div class="program-card is-loading"></div>
+          <div class="program-card is-loading"></div>
+          <div class="program-card is-loading"></div>
+        </div>
       </div>
       <div class="btn-row btn-row--center" style="margin-top: 36px">
-        <a class="btn-outline" href="/pages/ar/programs.html">عرض جميع البرامج <i class="fas fa-arrow-left"></i></a>
+        <a class="btn-primary" href="/pages/ar/programs.html">عرض جميع البرامج <i class="fas fa-arrow-left" aria-hidden="true"></i></a>
       </div>
     </div>
   </section>
 
-
-  <section class="band">
+  <section class="band band--tint" id="specialties">
     <div class="container">
       <div class="section-header">
         <div class="section-badge">التخصصات المهنية</div>
@@ -229,6 +216,7 @@
         </div>
     </div>
   </section>
+
   <section class="band band--wine" data-testimonials hidden>
     <div class="container">
       <div class="section-header">
@@ -238,7 +226,6 @@
       <div class="quotes"></div>
     </div>
   </section>
-
 
   <section class="band band--tint" id="articles" hidden>
     <div class="container">
@@ -265,28 +252,13 @@
     </div>
   </section>
 
-  <section class="band band--center final-call">
-    <div class="container">
-      <h2>مستواك القادم يبدأ من هنا</h2>
-      <p class="lead">لا تتوقف عند ما تعرفه... اكتشف ما يمكنك أن تصبح عليه.</p>
-      <div class="btn-row btn-row--center">
-        <a class="btn-primary" href="pages/ar/programs.html">
-            استكشف البرامج <i class="fas fa-arrow-left"></i>
-          </a>
-        <a class="btn-outline" href="pages/ar/contact.html">
-            تواصل مع مستشار تعليمي <i class="fab fa-whatsapp"></i>
-          </a>
-      </div>
-    </div>
-  </section>
-
   <!-- Footer -->
   <footer class="footer">
     <div class="footer-top">
       <div class="container">
         <div class="footer-grid">
           <div class="footer-brand">
-            <img src="/assets/img/logo.png" alt="أكاديمية نبراس" width="72" height="72" loading="lazy" />
+            <img src="/assets/img/logo-216.webp" alt="أكاديمية نبراس" width="72" height="72" loading="lazy" />
             <h4>نبراس للتدريب والتأهيل المهني</h4>
             <p>معرفة تُطوّر. مهارات تُمكّن. مستقبل نصنعه معاً.</p>
             <div class="footer-social-row"><div class="social-links">
@@ -304,20 +276,20 @@
             <ul>
               <li><a href="/index.html">الرئيسية</a></li>
               <li><a href="/pages/ar/about.html">عن نبراس</a></li>
-              <li><a href="/pages/ar/programs.html">البرامج والخدمات</a></li>
               <li><a href="/pages/ar/corporate.html">حلول الشركات</a></li>
+              <li><a href="/articles">المقالات</a></li>
               <li><a href="/pages/ar/application.html">استمارة التسجيل</a></li>
               <li><a href="/pages/ar/contact.html">تواصل معنا</a></li>
             </ul>
           </div>
           <div class="footer-links-col">
-            <h5>البرامج والمسارات</h5>
+            <h5>البرامج</h5>
             <ul>
+              <li><a href="/pages/ar/programs.html">كل البرامج</a></li>
               <li><a href="/pages/ar/pro_courses.html">الدورات التدريبية</a></li>
               <li><a href="/pages/ar/diploma.html">الدبلومات المهنية</a></li>
               <li><a href="/pages/ar/masters.html">الماجستير المهني</a></li>
               <li><a href="/pages/ar/phd.html">الدكتوراه المهنية</a></li>
-              <li><a href="/pages/ar/corporate.html">تدريب الشركات</a></li>
             </ul>
           </div>
           <div class="footer-links-col">
@@ -346,12 +318,12 @@
   <button class="scroll-top" id="scrollTop" aria-label="العودة للأعلى"><i class="fas fa-arrow-up"></i></button>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="/assets/js/site-content.js?v=20261223b"></script>
+  <script src="/assets/js/site-content.js?v=20261224f"></script>
 
   <script src="/assets/js/specialties.js?v=20261101"></script>
   <script src="/assets/js/input-rules.js?v=20261121"></script>
-  <script src="/assets/js/script.js?v=20261223f"></script>
-  <script>document.addEventListener("DOMContentLoaded", () => window.NibrasArticles && window.NibrasArticles.list(document.getElementById("homeArticles"), { limit: 6, section: document.getElementById("articles") }));</script>
+  <script src="/assets/js/script.js?v=20261224f"></script>
+  <script>document.addEventListener("DOMContentLoaded", () => window.NibrasArticles && window.NibrasArticles.list(document.getElementById("homeArticles"), { limit: 3, section: document.getElementById("articles") }));</script>
   <script src="/assets/js/application-form.js?v=20261223b"></script>
 </body>
 </html>

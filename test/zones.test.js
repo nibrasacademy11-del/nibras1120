@@ -71,6 +71,8 @@ test('the public site keeps its public calls (contact form, course list)', () =>
     assert.equal(zones.apiAllowed('site', 'POST', '/api/inquiries'), true);
     assert.equal(zones.apiAllowed('site', 'POST', '/api/inquiries/enrollment'), true);
     assert.equal(zones.apiAllowed('site', 'POST', '/api/inquiries/application'), true);
+    assert.equal(zones.apiAllowed('site', 'POST', '/api/inquiries/receipt'), true);
+    assert.equal(zones.apiAllowed('site', 'GET', '/api/inquiries/receipt'), false);
     assert.equal(zones.apiAllowed('site', 'GET', '/api/inquiries/application'), false);
     assert.equal(zones.apiAllowed('site', 'GET', '/api/courses'), true);
     assert.equal(zones.apiAllowed('site', 'GET', '/api/site'), true);

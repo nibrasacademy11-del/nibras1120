@@ -9,6 +9,7 @@ import './styles.css';
 import './refresh.css';
 import './motion.css';
 import './charts.css';
+import './work.css';
 
 // a field written in the wrong letters says so while typing (the input rules, 21 Nov 2026)
 attachRuleHints();

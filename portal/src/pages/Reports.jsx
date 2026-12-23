@@ -7,26 +7,38 @@ import { PrintButton, PrintHeader } from '../components/Print.jsx';
 import { Money } from './Finance.jsx';
 
 const GROUPS = ['crm', 'learning', 'finance', 'hr', 'admin'];
+const ICONS = { customers: '◉', lost_customers: '↘', enrollments: '✎', module_progress: '▤', certificates: '✪', payments: '¤', installments: '◷', program_profit: '▲', revenue_expenses: '⇅', commissions: '%', employee_performance: '★', team_performance: '⚑', employees: '☰', attendance: '◴', tasks: '✓', complaints: '✉', satisfaction: '☺', audit: '⌕' };
 
 export default function Reports() {
   const { t, label } = useI18n();
   const state = useLoad('/api/v2/reports');
+  const [q, setQ] = useState('');
+  const about = (r) => (t(`rd_${r.id}`) !== `rd_${r.id}` ? t(`rd_${r.id}`) : '');
+  const fits = (r) => !q.trim() || `${r.titleAr} ${r.titleEn} ${about(r)}`.toLowerCase().includes(q.trim().toLowerCase());
   return (
     <>
-      <h1 className="page-title">{t('reportsNav')}</h1>
+      <div className="page-head">
+        <h1 className="page-title">{t('reportsNav')}</h1>
+        <input type="search" className="rp-find" aria-label={t('rp_find')} placeholder={t('rp_find')} value={q} onChange={(e) => setQ(e.target.value)} />
+      </div>
       <Loading state={state}>
-        {(d) => GROUPS.map((g) => {
-          const list = d.items.filter((r) => r.group === g);
+        {(d) => (!d.items.some(fits) ? <p className="card empty">{t('noResults')}</p> : GROUPS.map((g) => {
+          const list = d.items.filter((r) => r.group === g && fits(r));
           if (!list.length) return null;
           return (
-            <section className="card" key={g}>
+            <section className="rp-group" key={g}>
               <h2>{t(`rg_${g}`)}</h2>
-              <ul className="report-list">
-                {list.map((r) => <li key={r.id}><Link to={`/reports/${r.id}`}>{label({ ar: r.titleAr, en: r.titleEn })}</Link></li>)}
-              </ul>
+              <div className="rp-grid">
+                {list.map((r) => (
+                  <Link key={r.id} to={`/reports/${r.id}`} className="card rp-card">
+                    <span className="rp-card__icon" aria-hidden="true">{ICONS[r.id] || '▤'}</span>
+                    <span><strong>{label({ ar: r.titleAr, en: r.titleEn })}</strong><small>{about(r)}</small></span>
+                  </Link>
+                ))}
+              </div>
             </section>
           );
-        })}
+        }))}
       </Loading>
     </>
   );

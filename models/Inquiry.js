@@ -36,8 +36,18 @@ const inquirySchema = new mongoose.Schema({
     },
     // How the customer chose to pay at checkout; the online gateways are added here later
     paymentMethod: { type: String, enum: ['', 'service', 'bank'], default: '' },
+    // the advertisement they came from (lib/adSource.js)
+    ad: {
+        link: { type: mongoose.Schema.Types.ObjectId, ref: 'AdLink', default: null },
+        name: { type: String, default: '', maxlength: 120 },
+        platform: { type: String, default: '' },
+        at: { type: Date, default: null }
+    },
+    // Who answered it, and when: by hand, or by contacting the customer from their file
+    handledBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    handledAt: { type: Date, default: null },
     // The customer file this message was filed under (set by the CRM)
-    customer: { type: mongoose.Schema.Types.ObjectId, ref: 'Customer', default: null },
+    customer: { type: mongoose.Schema.Types.ObjectId, ref: 'Customer', default: null, index: true },
     status: { 
         type: String, 
         enum: ['New', 'In Progress', 'Replied', 'Closed'], 

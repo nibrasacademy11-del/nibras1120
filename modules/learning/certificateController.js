@@ -344,6 +344,8 @@ async function issueOne(req, { enrollmentId, moduleId, templateId, names, replac
         version,
         replaces: replaces ? replaces._id : null,
         paymentWaiver: waive || '',
+        // the customer chose the PDF only: no paper copy waits to be printed and delivered
+        delivery: { paper: { needed: e.certificateDelivery !== 'pdf' } },
         statusHistory: [{ status: 'Valid', reason: replaces ? `Reissue of ${replaces.cert_num}` : waive ? `Issued with balance waived: ${waive}` : 'Issued', by: req.user.id, byName: req.user.name, at: now }]
     });
 
@@ -440,7 +442,7 @@ exports.list = async (req, res) => {
     if (q.status) and.push({ status: String(q.status) });
     if (q.kind) and.push({ kind: String(q.kind) });
     if (q.delivery === 'not_emailed') and.push({ kind: { $ne: 'legacy' }, 'delivery.emailedAt': null });
-    if (q.delivery === 'paper_pending') and.push({ kind: { $ne: 'legacy' }, status: 'Valid', 'delivery.paper.status': { $ne: 'delivered' } });
+    if (q.delivery === 'paper_pending') and.push({ kind: { $ne: 'legacy' }, status: 'Valid', 'delivery.paper.status': { $ne: 'delivered' }, 'delivery.paper.needed': { $ne: false } });
     if (q.delivery === 'paper_ready') and.push({ 'delivery.paper.status': 'ready' });
     if (oid(q.customer)) and.push({ customer: oid(q.customer) });
     if (oid(q.enrollment)) and.push({ enrollment: oid(q.enrollment) });

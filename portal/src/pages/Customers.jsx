@@ -1,4 +1,4 @@
-import { BulkActions, ReadyLists } from './Crm360.jsx';
+import { BulkActions, CustomersView, ReadyLists } from './Crm360.jsx';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
@@ -10,7 +10,7 @@ import { ProfileRequestsBanner } from './ProfileRequests.jsx';
 import { rulesOk } from '../rules.js';
 
 const STATUSES = ['lead', 'interested', 'customer', 'lost', 'inactive'];
-const SOURCES = ['website', 'facebook', 'instagram', 'tiktok', 'whatsapp', 'phone', 'referral', 'walk_in', 'corporate', 'event', 'other'];
+export const SOURCES = ['website', 'facebook', 'instagram', 'tiktok', 'snapchat', 'google', 'whatsapp', 'phone', 'referral', 'walk_in', 'corporate', 'event', 'other'];
 
 export function DuplicateList({ matches }) {
   const { t, en } = useI18n();
@@ -248,7 +248,11 @@ export default function Customers() {
     <>
       <div className="page-head">
         <h1 className="page-title">{t('customers')}</h1>
-        {can('customers.create') && <button type="button" className="btn btn--primary" onClick={() => setCreating(true)}>+ {t('newCustomer')}</button>}
+        <div className="row">
+          <CustomersView on="list" />
+          {can('customers.manage', 'all') && <Link className="btn btn--ghost" to="/duplicates">{t('duplicates')}</Link>}
+          {can('customers.create') && <button type="button" className="btn btn--primary" onClick={() => setCreating(true)}>+ {t('newCustomer')}</button>}
+        </div>
       </div>
       <ProfileRequestsBanner />
       {searchesAll && <SmartSearch />}
@@ -267,6 +271,7 @@ export default function Customers() {
         <button className="btn btn--primary">{t('apply')}</button>
       </form>
 
+      {params.get('ad') && <div className="ready-lists"><span className="chip chip--on">{t('cu_fromAd')}</span><button type="button" className="link" onClick={() => setParam('ad', '')}>{t('cu_clear')}</button></div>}
       <ReadyLists value={params.get('list') || ''} onChange={(v) => setParam('list', v)} />
       {canAssign && selected.length > 0 && <AssignBar ids={selected} onDone={() => { setSelected([]); state.reload(); }} />}
       {selected.length > 0 && <div className="card assign-bar"><strong>{selected.length} {t('selected')}</strong><BulkActions ids={selected} onDone={() => { setSelected([]); state.reload(); }} /></div>}
@@ -275,7 +280,7 @@ export default function Customers() {
         <Loading state={state}>
           {(d) => { const showAccounts = d.items.some((c) => c.account !== undefined); return (!d.items.length ? <p className="muted">{t('noResults')}</p> : (
             <>
-              <div className="table-wrap">
+              <div className="table-wrap table-wrap--cards cu-cards">
                 <table className="table table--hover">
                   <thead>
                     <tr>
@@ -286,16 +291,16 @@ export default function Customers() {
                   <tbody>
                     {d.items.map((c) => (
                       <tr key={c.id} onClick={() => navigate(`/customers/${c.id}`)}>
-                        {canSelect && <td onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={c.customerNo} checked={selected.includes(c.id)} onChange={() => toggle(c.id)} /></td>}
-                        <td dir="ltr" className="nowrap">{c.customerNo}</td>
-                        <td><strong>{c.nameAr || c.name}</strong>{c.tags && c.tags.length > 0 && <div className="tags">{c.tags.map((x) => <span key={x} className="tag">{x}</span>)}</div>}</td>
-                        <td dir="ltr" className="nowrap">{c.contact ? c.contact.phone : '—'}</td>
-                        <td><Pill value={c.status}>{en('status', c.status)}</Pill></td>
-                        <td>{c.owner ? c.owner.name : <span className="muted">{t('unassigned')}</span>}</td>
-                        <td>{en('source', c.source)}</td>
-                        <td className="nowrap">{fmtDay(c.registeredAt)}</td>
-                        <td className="nowrap">{c.nextFollowUpAt ? fmtDay(c.nextFollowUpAt) : '—'}</td>
-                        {showAccounts && <td className="nowrap">{!c.account ? <span className="muted">{t('ca_none_short')}</span> : <Pill tone={{ verified: 'ok', temporary: 'warn', unverified: 'muted', disabled: 'muted' }[c.account.state]}>{t({ verified: 'ca_verified', temporary: 'ca_temporary', unverified: 'ca_notVerified', disabled: 'inactive' }[c.account.state])}</Pill>}</td>}
+                        {canSelect && <td className="cell-pick" onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={c.customerNo} checked={selected.includes(c.id)} onChange={() => toggle(c.id)} /></td>}
+                        <td data-label={t('customerNo')} className="nowrap"><bdi dir="ltr">{c.customerNo}</bdi></td>
+                        <td className="cell-name"><strong>{c.nameAr || c.name}</strong>{c.tags && c.tags.length > 0 && <div className="tags">{c.tags.map((x) => <span key={x} className="tag">{x}</span>)}</div>}</td>
+                        <td data-label={t('phone')} className="nowrap"><bdi dir="ltr">{c.contact ? c.contact.phone : '—'}</bdi></td>
+                        <td className="cell-status"><Pill value={c.status}>{en('status', c.status)}</Pill></td>
+                        <td data-label={t('owner')}>{c.owner ? c.owner.name : <span className="muted">{t('unassigned')}</span>}</td>
+                        <td data-label={t('source')} className="cell-extra">{en('source', c.source)}</td>
+                        <td data-label={t('registeredAt')} className="nowrap">{fmtDay(c.registeredAt)}</td>
+                        <td data-label={t('nextFollowUp')} className={`nowrap${c.nextFollowUpAt ? '' : ' cell-extra'}`}>{c.nextFollowUpAt ? fmtDay(c.nextFollowUpAt) : '—'}</td>
+                        {showAccounts && <td data-label={t('ca_col')} className="nowrap cell-extra">{!c.account ? <span className="muted">{t('ca_none_short')}</span> : <Pill tone={{ verified: 'ok', temporary: 'warn', unverified: 'muted', disabled: 'muted' }[c.account.state]}>{t({ verified: 'ca_verified', temporary: 'ca_temporary', unverified: 'ca_notVerified', disabled: 'inactive' }[c.account.state])}</Pill>}</td>}
                       </tr>
                     ))}
                   </tbody>

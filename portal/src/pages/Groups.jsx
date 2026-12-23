@@ -467,7 +467,7 @@ function BulkAdd({ group, canEnroll, onClose, onDone }) {
 // The groups of one customer, on the customer file
 export function CustomerGroups({ c }) {
   const { t, label, fmtDay } = useI18n();
-  const state = useLoad(`/api/v2/customers/${c._id}/groups`, [c._id]);
+  const state = useLoad(`/api/v2/customers/${c.id}/groups`, [c.id]);
   if (state.data && !state.data.items.length) return null;
   return (
     <section className="card">

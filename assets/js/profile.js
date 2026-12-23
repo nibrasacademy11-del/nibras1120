@@ -34,6 +34,7 @@
         lecturesEmpty: 'No lectures yet. When your group starts, its lectures appear here.', join: 'Enter the lecture', recording: 'Watch the recording', cancelledL: 'Cancelled',
         state: { upcoming: 'Upcoming', open: 'Open now', ended: 'Held', cancelled: 'Cancelled' }, attended: 'You entered',
         passTitle: 'The lecture passcode', passText: 'Zoom may ask for this passcode. Copy it, then continue to Zoom.', copy: 'Copy', copied: 'Copied', goZoom: 'Continue to Zoom', minutes: 'min',
+        nextInst: 'Next instalment', lateInst: 'Late instalment', dueOn: 'Due on', payNow: 'Pay now', receiptsTitle: 'My transfer receipts', receiptStatus: { waiting: 'Being checked', recorded: 'Confirmed', rejected: 'Not accepted' }, bankTitle: 'The academy\'s bank accounts',
         charged: 'Total due', remaining: 'Remaining', paid: 'Paid', installments: 'Installments', payments: 'Payments', noPayments: 'No payments yet.', print: 'Print', receipt: 'Receipt',
         instStatus: { paid: 'Paid', partial: 'Partly paid', due: 'Due', overdue: 'Overdue' },
         method: { cash: 'Cash', bank_transfer: 'Bank transfer', card: 'Card', wallet: 'Wallet', gateway: 'Online payment', cheque: 'Cheque', other: 'Other' },
@@ -72,6 +73,7 @@
         lecturesEmpty: 'لا توجد محاضرات بعد. عندما تبدأ مجموعتك تظهر محاضراتها هنا.', join: 'ادخل المحاضرة', recording: 'شاهد التسجيل', cancelledL: 'ملغاة',
         state: { upcoming: 'قادمة', open: 'متاحة الآن', ended: 'انعقدت', cancelled: 'ملغاة' }, attended: 'دخلتها',
         passTitle: 'كود دخول المحاضرة', passText: 'قد يطلب زوم هذا الكود. انسخه ثم تابع إلى زوم.', copy: 'نسخ', copied: 'تم النسخ', goZoom: 'المتابعة إلى زوم', minutes: 'دقيقة',
+        nextInst: 'القسط القادم', lateInst: 'قسط متأخر', dueOn: 'موعده', payNow: 'ادفع الآن', receiptsTitle: 'إيصالات التحويل', receiptStatus: { waiting: 'قيد المراجعة', recorded: 'تم التأكيد', rejected: 'لم يُقبل' }, bankTitle: 'حسابات الأكاديمية البنكية',
         charged: 'إجمالي المستحق', remaining: 'المتبقي', paid: 'المدفوع', installments: 'الأقساط', payments: 'المدفوعات', noPayments: 'لا توجد مدفوعات بعد.', print: 'طباعة', receipt: 'إيصال',
         instStatus: { paid: 'مدفوع', partial: 'مدفوع جزئياً', due: 'مستحق', overdue: 'متأخر' },
         method: { cash: 'نقدي', bank_transfer: 'تحويل بنكي', card: 'بطاقة', wallet: 'محفظة', gateway: 'دفع إلكتروني', cheque: 'شيك', other: 'أخرى' },
@@ -130,6 +132,7 @@
         // signed in with a temporary password from customer service: a new password first, nothing else
         if (me.user.mustChangePassword) { forcedPassword(); return; }
         notices();
+        now();
         tabs();
         window.addEventListener('hashchange', show);
         show();
@@ -167,6 +170,28 @@
             busy(resend, true);
             try { await post('/api/auth/resend-verification'); showToast(T.resent); } catch (e) { showToast(errText(e), true); } finally { busy(resend, false); }
         });
+    }
+
+    // What matters today, before anything else: the next lecture and the next instalment
+    async function now() {
+        const [en, fin] = await Promise.all([apiFetch('/api/v2/my/enrollments').catch(() => null), apiFetch('/api/v2/my/finance').catch(() => null)]);
+        const next = ((en && en.items) || []).map((e) => e.path && e.path.next).filter(Boolean).sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt))[0];
+        const inst = ((fin && fin.charges) || []).flatMap((c) => (c.installmentStatus || []).filter((i) => i.status !== 'paid' && i.dueDate).map((i) => ({ ...i, currency: c.currency })))
+            .sort((a, b) => new Date(a.dueDate) - new Date(b.dueDate))[0];
+        if (!next && !inst) return;
+        const late = inst && inst.status === 'overdue';
+        const box = document.createElement('div');
+        box.className = 'pf-now';
+        box.innerHTML = `${next ? `
+            <div class="pf-next"><i class="fas fa-calendar-check" aria-hidden="true"></i>
+                <div><small>${h(T.nextLecture)}</small><b>${h(pick(next.titleAr, next.titleEn))}</b><span>${h(when(next.startsAt))}</span></div>
+                <button type="button" class="pf-btn" data-join="${h(next._id)}"><i class="fas fa-video" aria-hidden="true"></i> ${h(T.join)}</button></div>` : ''}${inst ? `
+            <div class="pf-next pf-next--pay${late ? ' is-late' : ''}"><i class="fas fa-wallet" aria-hidden="true"></i>
+                <div><small>${h(late ? T.lateInst : T.nextInst)}</small><b>${money(inst.remaining || inst.amount, inst.currency)}</b><span>${h(T.dueOn)} ${h(fmtDay(inst.dueDate))}</span></div>
+                <a class="pf-btn" href="#payments">${h(T.payNow)}</a></div>` : ''}`;
+        $('pfTabs').before(box);
+        const j = box.querySelector('[data-join]');
+        if (j) j.addEventListener('click', () => join(j));
     }
 
     function tabs() {
@@ -632,7 +657,7 @@
 
     // ---- my payments ----
     async function renderPayments(panel) {
-        const d = await apiFetch('/api/v2/my/finance');
+        const [d, sent] = await Promise.all([apiFetch('/api/v2/my/finance'), apiFetch('/api/v2/my/receipts').catch(() => ({ items: [] }))]);
         const totals = d.byCurrency.length ? `<div class="pf-stats">${d.byCurrency.map((x) => `
             <div class="pf-stat"><small>${h(T.charged)}</small><b>${money(x.charged, x.currency)}</b></div>
             <div class="pf-stat pf-stat--ok"><small>${h(T.paid)}</small><b>${money(x.paid, x.currency)}</b></div>
@@ -649,7 +674,15 @@
             <div class="pf-grid pf-grid--even">
                 <section class="pf-card"><h2><i class="fas fa-calendar-days" aria-hidden="true"></i> ${h(T.installments)}</h2>${inst}</section>
                 <section class="pf-card"><h2><i class="fas fa-receipt" aria-hidden="true"></i> ${h(T.payments)}</h2>${pays}</section>
-            </div>`;
+            </div>
+            <section class="pf-card pf-transfer no-print">
+                <div id="pfReceipt"></div>
+                ${sent.items.length ? `<h3>${h(T.receiptsTitle)}</h3><ul class="pf-list">${sent.items.map((r) => `
+                    <li><span>${h(fmtDay(r.at))}${r.amount ? ` · <bdi>${h(r.amount)}</bdi>` : ''}${r.reason ? `<br><span class="pf-small">${h(r.reason)}</span>` : ''}</span>${pill(T.receiptStatus[r.status], { recorded: 'ok', rejected: 'bad', waiting: 'info' }[r.status])}</li>`).join('')}</ul>` : ''}
+                <details class="pf-banks"><summary>${h(T.bankTitle)}</summary><div id="pfBanks"></div></details>
+            </section>`;
+        receiptBox($('pfReceipt'), { send: (body) => apiFetch('/api/v2/my/receipts', { method: 'POST', body }) });
+        window.NibrasBank.render($('pfBanks'));
     }
 
     // ---- my certificates: only issued ones (a certificate waiting for payment is not shown) ----

@@ -3,12 +3,13 @@ import { compressForDocuments } from '../compress.js';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth, useManagement } from '../auth.jsx';
+import MoreMenu from '../components/MoreMenu.jsx';
 import { sourceText, timelineText } from '../timelineText.js';
 import { useI18n } from '../i18n.jsx';
 import { EnumSelect, ErrorBox, Field, Loading, Modal, Pill, StaffSelect, fromLocalInput, toLocalInput, useAction, useLoad } from '../components/ui.jsx';
 import CountrySelect from '../components/CountrySelect.jsx';
 import PhoneActions from '../components/PhoneActions.jsx';
-import { DuplicateList } from './Customers.jsx';
+import { DuplicateList, SOURCES } from './Customers.jsx';
 import { TaskTable, TaskForm } from './Tasks.jsx';
 import { CustomerPrograms, ModuleStatus } from './Enrollments.jsx';
 import { CustomerFinance } from './Finance.jsx';
@@ -38,7 +39,6 @@ export function ProgramSummary({ programs }) {
 }
 
 const STATUSES = ['lead', 'interested', 'customer', 'lost', 'inactive'];
-const SOURCES = ['website', 'facebook', 'instagram', 'tiktok', 'whatsapp', 'phone', 'referral', 'walk_in', 'corporate', 'event', 'other'];
 const SECTIONS = ['contact', 'identity', 'financial', 'documents', 'notes'];
 const CHANNELS = ['call', 'whatsapp', 'email', 'sms', 'meeting', 'social', 'other'];
 const OUTCOMES = ['', 'reached', 'no_answer', 'busy', 'wrong_number', 'interested', 'not_interested', 'callback', 'enrolled'];
@@ -226,6 +226,7 @@ function Overview({ c, onReload }) {
           <Info label={t('owner')}>{c.owner ? c.owner.name : t('unassigned')}</Info>
           <Info label={t('team')}>{c.team ? c.team.name : '—'}</Info>
           <Info label={t('source')}>{en('source', c.source)}{c.sourceDetail ? ` · ${sourceText(c.sourceDetail, lang)}` : ''}</Info>
+          {c.ad && <Info label={t('wo_ad')}>{c.ad.name} <small className="muted">({en('adPlatform', c.ad.platform)})</small></Info>}
           <Info label={t('registeredAt')}>{fmtDay(c.registeredAt)}</Info>
           <Info label={t('createdBy')}>{c.createdBy ? c.createdBy.name : '—'}</Info>
           <Info label={t('lastContact')}>{c.lastContactAt ? fmtDate(c.lastContactAt) : '—'}</Info>
@@ -603,13 +604,32 @@ function NumberDialog({ c, onClose, onDone }) {
   );
 }
 
+// Everything about following the customer up, in one tab (24 Dec 2026): calls and messages, notes,
+// tasks, and the record of what happened
+function FollowUp({ c, views }) {
+  const { t } = useI18n();
+  const [view, setView] = useState(views[0]);
+  return (
+    <>
+      <div className="seg seg--page no-print">
+        {views.map((k) => <button key={k} type="button" className={view === k ? 'on' : ''} aria-pressed={view === k} onClick={() => setView(k)}>{t(k)}</button>)}
+      </div>
+      {view === 'communications' && <Communications c={c} />}
+      {view === 'notes' && <Notes c={c} />}
+      {view === 'tasks' && <CustomerTasks c={c} />}
+      {view === 'timeline' && <Timeline id={c.id} />}
+    </>
+  );
+}
+
 export default function CustomerDetail() {
   const { id } = useParams();
   const { t, en } = useI18n();
   const { can, me } = useAuth();
   const ownsNumbers = useManagement();
   const state = useLoad(`/api/v2/customers/${id}`, [id]);
-  const [tab, setTab] = useState('overview');
+  // a link may open the file on one of its tabs (?tab=financial)
+  const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).get('tab') || 'overview');
   const [dialog, setDialog] = useState(null);
   const [transferTo, setTransferTo] = useState('');
   const [mergeNo, setMergeNo] = useState('');
@@ -619,9 +639,9 @@ export default function CustomerDetail() {
       {({ item: c }) => {
         if (c.access === 'basic') return <BasicCard c={c} />;
         const s = c.permissions.sections;
-        const tabs = [
-          ['overview', true], ['programs', c.access === 'full' && can('enrollments.view')], ['financial', s.financial], ['timeline', true], ['notes', s.notes], ['communications', s.contact], ['tasks', c.access === 'full' && can('tasks.view')], ['documents', s.documents]
-        ].filter(([, show]) => show).map(([k]) => k);
+        const only = (list) => list.filter(([, show]) => show).map(([k]) => k);
+        const follow = only([['communications', s.contact], ['notes', s.notes], ['tasks', c.access === 'full' && can('tasks.view')], ['timeline', true]]);
+        const tabs = only([['overview', true], ['programs', c.access === 'full' && can('enrollments.view')], ['financial', s.financial], ['followUpTab', true], ['documents', s.documents]]);
         const reload = state.reload;
         return (
           <>
@@ -639,13 +659,15 @@ export default function CustomerDetail() {
                 <div className="row no-print">
                   <WhatsAppButton c={c} />
                   <EmailButton c={c} />
-                  <DocumentButtons c={c} />
-                  <PrintButton what={`customer:${c.customerNo}`} title={c.customerNo} />
-                  {ownsNumbers && <button type="button" className="btn btn--ghost" onClick={() => setDialog('number')}>{t('changeNumber')}</button>}
                   {(c.permissions.canEdit || c.permissions.canEditSection.contact || c.permissions.canEditSection.identity) && <button type="button" className="btn btn--primary" onClick={() => setDialog('edit')}>{t('edit')}</button>}
-                  {c.permissions.canManage && <button type="button" className="btn btn--ghost" onClick={() => setDialog('transfer')}>{t('transfer')}</button>}
-                  {can('customers.manage', 'all') && <button type="button" className="btn btn--ghost" onClick={() => setDialog('merge')}>{t('merge')}</button>}
-                  {c.permissions.canArchive && <button type="button" className="btn btn--ghost" onClick={() => setDialog('archive')}>{c.archived ? t('restore') : t('archive')}</button>}
+                  <MoreMenu label={t('moreActions')}>
+                    <DocumentButtons c={c} />
+                    <PrintButton what={`customer:${c.customerNo}`} title={c.customerNo} />
+                    {c.permissions.canManage && <button type="button" className="btn btn--ghost" onClick={() => setDialog('transfer')}>{t('transfer')}</button>}
+                    {ownsNumbers && <button type="button" className="btn btn--ghost" onClick={() => setDialog('number')}>{t('changeNumber')}</button>}
+                    {can('customers.manage', 'all') && <button type="button" className="btn btn--ghost" onClick={() => setDialog('merge')}>{t('merge')}</button>}
+                    {c.permissions.canArchive && <button type="button" className="btn btn--ghost" onClick={() => setDialog('archive')}>{c.archived ? t('restore') : t('archive')}</button>}
+                  </MoreMenu>
                 </div>
               )}
             </div>
@@ -660,10 +682,7 @@ export default function CustomerDetail() {
             {tab === 'overview' && c.access === 'full' && <AccountCard customerId={c.id} />}
             {tab === 'programs' && <><CustomerPrograms c={c} /><CustomerGroups c={c} /></>}
             {tab === 'financial' && <CustomerFinance c={c} />}
-            {tab === 'timeline' && <Timeline id={c.id} />}
-            {tab === 'notes' && <Notes c={c} />}
-            {tab === 'communications' && <Communications c={c} />}
-            {tab === 'tasks' && <CustomerTasks c={c} />}
+            {tab === 'followUpTab' && <FollowUp c={c} views={follow} />}
             {tab === 'documents' && <Documents c={c} />}
 
             {dialog === 'edit' && <EditCustomer c={c} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); reload(); }} />}

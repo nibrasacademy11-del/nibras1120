@@ -9,7 +9,7 @@ const audit = require('../../lib/audit');
 const P = require('../../lib/permissions');
 const { teamOf } = require('../../lib/teams');
 const { HttpError, assertVersion, paging, parseDate } = require('../../lib/http');
-const { addEvent, notify } = require('./service');
+const { addEvent, contacted, notify } = require('./service');
 const { _loadCustomer: loadCustomer } = require('./customerController');
 
 const oid = (v) => (v && mongoose.Types.ObjectId.isValid(v) ? new mongoose.Types.ObjectId(String(v)) : null);
@@ -108,7 +108,8 @@ exports.updateCommunication = async (req, res) => {
         await item.save();
         await followInTimeline(item.customer, 'communication', shown, item.archived ? 'تواصل محذوف / Contact deleted' : contactLine(item));
         if (item.archived || changes.at) {
-            const last = await Communication.findOne({ customer: item.customer, archived: { $ne: true } }).sort({ at: -1 }).select('at').lean();
+            // messages the customer sent from the website are not a contact by the staff
+            const last = await Communication.findOne({ customer: item.customer, archived: { $ne: true }, by: { $ne: null } }).sort({ at: -1 }).select('at').lean();
             await Customer.updateOne({ _id: item.customer }, { $set: { lastContactAt: last ? last.at : null } });
         }
         await audit.record(req, { action: item.archived ? 'communication.deleted' : 'communication.updated', resource: 'customers', resourceId: item.customer, summary: shown, changes: item.archived ? undefined : changes });
@@ -133,7 +134,7 @@ exports.addCommunication = async (req, res) => {
         durationMinutes: Math.min(Math.max(Number(req.body.durationMinutes) || 0, 0), 600),
         by: req.user.id
     });
-    await Customer.updateOne({ _id: customer._id, $or: [{ lastContactAt: null }, { lastContactAt: { $lt: at } }] }, { $set: { lastContactAt: at } });
+    await contacted(customer._id, { at, by: req.user.id });
     await addEvent(req, customer._id, 'communication', contactLine(item), { section: 'contact' });
 
     let followUp = null;

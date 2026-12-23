@@ -90,6 +90,9 @@ app.use((req, res, next) => {
 // no database operators in any request (middleware/noOperators.js)
 app.use(require('./middleware/noOperators').noOperators);
 app.use(cookieParser());
+// which advertisement a visitor came from (lib/adSource.js, 23 Dec 2026)
+const adSource = require('./lib/adSource');
+app.use(adSource.remember);
 
 // ---- www / staff / cms: one deployment, three addresses (lib/zones.js) ----
 const zones = require('./lib/zones');
@@ -100,7 +103,7 @@ app.use((req, res, next) => {
     const p = req.path;
     if (p === '/' || p === '/index.html') return res.redirect(302, zone === 'cms' ? '/portal/website' : '/portal/');
     // The public site lives on www; the forgot/reset-password pages stay, so staff reset on staff.*
-    const publicPage = (/^\/(pages|en|programs|r|articles)\//.test(p) || p === '/articles') && !/(forgot|reset)-password\.html$/.test(p) && p !== '/pages/404.html';
+    const publicPage = (/^\/(pages|en|programs|r|a|articles)\//.test(p) || p === '/articles') && !/(forgot|reset)-password\.html$/.test(p) && p !== '/pages/404.html';
     if (publicPage || p === '/sitemap.xml' || p === '/llms.txt') return res.redirect(301, zones.urls(req).site + req.originalUrl);
     next();
 });
@@ -128,6 +131,22 @@ app.get(['/articles/:slug', '/en/articles/:slug'], async (req, res) => {
         res.status(503).type('text').send('Please try again shortly.');
     }
 });
+
+// ---- The programs page opened on one track (lib/catalogPages.js) ----
+app.get(/^\/pages\/(ar|en)\/(masters|phd|diploma|pro_courses)\.html$/, async (req, res) => {
+    const [lang, page] = [req.params[0], req.params[1]];
+    let pathways;
+    try {
+        await connectDB();
+        pathways = (await require('./controllers/siteController').content()).pathways;
+    } catch (err) {
+        console.error('Track page uses the built-in texts:', err.message);
+    }
+    res.setHeader('Cache-Control', 'public, max-age=0');
+    res.type('html').send(require('./lib/catalogPages').render(lang, page, pathways));
+});
+// Two older pages that only pointed to the programs
+app.get(/^\/pages\/(ar|en)\/(start|vocational)\.html$/, (req, res) => res.redirect(301, `/pages/${req.params[0]}/${req.params[1] === 'start' ? 'programs' : 'pro_courses'}.html`));
 
 // ---- Programs at clean addresses, filled on the server (lib/seo.js, 24 Nov 2026) ----
 const seo = require('./lib/seo');
@@ -169,6 +188,8 @@ app.get(['/programs/:slug', '/en/programs/:slug'], async (req, res) => {
 // the WhatsApp number of the staff member whose link the visitor came through (empty: the academy's)
 app.get('/api/ref/contact', (req, res, next) => require('./modules/crm/staffContact').refContact(req, res).catch(next));
 app.get(['/r/:code', '/r/:code/:where'], (req, res, next) => require('./lib/referral').landing(req, res).catch(next));
+// the link of an advertisement
+app.get('/a/:code', (req, res, next) => connectDB().then(() => adSource.landing(req, res)).catch(next));
 
 app.get('/llms.txt', async (req, res) => {
     let courses = [];
@@ -184,7 +205,9 @@ app.get('/llms.txt', async (req, res) => {
 
 // Static Files (Explicit paths help Vercel include them in the build)
 // Only public folders are served: never expose the project root, it holds the server code.
-const staticOptions = { maxAge: '1h' };
+// Scripts are sent as application/javascript: that is the name nginx compresses on the server
+const setHeaders = (res, file) => { if (/\.m?js$/.test(file)) res.setHeader('Content-Type', 'application/javascript; charset=utf-8'); };
+const staticOptions = { maxAge: '1h', setHeaders };
 app.use('/assets', express.static(path.join(__dirname, 'assets'), staticOptions));
 app.use('/pages', express.static(path.join(__dirname, 'pages')));
 app.use('/en', express.static(path.join(__dirname, 'en')));
@@ -192,7 +215,7 @@ app.use('/en', express.static(path.join(__dirname, 'en')));
 // Management portals (React build in portal/dist). Hashed assets are cached, index.html never is,
 // and every portal path returns index.html so the app's own router can show the page.
 const portalDist = path.join(__dirname, 'portal', 'dist');
-app.use('/portal/assets', express.static(path.join(portalDist, 'assets'), { maxAge: '365d', immutable: true }));
+app.use('/portal/assets', express.static(path.join(portalDist, 'assets'), { maxAge: '365d', immutable: true, setHeaders }));
 app.get(['/portal', '/portal/{*rest}'], (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.sendFile(path.join(portalDist, 'index.html'), (err) => {
@@ -249,7 +272,8 @@ app.use('/api', (req, res) => {
 app.get(['/', '/index.html'], (req, res) => {
     res.sendFile(path.join(__dirname, 'index.html'));
 });
-app.get(['/logo.png', '/favicon.ico'], (req, res) => {
+app.get('/favicon.ico', (req, res) => res.sendFile(path.join(__dirname, 'assets/img/favicon.png')));
+app.get('/logo.png', (req, res) => {
     res.sendFile(path.join(__dirname, 'assets/img/logo.png'));
 });
 app.get('/robots.txt', (req, res) => {

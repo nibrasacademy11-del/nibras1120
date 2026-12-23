@@ -3,6 +3,7 @@ const Testimonial = require('../models/Testimonial');
 const Media = require('../models/Media');
 const Course = require('../models/Course');
 const defaults = require('../assets/js/site-content');
+const sizes = require('../lib/mediaSizes');
 
 const MEDIA_URL = /^\/api\/media\/[0-9a-f]{24}$/;
 const ICON = /^fa-[a-z0-9-]{1,40}$/;
@@ -126,6 +127,9 @@ function publicTestimonial(t) {
 }
 
 // One request gives a page everything the admin controls. The CDN keeps it for 30 seconds.
+// The saved content for pages filled on the server
+exports.content = async () => siteContent(await getSettings());
+
 exports.getSite = async (req, res) => {
     try {
         const [settings, testimonials] = await Promise.all([
@@ -252,7 +256,10 @@ async function sweepOrphanMedia() {
         const orphans = old.filter((m) => !used.has(String(m._id)));
         if (!orphans.length) return;
         const grid = require('../lib/gridStore');
-        for (const m of orphans) if (m.gridId) await grid.remove(m.gridId);
+        for (const m of orphans) {
+            if (m.gridId) await grid.remove(m.gridId);
+            await sizes.forget(m._id);
+        }
         await Media.deleteMany({ _id: { $in: orphans.map((m) => m._id) } });
     } finally {
         sweeping = false;
@@ -261,7 +268,9 @@ async function sweepOrphanMedia() {
 
 const cleanName = (n) => String(n || 'file').replace(/[\\/:*?"<>|\r\n]+/g, '_').slice(0, 150);
 
-// Kept exactly as uploaded: no resizing or recompression, at any size the upload limit allows
+// Kept exactly as uploaded: no resizing or recompression, at any size the upload limit allows.
+// The pages show lighter copies made from it (lib/mediaSizes.js); two are made at once so the
+// first visitor does not wait for them.
 exports.uploadMedia = async (req, res) => {
     try {
         if (!req.file || !req.file.buffer) return res.status(400).json({ message: 'لم يتم اختيار ملف. / No file chosen.' });
@@ -272,6 +281,10 @@ exports.uploadMedia = async (req, res) => {
         const gridId = await grid.save(req.file.buffer, { filename, contentType: mimetype, metadata: { kind: 'media' } });
         const media = await Media.create({ gridId, filename, mimetype, size: req.file.size });
         sweepOrphanMedia().catch((err) => console.error('Media sweep failed:', err.message));
+        if (sizes.canResize(mimetype)) {
+            const bytes = req.file.buffer;
+            sizes.copy(media._id, 800, async () => bytes).then(() => sizes.copy(media._id, 480, async () => bytes)).catch(() => {});
+        }
         res.status(201).json({ url: media.url(), mimetype, size: media.size, filename });
     } catch (error) {
         console.error('Media upload error:', error);
@@ -279,12 +292,31 @@ exports.uploadMedia = async (req, res) => {
     }
 };
 
+// The original's bytes, wherever they are kept
+async function mediaBytes(media) {
+    if (media.gridId) return require('../lib/gridStore').read(media.gridId);
+    const d = await Media.findById(media._id).select('data').lean();
+    return d && d.data ? Buffer.from(d.data.buffer || d.data) : null;
+}
+
 exports.getMedia = async (req, res) => {
     try {
         const media = await Media.findById(req.params.id).select('-data').lean();
         if (!media) return res.status(404).json({ message: 'Not found.' });
         // An id always names the same bytes, so browsers and the CDN may keep it for a year
         const cache = 'public, max-age=31536000, s-maxage=31536000, immutable';
+        const width = sizes.widthFor(req.query.w);
+        if (width && sizes.canResize(media.mimetype)) {
+            res.setHeader('Vary', 'Accept');
+            if (/image\/webp|image\/\*|\*\/\*/.test(req.headers.accept || '')) {
+                const small = await sizes.copy(media._id, width, () => mediaBytes(media));
+                if (small) {
+                    res.setHeader('ETag', `"${media._id}-${width}"`);
+                    res.setHeader('Cache-Control', cache);
+                    return res.type('image/webp').send(small);
+                }
+            }
+        }
         res.setHeader('ETag', `"${media._id}"`);
         if (media.filename && media.mimetype === 'application/pdf') res.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(media.filename)}`);
         if (media.gridId) {
@@ -292,8 +324,7 @@ exports.getMedia = async (req, res) => {
             if (!ok && !res.headersSent) res.status(404).json({ message: 'Not found.' });
             return;
         }
-        const withData = await Media.findById(req.params.id).select('data').lean();
-        const data = withData && withData.data ? Buffer.from(withData.data.buffer || withData.data) : null;
+        const data = await mediaBytes(media);
         if (!data) return res.status(404).json({ message: 'Not found.' });
         res.setHeader('Content-Type', media.mimetype);
         res.setHeader('Content-Length', data.length);

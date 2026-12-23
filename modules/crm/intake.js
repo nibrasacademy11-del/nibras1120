@@ -26,8 +26,10 @@ async function findExisting({ phone, email, userId }) {
     return Customer.findOne({ $or: or, status: { $ne: 'merged' } }).sort({ registeredAt: 1 });
 }
 
-async function createFile({ name, phone, email, country, source, sourceDetail, userId, registeredAt, status, legacy, application }) {
+// ad: the advertisement the visitor came from (lib/adSource.js). The file's source is its platform then.
+async function createFile({ name, phone, email, country, source, sourceDetail, userId, registeredAt, status, legacy, application, ad }) {
     const a = application || {};
+    if (ad && source === 'website' && Customer.SOURCES.includes(ad.platform) && ad.platform !== 'other') source = ad.platform;
     const { number } = await nextNumber('customer');
     const c = await Customer.create({
         customerNo: number,
@@ -40,6 +42,7 @@ async function createFile({ name, phone, email, country, source, sourceDetail, u
         sourceDetail: String(sourceDetail || '').slice(0, 200),
         status,
         user: userId || null,
+        ...(ad ? { ad } : {}),
         registeredAt: registeredAt || new Date(),
         contact: { phone: String(phone || '').slice(0, 30), phoneNorm: data.normalizePhone(phone), email: data.normalizeEmail(email), address: String(a.address || '').slice(0, 400), job: String(a.job || '').slice(0, 120) },
         legacy
@@ -50,7 +53,7 @@ async function createFile({ name, phone, email, country, source, sourceDetail, u
 
 // linkMatches: link to a file found by phone or email (migration of old accounts only). Live sign-ups
 // never do: anyone can type someone else's email, and the file would show them that person's payments.
-async function ingestUser(user, { dryRun = false, linkMatches = false } = {}) {
+async function ingestUser(user, { dryRun = false, linkMatches = false, ad = null } = {}) {
     const linked = await Customer.findOne({ user: user._id, status: { $ne: 'merged' } });
     if (linked) return dryRun ? { action: 'already_linked', customerNo: linked.customerNo } : { action: 'linked', customer: linked };
     const existing = linkMatches ? await findExisting({ phone: user.phone, email: user.email }) : null;
@@ -66,7 +69,7 @@ async function ingestUser(user, { dryRun = false, linkMatches = false } = {}) {
     if (dryRun) return { action: 'create' };
     const c = await createFile({
         name: user.name, phone: user.phone, email: user.email, source: 'website', sourceDetail: 'account',
-        userId: user._id, registeredAt: user.createdAt, status: (user.enrolledCourses || []).length ? 'customer' : 'lead',
+        userId: user._id, ad, registeredAt: user.createdAt, status: (user.enrolledCourses || []).length ? 'customer' : 'lead',
         legacy: { from: 'user', id: String(user._id) }
     });
     if (!linkMatches) {
@@ -96,7 +99,7 @@ async function fillFromApplication(customer, inquiry) {
     await CustomerEvent.create({ customer: customer._id, type: 'updated', section: 'contact', summary: `Completed by the customer on the website: ${filled.join(', ')}`, actorName: 'website' });
 }
 
-async function ingestInquiry(inquiry, { dryRun = false } = {}) {
+async function ingestInquiry(inquiry, { dryRun = false, ad = null } = {}) {
     if (inquiry.customer) return { action: 'already_linked' };
     const existing = await findExisting({ phone: inquiry.phone, email: inquiry.email });
     if (dryRun) return { action: existing ? 'attach' : 'create', customerNo: existing && existing.customerNo };
@@ -106,7 +109,7 @@ async function ingestInquiry(inquiry, { dryRun = false } = {}) {
     const customer = existing || await createFile({
         name: inquiry.name, phone: inquiry.phone, email: inquiry.email, country: inquiry.country,
         source: 'website', sourceDetail: isApplication ? 'application_form' : isEnrollment ? 'enrollment_request' : 'contact_form',
-        application: isApplication ? inquiry.application : null,
+        application: isApplication ? inquiry.application : null, ad,
         registeredAt: inquiry.createdAt, status: isEnrollment ? 'interested' : 'lead',
         legacy: { from: 'inquiry', id: String(inquiry._id) }
     });
@@ -120,7 +123,8 @@ async function ingestInquiry(inquiry, { dryRun = false } = {}) {
     const at = inquiry.createdAt || new Date();
     await Communication.create({ customer: customer._id, channel: 'other', direction: 'inbound', summary: summary.slice(0, 3000), at, by: null, inquiry: inquiry._id });
     await CustomerEvent.create({ customer: customer._id, type: 'communication', section: 'contact', summary: `Website ${kind.en}: ${summary.slice(0, 300)}`, actorName: 'website', at });
-    await Customer.updateOne({ _id: customer._id, $or: [{ lastContactAt: null }, { lastContactAt: { $lt: at } }] }, { $set: { lastContactAt: at } });
+    // The customer wrote; it is not a contact by the staff, so the file waits for a reply (service.WAITING)
+    await Customer.updateOne({ _id: customer._id, $or: [{ lastInboundAt: null }, { lastInboundAt: { $lt: at } }] }, { $set: { lastInboundAt: at } });
     await Inquiry.updateOne({ _id: inquiry._id }, { $set: { customer: customer._id } });
     // The employee responsible for the customer hears about it at once
     if (customer.owner) {

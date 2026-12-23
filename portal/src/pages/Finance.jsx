@@ -4,6 +4,7 @@ import { BrandBand, PrintFooter } from '../components/Print.jsx';
 import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, pickMessage } from '../api.js';
+import { CustomerReceipts } from './Receipts.jsx';
 import { useAuth, useManagement } from '../auth.jsx';
 import { useI18n } from '../i18n.jsx';
 import { ErrorBox, Field, Loading, Modal, Pager, Pill, StaffSelect, sendMoneyOut, useAction, useLoad, useTyped } from '../components/ui.jsx';
@@ -42,7 +43,7 @@ export function QrImg({ text }) {
   return src ? <img src={src} alt="QR" /> : null;
 }
 
-function ReasonPrompt({ title, onClose, onSubmit, children, label }) {
+export function ReasonPrompt({ title, onClose, onSubmit, children, label }) {
   const { t } = useI18n();
   const [reason, setReason] = useState('');
   const { busy, error, run } = useAction();
@@ -228,7 +229,8 @@ function EditChargeForm({ customer, charge: ch, onClose, onSaved }) {
 }
 
 // Records a payment, or corrects one (item: the payment; the owner and the general manager only)
-export function PaymentForm({ customer, item, charges: given, onClose, onSaved }) {
+// receipt: the transfer receipt from the website it is recorded from
+export function PaymentForm({ customer, item, receipt, charges: given, onClose, onSaved }) {
   const { t, en, label } = useI18n();
   const accounts = useLoad('/api/v2/finance/accounts');
   const own = useLoad(given ? null : `/api/v2/customers/${customer.id}/finance`);
@@ -237,7 +239,7 @@ export function PaymentForm({ customer, item, charges: given, onClose, onSaved }
   const paidDay = item ? String(item.paidAt).slice(0, 10) : today();
   const [f, setF] = useState(item
     ? { account: idOf(item.account), charge: idOf(item.charge), method: item.method, amount: String(item.amount), chargeAmount: item.chargeAmount ? String(item.chargeAmount) : '', paidAt: paidDay, reference: item.reference || '', note: item.note || '', installmentNo: item.installmentNo || '', collectedBy: idOf(item.collectedBy), reason: '' }
-    : { account: '', charge: charges.find((c) => c.balance?.remaining > 0)?._id || '', method: 'cash', amount: '', chargeAmount: '', paidAt: paidDay, reference: '', note: '', installmentNo: '' });
+    : { account: '', charge: charges.find((c) => c.balance?.remaining > 0)?._id || '', method: receipt ? 'bank_transfer' : 'cash', amount: '', chargeAmount: '', paidAt: paidDay, reference: '', note: '', installmentNo: '' });
   const { busy, error, run } = useAction();
   const set = (k) => (e) => setF({ ...f, [k]: e.target ? e.target.value : e });
   const acc = (accounts.data?.items || []).find((a) => a._id === f.account);
@@ -249,12 +251,13 @@ export function PaymentForm({ customer, item, charges: given, onClose, onSaved }
     const at = new Date(f.paidAt + 'T12:00:00').toISOString();
     const save = item
       ? () => api(`/api/v2/payments/${item._id}`, { method: 'PUT', body: { ...f, __v: item.__v, charge: f.charge || null, collectedBy: f.collectedBy || null, amount: Number(f.amount), chargeAmount: covers, paidAt: f.paidAt === paidDay ? undefined : at } })
-      : () => api('/api/v2/payments', { method: 'POST', body: { ...f, customer: customer.id, charge: f.charge || undefined, amount: Number(f.amount), chargeAmount: covers, paidAt: at } });
+      : () => api('/api/v2/payments', { method: 'POST', body: { ...f, customer: customer.id, receipt: receipt?.id, charge: f.charge || undefined, amount: Number(f.amount), chargeAmount: covers, paidAt: at } });
     run(save).then((d) => onSaved(d.item)).catch(() => {});
   };
   return (
     <Modal title={item ? `${t('editPayment')}: ${item.receiptNo}` : `${t('recordPayment')}: ${customer.nameAr || customer.name}`} onClose={onClose} wide>
       <form className="form-grid" onSubmit={submit}>
+        {receipt && <p className="field--wide"><a href={`/api/v2/transfer-receipts/${receipt.id}/file`} target="_blank" rel="noreferrer">{t('tr_open')}</a>{receipt.amount && <> · {t('tr_wrote')}: <strong><bdi>{receipt.amount}</bdi></strong></>}</p>}
         <Field label={t('account')}>
           <select required value={f.account} onChange={set('account')}>
             <option value="">—</option>
@@ -299,6 +302,7 @@ export function CustomerFinance({ c }) {
     <Loading state={state}>
       {(d) => (
         <>
+          {can('payments.create') && <CustomerReceipts c={c} onDone={state.reload} />}
           <section className="card">
             <div className="card-head">
               <h2>{t('byCurrencyTitle')}</h2>

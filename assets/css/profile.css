@@ -284,3 +284,28 @@
     .pf-page .pf-stat { padding: 12px 16px; grid-template-columns: 1fr auto; align-items: center; }
     .pf-stat .pf-money { font-size: 1.35rem; }
 }
+
+/* what matters today: the next lecture and the next instalment (24 Dec 2026) */
+.pf-now { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 14px; margin-bottom: 18px; }
+.pf-now .pf-next { margin: 0; }
+.pf-next--pay { background: var(--bg-card); color: var(--ink); border: 1px solid var(--border); border-inline-start: 5px solid var(--gold); }
+.pf-next--pay.is-late { border-inline-start-color: var(--danger); }
+.pf-next--pay > i { color: var(--gold); }
+.pf-next--pay small, .pf-next--pay span { color: var(--text-muted); }
+.pf-next--pay .pf-money { color: var(--ink); font-size: 1.35rem; }
+.pf-next--pay.is-late .pf-money, .pf-next--pay.is-late div > small { color: var(--danger); }
+.pf-next--pay .pf-btn { background: var(--primary); border-color: var(--primary); color: #fff; }
+.pf-transfer { margin-top: 18px; }
+.pf-transfer .receipt-box { margin-block: 0 18px; }
+.pf-banks summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; color: var(--primary); cursor: pointer; }
+.pf-banks summary::before { content: '+'; margin-inline-end: 8px; font-size: 1.3rem; }
+.pf-banks[open] summary::before { content: '\2212'; }
+.pf-banks > div { padding-top: 14px; }
+
+/* On an Arabic Windows the browser writes number and date boxes in Arabic-Indic digits, where a zero is
+   a dot and 20,000 cannot be read. This small font draws those digits as 0-9, in these boxes only. */
+@font-face { font-family: 'Nibras Digits'; src: url('/assets/fonts/nibras-digits.woff') format('woff'); unicode-range: U+0660-0669, U+066B-066C, U+06F0-06F9; }
+input[type="number"], input[type="date"], input[type="month"], input[type="time"], input[type="datetime-local"] { font-family: 'Nibras Digits', Cairo, Arial, sans-serif; }
+
+/* due, paid and remaining stay on one line per currency */
+@media (min-width: 760px) { .pf-page .pf-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

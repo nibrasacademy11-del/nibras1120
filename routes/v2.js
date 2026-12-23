@@ -114,6 +114,8 @@ router.put('/me/whatsapp', staffOnly, sensitive, handle(staffContact.setWhatsapp
 router.put('/me/mailbox', staffOnly, sensitive, handle(staffContact.connectMailbox));
 router.delete('/me/mailbox', staffOnly, handle(staffContact.disconnectMailbox));
 router.get('/dashboard', handle(home.dashboard));
+// what an employee should do today, and the monthly targets (24 Dec 2026)
+router.get('/my-day', staffOnly, handle(require('../modules/crm/myDay').today));
 router.get('/academy', handle(home.academy));
 // the website's articles (5 Dec 2026)
 const articlesAdmin = require('../controllers/articleController');
@@ -167,6 +169,22 @@ router.post('/customers/check-duplicates', can('customers.create'), handle(custo
 router.get('/customers/duplicates', all('customers.manage'), handle(customers.duplicateGroups));
 router.post('/customers/assign', can('customers.manage', 'team'), handle(customers.assign));
 router.get('/customers', can('customers.view'), handle(customers.list));
+// what customers sent from the website: the form, orders and messages (23 Dec 2026)
+const webOrders = require('../modules/crm/orders');
+router.get('/web-orders', all('customers.view'), handle(webOrders.list));
+router.put('/web-orders/:id', validId(), all('customers.update'), handle(webOrders.update));
+// the advertisements: a link for each, and what it brought (the owner and the general manager)
+const managementOnly = (req, res, next) => (P.isManagement(req.user.role) ? next() : res.status(403).json({ message: 'ليس لديك صلاحية لهذا الإجراء. / You do not have permission for this action.', code: 'FORBIDDEN' }));
+const ads = require('../modules/crm/adsController');
+router.get('/ads', managementOnly, handle(ads.list));
+router.post('/ads', managementOnly, handle(ads.create));
+router.put('/ads/:id', validId(), managementOnly, handle(ads.update));
+router.post('/ads/:id/spend', validId(), managementOnly, handle(ads.addSpend));
+router.delete('/ads/:id/spend/:entryId', validId(), validId('entryId'), managementOnly, handle(ads.removeSpend));
+const targets = require('../modules/hr/targetController');
+router.get('/targets', managementOnly, handle(targets.list));
+router.put('/targets', managementOnly, handle(targets.save));
+router.post('/targets/copy', managementOnly, handle(targets.copy));
 // customer numbers by hand (the owner and the assistant)
 router.get('/customers/number-free', can('customers.create'), handle(customers.numberFree));
 router.post('/customers/:id/number', validId(), sensitive, all('customers.manage'), handle(customers.changeNumber));
@@ -313,6 +331,13 @@ router.put('/payments/:id', validId(), all('payments.approve'), handle(correct.u
 router.post('/payments/:id/email-receipt', validId(), all('payments.approve'), handle(correct.emailReceipt));
 router.get('/payments', can('payments.view'), handle(money.listPayments));
 router.post('/payments', can('payments.create'), handle(money.createPayment));
+// bank transfer receipts customers send from the website (24 Dec 2026)
+const receipts = require('../modules/finance/receiptController');
+router.get('/my/receipts', handle(receipts.mine));
+router.post('/my/receipts', rateLimit({ windowMs: 60 * 60 * 1000, max: 10, message: tooMany, keyBy: 'user' }), uploadFile, handle(receipts.send));
+router.get('/transfer-receipts', can('payments.create'), handle(receipts.list));
+router.get('/transfer-receipts/:id/file', validId(), can('payments.create'), handle(receipts.file));
+router.post('/transfer-receipts/:id/reject', validId(), can('payments.create'), handle(receipts.reject));
 router.get('/payments/:id', validId(), handle(money.getPayment));
 router.post('/payments/:id/confirm', validId(), all('payments.update'), handle(money.confirmPayment));
 router.post('/payments/:id/void', validId(), can('payments.view'), handle(money.requestVoid));

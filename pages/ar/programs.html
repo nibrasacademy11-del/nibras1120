@@ -12,12 +12,12 @@
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://www.nibras-ac.com/pages/ar/programs.html" />
   <meta property="og:image" content="https://www.nibras-ac.com/assets/img/logo.png" />
-  <link rel="icon" type="image/png" href="/assets/img/logo.png" />
+  <link rel="icon" type="image/png" sizes="96x96" href="/assets/img/favicon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=El+Messiri:wght@500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=El+Messiri:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261223f" />
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261224f" />
 </head>
 <body>
 
@@ -43,18 +43,16 @@
   <nav id="navbar" class="navbar">
     <div class="nav-container">
       <a href="/index.html" class="nav-logo">
-        <img src="/assets/img/logo.png" alt="أكاديمية نبراس للتدريب والتأهيل المهني" width="54" height="54" />
+        <img src="/assets/img/logo-216.webp" alt="أكاديمية نبراس للتدريب والتأهيل المهني" width="54" height="54" />
         <span>أكاديمية نبراس</span>
       </a>
       <ul class="nav-links" id="navLinks">
         <li><a href="/index.html" class="nav-link">الرئيسية</a></li>
-        <li><a href="/pages/ar/about.html" class="nav-link">عن نبراس</a></li>
-        <li><a href="/pages/ar/programs.html" class="nav-link active">البرامج والخدمات</a></li>
+        <li><a href="/pages/ar/programs.html" class="nav-link active">البرامج</a></li>
         <li><a href="/pages/ar/corporate.html" class="nav-link">حلول الشركات</a></li>
         <li><a href="/pages/ar/application.html" class="nav-link">استمارة التسجيل</a></li>
-        <li><a href="/articles" class="nav-link">المقالات</a></li>
+        <li><a href="/pages/ar/about.html" class="nav-link">عن نبراس</a></li>
         <li><a href="/pages/ar/contact.html" class="nav-link">تواصل معنا</a></li>
-        <li><a href="/pages/ar/verify.html" class="nav-link">التحقق من الشهادات</a></li>
       </ul>
       <div class="nav-actions">
         <a href="/pages/en/programs.html" class="lang-switch-btn"><i class="fas fa-globe"></i> English</a>
@@ -69,140 +67,70 @@
   <div class="mobile-menu" id="mobileMenu">
     <ul>
       <li><a href="/index.html">الرئيسية</a></li>
-      <li><a href="/pages/ar/about.html">عن نبراس</a></li>
-      <li><a href="/pages/ar/programs.html">البرامج والخدمات</a></li>
+      <li><a href="/pages/ar/programs.html">البرامج</a></li>
       <li><a href="/pages/ar/corporate.html">حلول الشركات</a></li>
       <li><a href="/pages/ar/application.html">استمارة التسجيل</a></li>
-      <li><a href="/articles">المقالات</a></li>
+      <li><a href="/pages/ar/about.html">عن نبراس</a></li>
       <li><a href="/pages/ar/contact.html">تواصل معنا</a></li>
-      <li><a href="/pages/ar/verify.html">التحقق من الشهادات</a></li>
       <li id="mobileNavAuth"><a href="/pages/ar/login.html" class="mobile-btn">تسجيل الدخول</a></li>
     </ul>
   </div>
 
-  <section class="page-header" data-hero="programs" style="text-align: center">
+  <section class="page-header page-header--slim" data-hero="programs">
     <div class="container">
-      <div class="section-badge">منظومة التعلم والتأهيل</div>
-      <h1 style="margin-bottom: 15px">البرامج والخدمات المهنية</h1>
-      <p class="lead" style="max-width: 800px; margin: 0 auto">
-        برامج مهنية... صُممت لتواكب طموحك وتدعم مستقبلك المهني في بيئات الأعمال الحديثة
-      </p>
+      <p class="breadcrumb"><a href="/index.html">الرئيسية</a> ← <span data-crumb-all hidden><a href="/pages/ar/programs.html">البرامج</a> ← </span><span class="text-gold" data-view="crumb">البرامج</span></p>
+      <h1 data-view="title">البرامج المهنية</h1>
+      <p class="text-gold lead tagline" data-view="tagline">من تطوير مهارة... إلى بناء مسار مهني متقدم</p>
+      <p class="lead" data-view="desc">دورات ودبلومات وماجستير ودكتوراه مهنية، تُقدَّم عن بُعد بمحاضرات مباشرة ومسجلة. اختر النوع أو التخصص، أو ابحث بالاسم.</p>
     </div>
   </section>
 
-  <!-- Section: محرك البحث واكتشاف التخصصات والبرامج -->
-  <section class="band" id="search-section">
+  <section class="band catalog" id="programs-list" data-catalog data-type="">
     <div class="container">
-      <div class="section-header" style="text-align: center; margin-bottom: 25px">
-        <div class="section-badge"><i class="fas fa-compass"></i> دليل البرامج والتخصصات</div>
-        <h2 class="section-title">ابحث في <span class="highlight">كافة التخصصات والبرامج</span></h2>
-        <p class="section-subtitle">استكشف البرامج المعتمدة في الأكاديمية (ماجستير، دكتوراه، دبلومات، دورات تدريبية) واختر مجالك المهني</p>
-      </div>
-
-      <!-- Search Box Input -->
-      <div class="search-box-wrapper">
-        <input type="text" id="catalogSearch" class="search-box-input" placeholder="ابحث باسم البرنامج أو التخصص (مثل: MBA، إدارة المشاريع، الأمن السيبراني)..." />
-        <i class="fas fa-search search-box-icon"></i>
-      </div>
-
-
-      <!-- Interactive Search Results Grid -->
-      <div id="catalogResultsArea" class="hidden">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px">
-          <h3 style="margin: 0">
-            <i class="fas fa-filter text-gold"></i> نتائج البحث والتخصصات (<span id="catalogCount">0</span>)
-          </h3>
-          <button class="btn-outline" onclick="resetCatalog()"><i class="fas fa-times"></i> مسح التصفية</button>
+      <div class="catalog-bar">
+        <nav class="catalog-types" aria-label="نوع البرنامج">
+          <a href="/pages/ar/programs.html" data-type="" aria-current="true">الكل<span></span></a>
+          <a href="/pages/ar/pro_courses.html" data-type="course">الدورات<span></span></a>
+          <a href="/pages/ar/diploma.html" data-type="diploma">الدبلومات<span></span></a>
+          <a href="/pages/ar/masters.html" data-type="master">الماجستير<span></span></a>
+          <a href="/pages/ar/phd.html" data-type="phd">الدكتوراه<span></span></a>
+        </nav>
+        <div class="catalog-find">
+          <label class="catalog-field"><i class="fas fa-magnifying-glass" aria-hidden="true"></i><input type="search" id="catalogSearch" placeholder="ابحث باسم البرنامج أو التخصص" aria-label="ابحث باسم البرنامج أو التخصص" autocomplete="off" /></label>
+          <label class="catalog-field"><i class="fas fa-layer-group" aria-hidden="true"></i><select id="catalogSpecialty" aria-label="التخصص"><option value="">كل التخصصات</option></select></label>
         </div>
-        <div class="programs-grid" id="catalogGrid"></div>
       </div>
+      <p class="catalog-count" id="catalogCount" aria-live="polite">&nbsp;</p>
+      <div class="programs-grid" id="catalogGrid">
+        <div class="program-card is-loading"></div>
+        <div class="program-card is-loading"></div>
+        <div class="program-card is-loading"></div>
+      </div>
+      <div class="btn-row btn-row--center catalog-more"><button type="button" class="btn-outline" id="catalogMore" hidden>عرض المزيد <i class="fas fa-chevron-down" aria-hidden="true"></i></button></div>
     </div>
   </section>
 
-  <!-- Section: المسارات التعليمية الأربعة -->
-  <section class="band band--tint" id="pathways">
-    <div class="container">
-      <div class="section-header">
-        <div class="section-badge">اختر مسارك المهني</div>
-        <h2 class="section-title">من تطوير مهارة... <span class="highlight">إلى بناء مسار مهني متقدم</span></h2>
-        <p class="section-subtitle">صممنا مساراتنا التعليمية لتناسب مراحل مختلفة من التطور المهني، بحيث يمكنك اختيار البرنامج الأقرب إلى هدفك ومرحلتك الحالية.</p>
-      </div>
+  <!-- Professional or academic master's: written in the portal (Website) -->
+  <div data-only="master" hidden><section class="band band--tint" data-master-compare hidden></section></div>
 
-      <div class="paths" data-pathways></div>
-    </div>
-  </section>
-
-  <!-- Section: كيف تختار البرنامج المناسب؟ (Interactive Guide from PDF) -->
-  <section class="band">
+  <section class="band band--tint" id="guide" data-only="all">
     <div class="container">
       <div class="section-header">
         <div class="section-badge">دليل الاختيار</div>
         <h2 class="section-title">كيف تختار <span class="highlight">البرنامج المناسب؟</span></h2>
-        <p class="section-subtitle">ابدأ من هدفك... وحدد خطوتك القادمة بكل وضوح وثقة.</p>
+        <p class="section-subtitle">ابدأ من هدفك، وحدّد خطوتك القادمة.</p>
       </div>
-
       <div class="guide-grid" data-guide-cards></div>
     </div>
   </section>
 
-  <!-- Section: خدماتنا المهنية (Page 30-34 in PDF) -->
-  <section class="band band--tint" id="services">
+  <section class="band band--center">
     <div class="container">
-      <div class="section-header">
-        <div class="section-badge">خدماتنا المهنية</div>
-        <h2 class="section-title">حلول تدريبية <span class="highlight">تُصمّم حول احتياجك</span></h2>
-        <p class="section-subtitle">في أكاديمية نبراس للتدريب والتأهيل المهني، نؤمن بأن احتياجات التطوير تختلف باختلاف الفرد، وطبيعة المؤسسة، والأهداف المطلوب تحقيقها.</p>
-      </div>
-
-      <div class="service-grid" data-service-cards></div>
-
-      <!-- Form: طلب احتياج تدريبي خاص (Page 33-34 in PDF) -->
-      <div class="panel" id="customInquiry" style="margin-top: 60px">
-        <div style="max-width: 700px; margin: 0 auto; text-align: center">
-          <div class="section-badge">نموذج مخصص</div>
-          <h3 style="margin-bottom: 12px">هل لديك احتياج تدريبي خاص؟</h3>
-          <p style="margin-bottom: 30px">
-            إذا لم تجد الخدمة التي تبحث عنها، أخبرنا باحتياجك وسيساعدك فريق نبراس في فهم المتطلبات وتحديد الحل الأنسب.
-          </p>
-          
-          <form onsubmit="handleContact(event)" style="display: flex; flex-direction: column; gap: 16px; text-align: right">
-            <div class="two-col">
-              <div>
-                <label>الاسم الكامل *</label>
-                <input type="text" placeholder="الاسم الكامل" required>
-              </div>
-              <div>
-                <label>رقم التواصل (واتساب) *</label>
-                <input type="tel" placeholder="رقم الهاتف" required>
-              </div>
-            </div>
-
-            <div class="two-col">
-              <div>
-                <label>البريد الإلكتروني</label>
-                <input type="email" placeholder="البريد الإلكتروني">
-              </div>
-              <div>
-                <label>نوع الجهة</label>
-                <input type="text" placeholder="فرد / شركة / مركز تدريب">
-              </div>
-            </div>
-
-            <div>
-              <label>الخدمة المطلوبة</label>
-              <input type="text" placeholder="موضوع الرسالة أو الخدمة المطلوبة">
-            </div>
-
-            <div>
-              <label>رسالتك / احتياجك التدريبي *</label>
-              <textarea placeholder="اشرح تفاصيل احتياجك التدريبي..." rows="4" required></textarea>
-            </div>
-
-            <button class="btn-primary" type="submit">
-              إرسال الطلب <i class="fas fa-paper-plane"></i>
-            </button>
-          </form>
-        </div>
+      <h2>لم تجد ما تبحث عنه؟</h2>
+      <p class="lead">أخبرنا بهدفك، ونرشّح لك البرنامج الأقرب إليه.</p>
+      <div class="btn-row btn-row--center" style="margin-top: 22px">
+        <a class="btn-primary" href="/pages/ar/contact.html#contactFormSection">أرسل استفسارك <i class="fas fa-arrow-left" aria-hidden="true"></i></a>
+        <a class="btn-outline" href="https://wa.me/201112220796" target="_blank" rel="noopener">تحدث مع مستشار <i class="fab fa-whatsapp" aria-hidden="true"></i></a>
       </div>
     </div>
   </section>
@@ -213,7 +141,7 @@
       <div class="container">
         <div class="footer-grid">
           <div class="footer-brand">
-            <img src="/assets/img/logo.png" alt="أكاديمية نبراس" width="72" height="72" loading="lazy" />
+            <img src="/assets/img/logo-216.webp" alt="أكاديمية نبراس" width="72" height="72" loading="lazy" />
             <h4>نبراس للتدريب والتأهيل المهني</h4>
             <p>معرفة تُطوّر. مهارات تُمكّن. مستقبل نصنعه معاً.</p>
             <div class="footer-social-row"><div class="social-links">
@@ -231,20 +159,20 @@
             <ul>
               <li><a href="/index.html">الرئيسية</a></li>
               <li><a href="/pages/ar/about.html">عن نبراس</a></li>
-              <li><a href="/pages/ar/programs.html">البرامج والخدمات</a></li>
               <li><a href="/pages/ar/corporate.html">حلول الشركات</a></li>
+              <li><a href="/articles">المقالات</a></li>
               <li><a href="/pages/ar/application.html">استمارة التسجيل</a></li>
               <li><a href="/pages/ar/contact.html">تواصل معنا</a></li>
             </ul>
           </div>
           <div class="footer-links-col">
-            <h5>البرامج والمسارات</h5>
+            <h5>البرامج</h5>
             <ul>
+              <li><a href="/pages/ar/programs.html">كل البرامج</a></li>
               <li><a href="/pages/ar/pro_courses.html">الدورات التدريبية</a></li>
               <li><a href="/pages/ar/diploma.html">الدبلومات المهنية</a></li>
               <li><a href="/pages/ar/masters.html">الماجستير المهني</a></li>
               <li><a href="/pages/ar/phd.html">الدكتوراه المهنية</a></li>
-              <li><a href="/pages/ar/corporate.html">تدريب الشركات</a></li>
             </ul>
           </div>
           <div class="footer-links-col">
@@ -273,12 +201,9 @@
   <button class="scroll-top" id="scrollTop" aria-label="العودة للأعلى"><i class="fas fa-arrow-up"></i></button>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="/assets/js/site-content.js?v=20261223b"></script>
-
+  <script src="/assets/js/site-content.js?v=20261224f"></script>
   <script src="/assets/js/specialties.js?v=20261101"></script>
-  <script src="/assets/js/script.js?v=20261223f"></script>
-  <script>
-    document.addEventListener('DOMContentLoaded', () => initCatalogPage({ gridId: 'catalogGrid', searchId: 'catalogSearch', areaId: 'catalogResultsArea', countId: 'catalogCount' }));
-  </script>
+  <script src="/assets/js/script.js?v=20261224f"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => initCatalogPage());</script>
 </body>
 </html>

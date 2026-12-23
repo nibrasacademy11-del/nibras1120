@@ -7,7 +7,7 @@ const Employee = require('../../models/Employee');
 const audit = require('../../lib/audit');
 const P = require('../../lib/permissions');
 const { HttpError } = require('../../lib/http');
-const { notify, SETTING_DEFAULTS, getSetting } = require('./service');
+const { notify, SETTING_DEFAULTS, getSetting, quietFor, WAITING } = require('./service');
 
 // Dashboard numbers, notifications, the reminder job and CRM settings
 
@@ -46,7 +46,7 @@ exports.dashboard = async (req, res) => {
             })()
         ]);
         out.mine = { customers: mine, tasksOverdue: overdue, tasksToday: today, accessPending: pendingAccess };
-        const stale = await Customer.countDocuments({ owner: me.id, archived: false, status: { $in: ['lead', 'interested'] }, $or: [{ lastContactAt: null }, { lastContactAt: { $lt: new Date(Date.now() - 7 * 864e5) } }] });
+        const stale = await Customer.countDocuments({ owner: me.id, archived: false, status: { $in: ['lead', 'interested'] }, ...quietFor(7) });
         out.mine.noContact7Days = stale;
     }
 

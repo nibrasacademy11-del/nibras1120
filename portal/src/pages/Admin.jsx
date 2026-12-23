@@ -87,6 +87,7 @@ export function Settings() {
           <h1 className="page-title">{t('settings')}</h1>
           <p className="muted" style={{ margin: 0 }}>{t('set_intro')}</p>
         </div>
+        <Link className="btn btn--ghost" to="/print-samples">{t('set_print')}</Link>
       </div>
       <Loading state={state}>
         {(d) => {

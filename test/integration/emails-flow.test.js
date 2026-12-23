@@ -91,7 +91,8 @@ test('customer and staff emails', { skip }, async (t) => {
             // "once" rests on a unique index: a brand-new test database builds it in the background
             await require('../../models/ReminderLog').init();
             const inst = await F.Charge.findOne({ customer: customer.id }).lean();
-            const due = inst.installments[0].dueDate;
+            // noon in Cairo that day: reminders only go out in working hours
+            const due = `${require('../../lib/cairoDay').dayKey(inst.installments[0].dueDate)}T10:00:00Z`;
             const out = await require('../../modules/finance/reminderJobs').run(new Date(due));
             assert.ok(out.emails >= 1, JSON.stringify(out));
             const m = last('installment-reminder', customerEmail);

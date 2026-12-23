@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { itemFor, menuItems } from './navigation.js';
+import { itemFor, tabFor, menuItems } from './navigation.js';
 import { useAuth } from '../auth.jsx';
 import { useI18n } from '../i18n.jsx';
 import Notifications from './Notifications.jsx';
@@ -68,12 +68,20 @@ function SectionTabs() {
   const items = useMemo(() => menuItems({ role: me.user.role, zone }), [me, zone]);
   const item = itemFor(items, pathname);
   if (!item || !item.tabs || item.tabs.length < 2) return null;
+  const tab = tabFor(item, pathname);
   return (
-    <nav className="section-tabs no-print" aria-label={t(item.key)}>
-      {item.tabs.map((x) => (
-        <NavLink key={x.to} to={x.to} end={x.to === '/'} className={({ isActive }) => `section-tab${isActive ? ' active' : ''}`}>{t(x.key)}</NavLink>
-      ))}
-    </nav>
+    <>
+      <nav className="section-tabs no-print" aria-label={t(item.key)}>
+        {item.tabs.map((x) => (
+          <NavLink key={x.to} to={x.to} end={x.to === '/'} className={() => `section-tab${tab === x ? ' active' : ''}`}>{t(x.key)}</NavLink>
+        ))}
+      </nav>
+      {tab?.sub && (
+        <nav className="seg seg--page no-print" aria-label={t(tab.key)}>
+          {tab.sub.map((x) => <NavLink key={x.to} to={x.to} className={({ isActive }) => (isActive ? 'on' : '')}>{t(x.key)}</NavLink>)}
+        </nav>
+      )}
+    </>
   );
 }
 

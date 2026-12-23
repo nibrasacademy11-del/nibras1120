@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 
 const { ObjectId } = mongoose.Schema.Types;
 
-const SOURCES = ['website', 'facebook', 'instagram', 'tiktok', 'whatsapp', 'phone', 'referral', 'walk_in', 'corporate', 'event', 'other'];
+const SOURCES = ['website', 'facebook', 'instagram', 'tiktok', 'whatsapp', 'phone', 'referral', 'walk_in', 'corporate', 'event', 'google', 'snapchat', 'other'];
 const STATUSES = ['lead', 'interested', 'customer', 'lost', 'inactive', 'merged'];
 
 const ownershipSchema = new mongoose.Schema({
@@ -58,13 +58,22 @@ const customerSchema = new mongoose.Schema({
     // the employee whose personal link (/r/<code>) the customer signed up through (1 Dec 2026)
     referredBy: { type: ObjectId, ref: 'User', default: null, index: true },
 
+    // the advertisement they came from (lib/adSource.js)
+    ad: {
+        link: { type: ObjectId, ref: 'AdLink', default: null },
+        name: { type: String, default: '', maxlength: 120 },
+        platform: { type: String, default: '' },
+        at: { type: Date, default: null }
+    },
+
     status: { type: String, enum: STATUSES, default: 'lead', index: true },
     lostReason: { type: String, default: '', maxlength: 300 },
     tags: [{ type: String, trim: true, maxlength: 40 }],
     segment: { type: String, default: '', maxlength: 60, index: true },
 
     user: { type: ObjectId, ref: 'User', default: null, index: true },   // the customer's own portal account
-    lastContactAt: { type: Date, default: null, index: true },
+    lastContactAt: { type: Date, default: null, index: true },          // the last time the staff reached them
+    lastInboundAt: { type: Date, default: null, index: true },          // the last time they wrote from the website (23 Dec 2026)
     nextFollowUpAt: { type: Date, default: null, index: true },
 
     archived: { type: Boolean, default: false, index: true },
@@ -73,6 +82,7 @@ const customerSchema = new mongoose.Schema({
 }, { timestamps: true, optimisticConcurrency: true });
 
 customerSchema.index({ nameAr: 'text', nameEn: 'text' });
+customerSchema.index({ 'ad.link': 1 });
 
 customerSchema.statics.SOURCES = SOURCES;
 customerSchema.statics.STATUSES = STATUSES;

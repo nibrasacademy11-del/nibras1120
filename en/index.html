@@ -16,12 +16,12 @@
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://www.nibras-ac.com/en/index.html" />
   <meta property="og:image" content="https://www.nibras-ac.com/assets/img/logo.png" />
-  <link rel="icon" type="image/png" href="/assets/img/logo.png" />
+  <link rel="icon" type="image/png" sizes="96x96" href="/assets/img/favicon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261223f" />
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261224f" />
   <link rel="stylesheet" href="/assets/css/application.css?v=20261223b" />
 </head>
 <body>
@@ -48,18 +48,16 @@
   <nav id="navbar" class="navbar">
     <div class="nav-container">
       <a href="/en/index.html" class="nav-logo">
-        <img src="/assets/img/logo.png" alt="Nibras Academy for Training & Professional Qualification" width="54" height="54" />
+        <img src="/assets/img/logo-216.webp" alt="Nibras Academy for Training & Professional Qualification" width="54" height="54" />
         <span>Nibras Academy</span>
       </a>
       <ul class="nav-links" id="navLinks">
         <li><a href="/en/index.html" class="nav-link active">Home</a></li>
-        <li><a href="/pages/en/about.html" class="nav-link">About</a></li>
-        <li><a href="/pages/en/programs.html" class="nav-link">Programs & Services</a></li>
+        <li><a href="/pages/en/programs.html" class="nav-link">Programs</a></li>
         <li><a href="/pages/en/corporate.html" class="nav-link">Corporate Solutions</a></li>
         <li><a href="/pages/en/application.html" class="nav-link">Registration Form</a></li>
-        <li><a href="/en/articles" class="nav-link">Articles</a></li>
+        <li><a href="/pages/en/about.html" class="nav-link">About</a></li>
         <li><a href="/pages/en/contact.html" class="nav-link">Contact</a></li>
-        <li><a href="/pages/en/verify.html" class="nav-link">Verify Certificate</a></li>
       </ul>
       <div class="nav-actions">
         <a href="/index.html" class="lang-switch-btn"><i class="fas fa-globe"></i> العربية</a>
@@ -74,13 +72,11 @@
   <div class="mobile-menu" id="mobileMenu">
     <ul>
       <li><a href="/en/index.html">Home</a></li>
-      <li><a href="/pages/en/about.html">About</a></li>
-      <li><a href="/pages/en/programs.html">Programs & Services</a></li>
+      <li><a href="/pages/en/programs.html">Programs</a></li>
       <li><a href="/pages/en/corporate.html">Corporate Solutions</a></li>
       <li><a href="/pages/en/application.html">Registration Form</a></li>
-      <li><a href="/en/articles">Articles</a></li>
+      <li><a href="/pages/en/about.html">About</a></li>
       <li><a href="/pages/en/contact.html">Contact</a></li>
-      <li><a href="/pages/en/verify.html">Verify Certificate</a></li>
       <li id="mobileNavAuth"><a href="/pages/en/login.html" class="mobile-btn">Login</a></li>
     </ul>
   </div>
@@ -111,7 +107,6 @@
       </div>
     </div>
   </section>
-
 
   <section class="band band--wine stats-band" aria-labelledby="statsTitle">
     <div class="container">
@@ -180,34 +175,26 @@
   <section class="band" id="pathways">
     <div class="container">
       <div class="section-header">
-        <div class="section-badge">Learning Pathways</div>
-        <h2 class="section-title">Pathways Tailored to <span class="highlight">Your Ambition</span></h2>
-        <p class="section-subtitle">From mastering a specific skill to advanced executive credentials, choose the track that fits your stage and goal.</p>
+        <div class="section-badge">Our programs</div>
+        <h2 class="section-title">Learning paths that <span class="highlight">fit your ambition</span></h2>
+        <p class="section-subtitle">Every program is online with live and recorded lectures, so you learn without leaving work.</p>
       </div>
       <div class="paths" data-pathways></div>
-    </div>
-  </section>
-
-  <section class="band band--tint" id="featured">
-    <div class="container">
-      <div class="section-header">
-        <div class="section-badge">Selected Programs</div>
-        <h2 class="section-title">Start With a Program <span class="highlight">That Fits Your Goal</span></h2>
-        <p class="section-subtitle">Every Nibras program is delivered online with live and recorded lectures, so you can learn without stepping away from work.</p>
-      </div>
-      <div class="programs-grid" id="featuredPrograms">
-        <div class="program-card is-loading"></div>
-        <div class="program-card is-loading"></div>
-        <div class="program-card is-loading"></div>
+      <div id="featured">
+        <h3 class="sub-title">Selected programs</h3>
+        <div class="programs-grid" id="featuredPrograms">
+          <div class="program-card is-loading"></div>
+          <div class="program-card is-loading"></div>
+          <div class="program-card is-loading"></div>
+        </div>
       </div>
       <div class="btn-row btn-row--center" style="margin-top: 36px">
-        <a class="btn-outline" href="/pages/en/programs.html">View All Programs <i class="fas fa-arrow-right"></i></a>
+        <a class="btn-primary" href="/pages/en/programs.html">View all programs <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
       </div>
     </div>
   </section>
 
-
-  <section class="band">
+  <section class="band band--tint" id="specialties">
     <div class="container">
       <div class="section-header">
         <div class="section-badge">Disciplines</div>
@@ -229,6 +216,7 @@
         </div>
     </div>
   </section>
+
   <section class="band band--wine" data-testimonials hidden>
     <div class="container">
       <div class="section-header">
@@ -238,7 +226,6 @@
       <div class="quotes"></div>
     </div>
   </section>
-
 
   <section class="band band--tint" id="articles" hidden>
     <div class="container">
@@ -265,28 +252,13 @@
     </div>
   </section>
 
-  <section class="band band--center final-call">
-    <div class="container">
-      <h2>Your Next Level Starts Here</h2>
-      <p class="lead">Don't stop at what you know... Discover who you can become.</p>
-      <div class="btn-row btn-row--center">
-        <a class="btn-primary" href="../pages/en/programs.html">
-            Explore Programs <i class="fas fa-arrow-right"></i>
-          </a>
-        <a class="btn-outline" href="../pages/en/contact.html">
-            Speak with an Advisor <i class="fab fa-whatsapp"></i>
-          </a>
-      </div>
-    </div>
-  </section>
-
   <!-- Footer -->
   <footer class="footer">
     <div class="footer-top">
       <div class="container">
         <div class="footer-grid">
           <div class="footer-brand">
-            <img src="/assets/img/logo.png" alt="Nibras Academy" width="72" height="72" loading="lazy" />
+            <img src="/assets/img/logo-216.webp" alt="Nibras Academy" width="72" height="72" loading="lazy" />
             <h4>Nibras Training & Professional Qualification</h4>
             <p>Knowledge that develops. Skills that empower. A future we build together.</p>
             <div class="footer-social-row"><div class="social-links">
@@ -304,20 +276,20 @@
             <ul>
               <li><a href="/en/index.html">Home</a></li>
               <li><a href="/pages/en/about.html">About</a></li>
-              <li><a href="/pages/en/programs.html">Programs & Services</a></li>
               <li><a href="/pages/en/corporate.html">Corporate Solutions</a></li>
+              <li><a href="/en/articles">Articles</a></li>
               <li><a href="/pages/en/application.html">Registration Form</a></li>
               <li><a href="/pages/en/contact.html">Contact</a></li>
             </ul>
           </div>
           <div class="footer-links-col">
-            <h5>Programs & Tracks</h5>
+            <h5>Programs</h5>
             <ul>
+              <li><a href="/pages/en/programs.html">All programs</a></li>
               <li><a href="/pages/en/pro_courses.html">Training Courses</a></li>
               <li><a href="/pages/en/diploma.html">Professional Diplomas</a></li>
               <li><a href="/pages/en/masters.html">Professional Master</a></li>
               <li><a href="/pages/en/phd.html">Professional Doctorate</a></li>
-              <li><a href="/pages/en/corporate.html">Corporate Training</a></li>
             </ul>
           </div>
           <div class="footer-links-col">
@@ -346,12 +318,12 @@
   <button class="scroll-top" id="scrollTop" aria-label="Back to top"><i class="fas fa-arrow-up"></i></button>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="/assets/js/site-content.js?v=20261116"></script>
+  <script src="/assets/js/site-content.js?v=20261224f"></script>
 
   <script src="/assets/js/specialties.js?v=20261101"></script>
   <script src="/assets/js/input-rules.js?v=20261121"></script>
-  <script src="/assets/js/script.js?v=20261223f"></script>
-  <script>document.addEventListener("DOMContentLoaded", () => window.NibrasArticles && window.NibrasArticles.list(document.getElementById("homeArticles"), { limit: 6, section: document.getElementById("articles") }));</script>
+  <script src="/assets/js/script.js?v=20261224f"></script>
+  <script>document.addEventListener("DOMContentLoaded", () => window.NibrasArticles && window.NibrasArticles.list(document.getElementById("homeArticles"), { limit: 3, section: document.getElementById("articles") }));</script>
   <script src="/assets/js/application-form.js?v=20261223b"></script>
 </body>
 </html>

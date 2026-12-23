@@ -16,7 +16,7 @@ const { nextNumber } = require('../../lib/sequence');
 const { HttpError, assertVersion, paging } = require('../../lib/http');
 const { customerAccess, serializeCustomer, basicCard } = require('../../lib/customerAccess');
 const data = require('../../lib/customerData');
-const { addEvent, approvedSections, getSetting } = require('./service');
+const { addEvent, approvedSections, getSetting, quietFor } = require('./service');
 const { transferCustomer } = require('./transfer');
 
 const oid = (v) => (v && mongoose.Types.ObjectId.isValid(v) ? new mongoose.Types.ObjectId(String(v)) : null);
@@ -67,6 +67,7 @@ exports.list = async (req, res) => {
     if (q.status) and.push({ status: String(q.status) });
     else and.push({ status: { $ne: 'merged' } });
     if (q.source) and.push({ source: String(q.source) });
+    if (oid(q.ad)) and.push({ 'ad.link': oid(q.ad) });      // who came from one advertisement
     if (q.country) and.push({ country: String(q.country) });
     if (q.tag) and.push({ tags: String(q.tag) });
     if (q.segment) and.push({ segment: String(q.segment) });
@@ -82,7 +83,7 @@ exports.list = async (req, res) => {
     if (oid(q.team)) and.push({ team: oid(q.team) });
     if (q.noFollowUpDays) {
         const days = Math.min(Math.max(parseInt(q.noFollowUpDays, 10) || 0, 1), 365);
-        and.push({ $or: [{ lastContactAt: null }, { lastContactAt: { $lt: new Date(Date.now() - days * 864e5) } }] });
+        and.push(quietFor(days));
     }
     if (q.q) {
         const text = String(q.q).trim().slice(0, 80);
@@ -564,6 +565,7 @@ exports.merge = async (req, res) => {
         communications: (await Communication.updateMany({ customer: source._id }, move)).modifiedCount,
         tasks: (await Task.updateMany({ customer: source._id }, move)).modifiedCount,
         documents: (await CustomerDocument.updateMany({ customer: source._id }, move)).modifiedCount,
+        receipts: (await require('../../models/TransferReceipt').updateMany({ customer: source._id }, move)).modifiedCount,
         accessRequests: (await AccessRequest.updateMany({ customer: source._id }, move)).modifiedCount,
         events: (await CustomerEvent.updateMany({ customer: source._id }, { $set: { customer: target._id, movedFrom: source._id } })).modifiedCount
     };

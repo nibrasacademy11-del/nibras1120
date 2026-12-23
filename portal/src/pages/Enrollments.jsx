@@ -32,13 +32,15 @@ export function EnrollForm({ customer, onClose, onSaved }) {
   const { t, label } = useI18n();
   const { can } = useAuth();
   const programs = useLoad('/api/v2/programs?limit=500');
-  const [f, setF] = useState({ program: '', cohort: '', owner: '', notes: '' });
+  const [f, setF] = useState({ program: '', cohort: '', owner: '', notes: '', certificateDelivery: '' });
+  // a course sold in two prices: the certificate delivered to the home, or a PDF only
+  const twoPrices = (programs.data?.items || []).some((p) => p._id === f.program && p.pdfPrice > 0);
   const cohorts = useLoad(f.program ? `/api/v2/cohorts?program=${f.program}&open=1` : null, [f.program]);
   const { busy, error, run } = useAction();
-  const set = (k) => (e) => setF({ ...f, [k]: e.target ? e.target.value : e, ...(k === 'program' ? { cohort: '' } : {}) });
+  const set = (k) => (e) => setF({ ...f, [k]: e.target ? e.target.value : e, ...(k === 'program' ? { cohort: '', certificateDelivery: '' } : {}) });
   const submit = (e) => {
     e.preventDefault();
-    run(() => api('/api/v2/enrollments', { method: 'POST', body: { customer: customer.id, program: f.program, cohort: f.cohort || undefined, owner: f.owner || undefined, notes: f.notes } }))
+    run(() => api('/api/v2/enrollments', { method: 'POST', body: { customer: customer.id, program: f.program, cohort: f.cohort || undefined, owner: f.owner || undefined, notes: f.notes, certificateDelivery: (twoPrices && f.certificateDelivery) || undefined } }))
       .then((d) => onSaved(d.item)).catch(() => {});
   };
   return (
@@ -56,6 +58,11 @@ export function EnrollForm({ customer, onClose, onSaved }) {
               <option value="">{t('noCohort')}</option>
               {(cohorts.data?.items || []).map((c) => <option key={c._id} value={c._id}>{label({ ar: c.nameAr, en: c.nameEn })}</option>)}
             </select>
+          </Field>
+        )}
+        {twoPrices && (
+          <Field label={t('ce_paper')}>
+            <select value={f.certificateDelivery} onChange={set('certificateDelivery')}><option value="">{t('ce_auto')}</option><option value="delivery">{t('ce_delivery')}</option><option value="pdf">{t('ce_pdf')}</option></select>
           </Field>
         )}
         {can('enrollments.manage', 'team') && <Field label={t('owner')}><StaffSelect value={f.owner || customer.owner?.id} onChange={set('owner')} /></Field>}
@@ -128,7 +135,7 @@ function EditEnrollment({ e, onClose, onSaved }) {
   const { t, en, label } = useI18n();
   const manages = useManagement();
   const cohorts = useLoad(`/api/v2/cohorts?program=${e.program}`);
-  const [f, setF] = useState({ status: e.status, cohort: e.cohort?._id || '', owner: e.owner?._id || '', notes: e.notes || '', enrolledAt: String(e.enrolledAt).slice(0, 10), reason: '' });
+  const [f, setF] = useState({ status: e.status, cohort: e.cohort?._id || '', owner: e.owner?._id || '', notes: e.notes || '', enrolledAt: String(e.enrolledAt).slice(0, 10), certificateDelivery: e.certificateDelivery || '', reason: '' });
   const { can } = useAuth();
   const [owed, setOwed] = useState(null);   // the server asks what happens to the money still owed
   const [left, setLeft] = useState('');
@@ -142,6 +149,7 @@ function EditEnrollment({ e, onClose, onSaved }) {
     if (f.owner && f.owner !== (e.owner?._id || '')) body.owner = f.owner;
     if (f.enrolledAt && f.enrolledAt !== String(e.enrolledAt).slice(0, 10)) body.enrolledAt = f.enrolledAt;
     if (left) body.remaining = left;
+    if (f.certificateDelivery && f.certificateDelivery !== e.certificateDelivery) body.certificateDelivery = f.certificateDelivery;
     run(() => api(`/api/v2/enrollments/${e._id}`, { method: 'PUT', body })).then(onSaved).catch((err) => { if (err.code === 'REMAINING_CHOICE') setOwed(true); });
   };
   return (
@@ -152,6 +160,9 @@ function EditEnrollment({ e, onClose, onSaved }) {
           <select value={f.cohort} onChange={set('cohort')}><option value="">{t('noCohort')}</option>{(cohorts.data?.items || []).map((c) => <option key={c._id} value={c._id}>{label({ ar: c.nameAr, en: c.nameEn })}</option>)}</select>
         </Field>
         {e.permissions?.canManage && <Field label={t('owner')}><StaffSelect value={f.owner} onChange={set('owner')} /></Field>}
+        {e.certificateDelivery && (
+          <Field label={t('ce_paper')}><select value={f.certificateDelivery} onChange={set('certificateDelivery')}><option value="delivery">{t('ce_delivery')}</option><option value="pdf">{t('ce_pdf')}</option></select></Field>
+        )}
         {manages && <Field label={t('enrolledAt')}><input type="date" value={f.enrolledAt} max={new Date().toISOString().slice(0, 10)} onChange={set('enrolledAt')} /></Field>}
         <Field label={t('note')}><textarea rows={2} value={f.notes} onChange={set('notes')} /></Field>
         <Field label={t('reason')}><input value={f.reason} onChange={set('reason')} /></Field>
@@ -204,6 +215,7 @@ export function EnrollmentDetail() {
               <div className="info"><small>{t('cohort')}</small><div>{e.cohort ? label({ ar: e.cohort.nameAr, en: e.cohort.nameEn }) : t('noCohort')}</div></div>
               <div className="info"><small>{t('enrolledAt')}</small><div>{fmtDay(e.enrolledAt)}</div></div>
               <div className="info"><small>{t('completedAt')}</small><div>{e.completedAt ? fmtDay(e.completedAt) : '—'}</div></div>
+              {e.certificateDelivery && <div className="info"><small>{t('ce_paper')}</small><div>{t(`ce_${e.certificateDelivery}`)}</div></div>}
               <div className="info"><small>{t('progress')}</small><div><ProgressBar progress={e.progress} /></div></div>
               {e.statusReason && <div className="info"><small>{t('statusReason')}</small><div>{e.statusReason}</div></div>}
             </div>

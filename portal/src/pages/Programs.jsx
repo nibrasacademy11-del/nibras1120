@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useI18n } from '../i18n.jsx';
+import { light } from '../media.js';
 import { ErrorBox, Field, Loading, Modal, Pager, Pill, useAction, useLoad, useTyped } from '../components/ui.jsx';
 import { ProgramForm } from './Website.jsx';
 import { LectureForm } from './Groups.jsx';
@@ -251,7 +252,7 @@ export function ProgramDetail() {
                 {can('website.manage', 'all') && <button type="button" className="btn btn--small" onClick={() => setDialog({ kind: 'site' })}>{t('edit')}</button>}
               </div>
               <div className="program-site__row">
-                {p.image ? <img src={p.image} alt="" className="program-site__img" loading="lazy" /> : <div className="program-site__img program-site__img--empty" aria-hidden="true">▤</div>}
+                {p.image ? <img src={light(p.image, 480)} alt="" className="program-site__img" loading="lazy" /> : <div className="program-site__img program-site__img--empty" aria-hidden="true">▤</div>}
                 <div className="program-site__info">
                   <div><strong>{t('wsPrice')}:</strong> <span dir="ltr">{p.price} {p.currency}{p.pdfPrice ? ` · PDF ${p.pdfPrice} ${p.currency}` : ''}</span>{p.discountPercent ? ` (−${p.discountPercent}%)` : ''}</div>
                   <div><strong>{t('status')}:</strong> {t(`wsStatus_${p.status}`)}{p.featured ? ` · ${t('wsFeatured')}` : ''}</div>
