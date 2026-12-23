@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
-import { useAuth } from '../auth.jsx';
+import { useAuth, useManagement } from '../auth.jsx';
 import { useI18n } from '../i18n.jsx';
 import { ErrorBox, Field, Loading, Modal, Pager, Pill, StaffSelect, useAction, useLoad } from '../components/ui.jsx';
 import { SplitEditor } from './Commissions.jsx';
@@ -126,17 +126,23 @@ export function ModuleCard({ e, m, onChanged, readOnly }) {
 
 function EditEnrollment({ e, onClose, onSaved }) {
   const { t, en, label } = useI18n();
+  const manages = useManagement();
   const cohorts = useLoad(`/api/v2/cohorts?program=${e.program}`);
-  const [f, setF] = useState({ status: e.status, cohort: e.cohort?._id || '', owner: e.owner?._id || '', notes: e.notes || '', reason: '' });
+  const [f, setF] = useState({ status: e.status, cohort: e.cohort?._id || '', owner: e.owner?._id || '', notes: e.notes || '', enrolledAt: String(e.enrolledAt).slice(0, 10), reason: '' });
+  const { can } = useAuth();
+  const [owed, setOwed] = useState(null);   // the server asks what happens to the money still owed
+  const [left, setLeft] = useState('');
   const { busy, error, run } = useAction();
-  const set = (k) => (ev) => setF({ ...f, [k]: ev.target ? ev.target.value : ev });
+  const set = (k) => (ev) => { setF({ ...f, [k]: ev.target ? ev.target.value : ev }); if (k === 'status') { setOwed(null); setLeft(''); } };
   const submit = (ev) => {
     ev.preventDefault();
     const body = { __v: e.__v, notes: f.notes, reason: f.reason };
     if (f.status !== e.status) body.status = f.status;
     if (f.cohort !== (e.cohort?._id || '')) body.cohort = f.cohort || null;
     if (f.owner && f.owner !== (e.owner?._id || '')) body.owner = f.owner;
-    run(() => api(`/api/v2/enrollments/${e._id}`, { method: 'PUT', body })).then(onSaved).catch(() => {});
+    if (f.enrolledAt && f.enrolledAt !== String(e.enrolledAt).slice(0, 10)) body.enrolledAt = f.enrolledAt;
+    if (left) body.remaining = left;
+    run(() => api(`/api/v2/enrollments/${e._id}`, { method: 'PUT', body })).then(onSaved).catch((err) => { if (err.code === 'REMAINING_CHOICE') setOwed(true); });
   };
   return (
     <Modal title={`${t('edit')}: ${e.enrollmentNo}`} onClose={onClose}>
@@ -146,9 +152,17 @@ function EditEnrollment({ e, onClose, onSaved }) {
           <select value={f.cohort} onChange={set('cohort')}><option value="">{t('noCohort')}</option>{(cohorts.data?.items || []).map((c) => <option key={c._id} value={c._id}>{label({ ar: c.nameAr, en: c.nameEn })}</option>)}</select>
         </Field>
         {e.permissions?.canManage && <Field label={t('owner')}><StaffSelect value={f.owner} onChange={set('owner')} /></Field>}
+        {manages && <Field label={t('enrolledAt')}><input type="date" value={f.enrolledAt} max={new Date().toISOString().slice(0, 10)} onChange={set('enrolledAt')} /></Field>}
         <Field label={t('note')}><textarea rows={2} value={f.notes} onChange={set('notes')} /></Field>
         <Field label={t('reason')}><input value={f.reason} onChange={set('reason')} /></Field>
-        <ErrorBox error={error} />
+        <ErrorBox error={owed && !left ? '' : error} />
+        {owed && (
+          <fieldset className="alert alert--warn stack" style={{ border: 0, margin: 0 }}>
+            {!left && <div>{error}</div>}
+            <label className="check"><input type="radio" name="remaining" required checked={left === 'keep'} onChange={() => setLeft('keep')} /> {t('remainKeep')}</label>
+            {can('payments.approve', 'all') && <label className="check"><input type="radio" name="remaining" checked={left === 'drop'} onChange={() => setLeft('drop')} /> {t('remainDrop')}</label>}
+          </fieldset>
+        )}
         <div className="row"><button className="btn btn--primary" disabled={busy}>{t('save')}</button><button type="button" className="btn btn--ghost" onClick={onClose}>{t('cancel')}</button></div>
       </form>
     </Modal>
@@ -331,6 +345,7 @@ export function CustomerPrograms({ c }) {
   const navigate = useNavigate();
   const state = useLoad(`/api/v2/customers/${c.id}/enrollments`);
   const [enrolling, setEnrolling] = useState(false);
+  const [editing, setEditing] = useState(null);
   return (
     <section className="card">
       {can('enrollments.create') && <div className="card-head"><span /><button type="button" className="btn btn--primary" onClick={() => setEnrolling(true)}>+ {t('enroll')}</button></div>}
@@ -342,12 +357,13 @@ export function CustomerPrograms({ c }) {
                 <Link to={`/enrollments/${e._id}`}><strong>{label({ ar: e.programTitleAr, en: e.programTitleEn })}</strong></Link> <small className="muted" dir="ltr">{e.enrollmentNo}</small>
                 <div className="module-meta">{fmtDay(e.enrolledAt)}{e.cohort ? ` · ${label({ ar: e.cohort.nameAr, en: e.cohort.nameEn })}` : ''}{e.owner ? ` · ${e.owner.name}` : ''}</div>
               </div>
-              <div className="row"><ProgressBar progress={e.progress} /><Pill tone={e.status === 'completed' ? 'ok' : 'info'}>{en('enrollmentStatus', e.status)}</Pill></div>
+              <div className="row"><ProgressBar progress={e.progress} /><Pill tone={e.status === 'completed' ? 'ok' : 'info'}>{en('enrollmentStatus', e.status)}</Pill>{e.permissions?.canUpdate && <button type="button" className="btn btn--small" onClick={() => setEditing(e)}>{t('edit')}</button>}</div>
             </div>
             <div className="mini-modules">{e.modules.map((m) => <span key={m.module} title={en('moduleStatus', m.status)}><ModuleStatus status={m.status} /> {label({ ar: m.titleAr, en: m.titleEn })}</span>)}</div>
           </div>
         )))}
       </Loading>
+      {editing && <EditEnrollment e={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); state.reload(); }} />}
       {enrolling && <EnrollForm customer={c} onClose={() => setEnrolling(false)} onSaved={(e) => navigate(`/enrollments/${e._id}`)} />}
     </section>
   );

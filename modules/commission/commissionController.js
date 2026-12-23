@@ -13,6 +13,7 @@ const { HttpError, assertVersion, paging, parseDate } = require('../../lib/http'
 const { notify } = require('../crm/service');
 const L = require('../finance/ledger');
 const engine = require('./engine');
+const { countedInOldSheets } = require('./settled');
 
 // Commission rates, splits, statements, approval, payouts and adjustments
 
@@ -23,7 +24,8 @@ const LINE_POP = [
     { path: 'beneficiary', select: 'name role' },
     { path: 'customer', select: 'customerNo nameAr' },
     { path: 'enrollment', select: 'enrollmentNo programTitleAr' },
-    { path: 'approvedBy', select: 'name' }
+    { path: 'approvedBy', select: 'name' },
+    { path: 'payroll', select: 'month' }
 ];
 
 function scopeOf(req) {
@@ -155,8 +157,14 @@ exports.overview = async (req, res) => {
         { $sort: { lines: -1 } }
     ]);
     // Approved amounts from every month that are still unpaid, ready for payout
-    const payable = await C.CommissionLine.aggregate([{ $match: { ...match, status: 'approved' } }, { $group: { _id: { b: '$beneficiary', c: '$currency' }, v: { $sum: '$amount' } } }]);
-    const byUser = Object.fromEntries(payable.map((p) => [`${p._id.b}|${p._id.c}`, M.round(p.v, 3)]));
+    const approved = await C.CommissionLine.find({ ...match, status: 'approved' }).select('beneficiary currency amount period status approvedAt').lean();
+    const counted = await countedInOldSheets(approved);
+    const byUser = {};
+    for (const l of approved) {
+        if (counted.has(String(l._id))) continue;
+        const k = `${l.beneficiary}|${l.currency}`;
+        byUser[k] = M.round((byUser[k] || 0) + l.amount, 3);
+    }
     // One row per person and currency
     res.json({ period, items: rows.map((r) => ({ ...r, _id: r.user, payable: byUser[`${r.user}|${r.currency}`] || 0 })) });
 };
@@ -239,9 +247,13 @@ exports.createPayout = async (req, res) => {
     const baseDec = await L.decimals(base);
 
     const payout = await L.inTransaction(async (session) => {
-        const lines = await C.CommissionLine.find({ beneficiary, status: 'approved', currency: base }).session(session || null);
+        const approved = await C.CommissionLine.find({ beneficiary, status: 'approved', currency: base }).session(session || null);
+        // not the ones a payroll sheet already paid with the salary
+        const counted = await countedInOldSheets(approved, session);
+        const lines = approved.filter((l) => !counted.has(String(l._id)));
         const total = M.round(lines.reduce((a, l) => a + l.amount, 0), baseDec);
         if (!lines.length || total <= 0) throw new HttpError(400, 'لا يوجد مبلغ معتمد للصرف. / There is no approved amount to pay.', 'NOTHING_TO_PAY');
+        await L.assertEnough(account, total, req.body.allowNegative);
         const rate = await L.rateAt(account.currency, paidAt);
         const accountAmount = total;
         const { number } = await nextNumber('payout');

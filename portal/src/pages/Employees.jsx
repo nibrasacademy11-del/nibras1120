@@ -84,15 +84,19 @@ function Offboard({ emp, onClose, onDone }) {
   const { t } = useI18n();
   const [to, setTo] = useState('');
   const [reason, setReason] = useState('');
+  const work = useLoad(`/api/v2/employees/${emp._id}`);
+  const open = work.data?.open;
   const { busy, error, run } = useAction();
   return (
     <Modal title={`${t('offboard')}: ${emp.nameAr}`} onClose={onClose}>
       <form className="stack" onSubmit={(e) => { e.preventDefault(); run(() => api(`/api/v2/employees/${emp._id}/offboard`, { method: 'POST', body: { transferTo: to || undefined, reason } })).then(onDone).catch(() => {}); }}>
         <p className="muted">{t('offboardHint')}</p>
-        <Field label={t('transferTo')}><StaffSelect value={to} onChange={setTo} exclude={[emp.user?._id]} allowEmpty /></Field>
+        {open?.any && <div className="alert alert--warn">{t('offboardOpen').replace('{c}', open.customers).replace('{t}', open.tasks)}</div>}
+        {open && !open.any && <p className="muted">{t('offboardNothing')}</p>}
+        <Field label={open?.any ? t('transferToRequired') : t('transferTo')}><StaffSelect value={to} onChange={setTo} exclude={[emp.user?._id]} allowEmpty /></Field>
         <Field label={t('reason')}><input required value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
         <ErrorBox error={error} />
-        <div className="row"><button className="btn btn--danger" disabled={busy}>{t('offboard')}</button><button type="button" className="btn btn--ghost" onClick={onClose}>{t('cancel')}</button></div>
+        <div className="row"><button className="btn btn--danger" disabled={busy || !open || (open.any && !to)}>{t('offboard')}</button><button type="button" className="btn btn--ghost" onClick={onClose}>{t('cancel')}</button></div>
       </form>
     </Modal>
   );

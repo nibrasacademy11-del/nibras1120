@@ -369,7 +369,8 @@ exports.updateLecture = async (req, res) => {
         if (req.body.joinUrl !== undefined) l.zoom.joinUrl = L.safeUrl(req.body.joinUrl);
         if (req.body.passcode !== undefined) l.zoom.passcode = str(req.body.passcode, 100);
     } else if (+before.startsAt !== +l.startsAt || before.durationMin !== l.durationMin || before.titleAr !== l.titleAr) {
-        const c = await Cohort.findById(l.cohort).select('nameAr');
+        // a lecture of the whole program has no group: the meeting carries the program's name
+        const c = { nameAr: await require('./lectureJobs').ownerName(l) };
         try {
             const p = L.meetingPayload({ topic: await topicOf(c, l.titleAr), startsAt: l.startsAt, durationMin: l.durationMin, timeZone: await timeZone(), registration: l.zoom.registration });
             await zoom.updateMeeting(l.zoom.meetingId, { topic: p.topic, start_time: p.start_time, duration: p.duration, timezone: p.timezone });
@@ -388,7 +389,10 @@ exports.updateLecture = async (req, res) => {
     }
     await l.save();
     await audit.record(req, { action: 'lecture.updated', resource: 'programs', resourceId: l._id, summary: l.titleAr, changes: audit.diff(before, l.toObject(), ['titleAr', 'startsAt', 'durationMin', 'module']) });
-    res.json({ item: staffLecture(l.toObject()) });
+    // Moved: whoever it is for is told now, not only by the reminder the day before
+    const moved = +before.startsAt !== +l.startsAt && Math.max(+before.startsAt, +l.startsAt) > Date.now();
+    const told = moved ? await require('./lectureJobs').announce(l, 'moved', { was: before.startsAt }) : 0;
+    res.json({ item: staffLecture(l.toObject()), told });
 };
 
 exports.cancelLecture = async (req, res) => {
@@ -407,7 +411,8 @@ exports.cancelLecture = async (req, res) => {
     l.cancelReason = reason;
     await l.save();
     await audit.record(req, { action: 'lecture.cancelled', resource: 'programs', resourceId: l._id, summary: l.titleAr, reason });
-    res.json({ item: staffLecture(l.toObject()) });
+    const told = L.endOf(l) > new Date() ? await require('./lectureJobs').announce(l, 'cancelled') : 0;
+    res.json({ item: staffLecture(l.toObject()), told });
 };
 
 // Pulls attendance and the recording from Zoom for a finished lecture

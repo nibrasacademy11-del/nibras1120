@@ -12,17 +12,19 @@ const workflow = require('../../lib/moduleWorkflow');
 const { teamOf } = require('../../lib/teams');
 const { nextNumber } = require('../../lib/sequence');
 const { customerAccess } = require('../../lib/customerAccess');
-const { HttpError, assertVersion, paging } = require('../../lib/http');
+const { HttpError, assertVersion, paging, parseDate } = require('../../lib/http');
 const { addEvent, notify, getSetting } = require('../crm/service');
 const groups = require('./groups');
 const progress = require('./progress');
 const CohortMember = require('../../models/CohortMember');
+const remaining = require('../finance/remaining');
 
 // Enrollments: a customer in a program, with each module progressing on its own
 
 const oid = (v) => (v && mongoose.Types.ObjectId.isValid(v) ? new mongoose.Types.ObjectId(String(v)) : null);
 const str = (v, max = 500) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const FIELDS = { owner: 'owner', team: 'team' };
+const ENDED = ['withdrawn', 'cancelled'];
 const POP = [
     { path: 'customer', select: 'customerNo nameAr nameEn owner' },
     { path: 'owner', select: 'name' },
@@ -251,12 +253,31 @@ exports.update = async (req, res) => {
     assertVersion(e, req.body.__v);
     const reason = str(req.body.reason, 500);
     const changes = {};
+    let ending = false;
+    let drop = null;
 
     if (req.body.status !== undefined && req.body.status !== e.status) {
         if (!Enrollment.ENROLLMENT_STATUSES.includes(req.body.status)) throw new HttpError(400, 'Invalid status.');
         if (STATUS_NEEDS_REASON.includes(req.body.status) && !reason) throw new HttpError(400, 'السبب مطلوب. / A reason is required.', 'REASON_REQUIRED');
         if (req.body.status === 'completed' && P.scopeFor(req.user.grants, 'enrollments.approve') !== 'all') throw new HttpError(403, 'Forbidden.');
         if (req.body.status === 'cancelled' && !inScope(req, 'enrollments.manage', e)) throw new HttpError(403, 'Forbidden.');
+        // Withdrawn or cancelled: the group place is freed, and whoever does it says what happens to
+        // the money still owed on the program
+        ending = ENDED.includes(req.body.status) && !ENDED.includes(e.status);
+        if (ending) {
+            const owed = await remaining.remainingOn(e._id);
+            if (owed.length) {
+                if (!['keep', 'drop'].includes(req.body.remaining)) {
+                    const t = remaining.text(owed);
+                    throw new HttpError(409, `لسه على العميل ${t} من البرنامج ده. اختار: يفضل عليه ولا يتشال؟ / The customer still owes ${t} on this program. Choose whether it stays owed or is dropped.`, 'REMAINING_CHOICE');
+                }
+                if (req.body.remaining === 'drop') {
+                    if (P.scopeFor(req.user.grants, 'payments.approve') !== 'all') throw new HttpError(403, 'شيل المتبقي للمالك والمدير العام. اختار «يفضل عليه» واطلبه منهم. / Only the owner and the general manager drop money owed. Keep it and ask them.', 'FORBIDDEN');
+                    await remaining.assertCanDrop(owed);
+                    drop = owed;
+                }
+            }
+        }
         changes.status = { from: e.status, to: req.body.status };
         e.status = req.body.status;
         e.statusReason = reason;
@@ -280,6 +301,15 @@ exports.update = async (req, res) => {
         e.cohort = cohort ? cohort._id : null;
     }
     if (req.body.notes !== undefined) e.notes = str(req.body.notes, 2000);
+    if (req.body.enrolledAt !== undefined) {
+        const at = parseDate(req.body.enrolledAt);
+        if (!P.isManagement(req.user.role)) throw new HttpError(403, 'تاريخ التسجيل يعدّله المالك أو المدير العام. / Only the owner and the general manager change the enrollment date.');
+        if (!at || at > new Date()) throw new HttpError(400, 'تاريخ التسجيل غير صالح. / Invalid enrollment date.');
+        if (+at !== +e.enrolledAt) {
+            changes.enrolledAt = { from: e.enrolledAt, to: at };
+            e.enrolledAt = at;
+        }
+    }
 
     // Moving the enrollment to another employee follows the same rules as a customer transfer
     if (req.body.owner !== undefined && String(req.body.owner) !== String(e.owner?._id || '')) {
@@ -299,6 +329,18 @@ exports.update = async (req, res) => {
     }
 
     await e.save();
+    if (ending) {
+        await CohortMember.updateMany(
+            { customer: e.customer._id || e.customer, status: 'active', $or: [{ enrollment: e._id }, ...(e.cohort ? [{ cohort: e.cohort._id || e.cohort }] : [])] },
+            { $set: { status: 'removed', removedAt: new Date(), removedBy: req.user.id, removeReason: reason.slice(0, 300) } }
+        );
+        if (drop) await remaining.dropRemaining(req, drop, reason.slice(0, 300));
+    }
+    // Back again after withdrawing: the place in the group comes back too
+    if (changes.status && ENDED.includes(changes.status.from) && Enrollment.OPEN_STATUSES.includes(e.status) && e.cohort) {
+        const cohort = await Cohort.findById(e.cohort._id || e.cohort);
+        if (cohort && cohort.status !== 'cancelled') await groups.addMember({ cohort, customer: await Customer.findById(e.customer._id || e.customer), enrollment: e._id, by: req.user.id, via: 'enrollment' });
+    }
     if (Object.keys(changes).length) {
         await addEvent(req, e.customer._id, 'enrollment_updated', `${e.enrollmentNo}: ${Object.keys(changes).join(', ')}`, { meta: changes });
         await audit.record(req, { action: 'enrollment.updated', resource: 'enrollments', resourceId: e._id, summary: e.enrollmentNo, reason, changes });

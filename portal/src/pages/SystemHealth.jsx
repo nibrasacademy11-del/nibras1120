@@ -29,6 +29,18 @@ export default function SystemHealth() {
               </ul>
             </section>
             <section className="card">
+              <h2>{t('bk_title')} <Pill tone={d.backups.on && !d.backups.error ? 'ok' : 'warn'}>{t(d.backups.on && !d.backups.error ? 'bk_on' : 'bk_off')}</Pill></h2>
+              <p className="muted">{t(d.backups.on ? 'bk_hint' : 'bk_offHint')}</p>
+              {d.backups.error && <div className="alert alert--error" dir="ltr">{d.backups.error}</div>}
+              {d.backups.items.length > 0 && (
+                <ul className="plain-list">
+                  {d.backups.items.map((b) => (
+                    <li key={b.name}><span dir="ltr">{b.day}</span><span className="muted" dir="ltr">{(b.size / 1024 / 1024).toFixed(1)} MB</span><a className="btn btn--small btn--ghost" href={`/api/v2/system/backups/${b.name}`} download>{t('bk_download')}</a></li>
+                  ))}
+                </ul>
+              )}
+            </section>
+            <section className="card">
               <h2>{t('recentErrors')}</h2>
               {!d.errors.length ? <p className="ok">{t('noErrors')}</p> : (
                 <div className="table-wrap">

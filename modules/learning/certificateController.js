@@ -11,7 +11,7 @@ const { HttpError, paging } = require('../../lib/http');
 const { addEvent, notify, getSetting } = require('../crm/service');
 const User = require('../../models/User');
 const R = require('../../lib/certificateRules');
-const { outstandingFor } = require('../finance/balances');
+const { outstandingFor, hasCharge } = require('../finance/balances');
 const { brandedEmail } = require('../../lib/brandEmail');
 
 // Issuing, listing, revoking and reissuing certificates. Every certificate prints on the academy's
@@ -221,11 +221,15 @@ exports.manualTypes = async (req, res) => {
 
 const isoDay = (d) => new Date(d).toISOString().slice(0, 10);
 
-// Whether the customer has paid everything the payment rule asks for before a certificate
+// Whether the customer has paid everything the payment rule asks for before a certificate.
+// noCharge: no amount was ever recorded for the program, so nobody knows whether it is paid: the
+// system issues nothing on its own (a person may, from the certificates page).
 async function paymentCheck(enrollment) {
     const rule = await getSetting('certificates.paymentRule');
-    if (rule === 'off') return { clear: true, byCurrency: [] };
-    return rule === 'enrollment' ? outstandingFor({ enrollment: enrollment._id }) : outstandingFor({ customer: enrollment.customer });
+    if (rule === 'off') return { clear: true, byCurrency: [], noCharge: false };
+    const customer = enrollment.customer._id || enrollment.customer;
+    const owed = rule === 'enrollment' ? await outstandingFor({ enrollment: enrollment._id }) : await outstandingFor({ customer });
+    return { ...owed, noCharge: !(await hasCharge({ enrollment: enrollment._id, customer })) };
 }
 
 // The certificate on the customer's page of the website, where it is viewed and downloaded as PDF
@@ -288,6 +292,7 @@ async function issueOne(req, { enrollmentId, moduleId, templateId, names, replac
     if (!replaces && !waive) {
         const pay = await paymentCheck(e);
         if (!pay.clear) throw new HttpError(409, `لا تصدر الشهادة قبل سداد المتبقي: ${R.money(pay.byCurrency)}. / The certificate is issued only after the balance is paid: ${R.money(pay.byCurrency)}.`, 'UNPAID');
+        if (pay.noCharge && req.user.role === 'system') throw new HttpError(409, 'مفيش مبلغ متسجل على العميل للبرنامج ده. / No amount is recorded for this program.', 'NO_CHARGE');
     }
 
     const programModule = mod ? await ProgramModule.findById(mod.module).select('hours').lean() : null;
@@ -419,6 +424,7 @@ exports.eligible = async (req, res) => {
         const e = enrollments.find((x) => String(x._id) === it.enrollment);
         if (!checked[it.enrollment]) checked[it.enrollment] = await paymentCheck({ _id: e._id, customer: e.customer._id });
         it.unpaid = checked[it.enrollment].clear ? null : checked[it.enrollment].byCurrency;
+        it.noCharge = checked[it.enrollment].noCharge;
     }
     res.json({ items });
 };

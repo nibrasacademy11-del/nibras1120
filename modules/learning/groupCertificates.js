@@ -72,11 +72,11 @@ async function plan(cohort) {
             ms.counts[m.status] = (ms.counts[m.status] || 0) + 1;
             if (rule.issue === 'program' || !m.certificate) continue;
             const isIssued = m.status === 'certificate_issued' || has.has(`${e._id}:${m.module}`);
-            const reason = R.holdReason({ approved: workflow.DONE.includes(m.status), paid: pay.clear, rate, minAttendance: rule.minAttendance, issued: isIssued });
+            const reason = R.holdReason({ approved: workflow.DONE.includes(m.status), paid: pay.clear, noCharge: pay.noCharge, rate, minAttendance: rule.minAttendance, issued: isIssued });
             items.push({ ...base, kind: 'module', module: String(m.module), titleAr: m.titleAr, titleEn: m.titleEn, reason });
         }
         if (rule.issue !== 'modules') {
-            const reason = R.holdReason({ approved: e.eligibleForFinalCertificate, paid: pay.clear, rate, minAttendance: rule.minAttendance, issued: has.has(`${e._id}:program`) });
+            const reason = R.holdReason({ approved: e.eligibleForFinalCertificate, paid: pay.clear, noCharge: pay.noCharge, rate, minAttendance: rule.minAttendance, issued: has.has(`${e._id}:program`) });
             items.push({ ...base, kind: 'program', module: null, titleAr: e.programTitleAr, titleEn: e.programTitleEn, reason });
         }
     }
@@ -197,6 +197,10 @@ async function runDue() {
             out.failed += results.filter((r) => !r.ok).length;
             // Approved but unpaid: the responsible employee and the customer are told once
             const p = await plan(cohort);
+            const auto = require('./autoCertificates');
+            for (const id of new Set(p.items.filter((i) => i.reason === 'no_charge').map((i) => i.enrollment))) {
+                await auto.tellNoCharge(await Enrollment.findById(id).select('customer owner programTitleAr programTitleEn').lean());
+            }
             for (const it of p.items.filter((i) => i.reason === 'unpaid')) {
                 out.heldUnpaid++;
                 const key = `cert-unpaid:${it.enrollment}:${it.module || 'program'}`;

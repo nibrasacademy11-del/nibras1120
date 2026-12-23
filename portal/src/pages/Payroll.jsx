@@ -81,7 +81,7 @@ function Runs({ onOpen }) {
 }
 
 function RunSheet({ id, onBack }) {
-  const { t } = useI18n();
+  const { t, fmtDay } = useI18n();
   const { can } = useAuth();
   const state = useLoad(`/api/v2/payroll/runs/${id}`, [id]);
   const [editing, setEditing] = useState(null);
@@ -116,9 +116,9 @@ function RunSheet({ id, onBack }) {
                 </tr></thead>
                 <tbody>{r.lines.map((l) => (
                   <tr key={l.user}>
-                    <td><strong>{l.name}</strong><br /><small className="muted">{l.employeeNo}{l.teamName ? ` · ${l.teamName}` : ''}</small></td>
+                    <td><strong>{l.name}</strong><br /><small className="muted">{l.employeeNo}{l.teamName ? ` · ${l.teamName}` : ''}</small>{l.leftAt && <div><Pill tone="warn">{t('pr_leftAt')} <span dir="ltr">{fmtDay(l.leftAt)}</span></Pill></div>}</td>
                     <td><Money amount={l.basic} currency={l.currency} /></td>
-                    <td><Money amount={l.commission} currency={l.currency} />{l.otherCommissions?.map((o) => <div key={o.currency}><small className="muted">+ <Money amount={o.amount} currency={o.currency} /></small></div>)}</td>
+                    <td><Money amount={l.commission} currency={l.currency} />{l.otherCommissions?.map((o) => <div key={o.currency}><small className="muted">+ <Money amount={o.amount} currency={o.currency} /></small></div>)}{l.commissionPaid > 0 && <div><small className="muted">{t('pr_commissionPaid')}: <Money amount={l.commissionPaid} currency={l.currency} /></small></div>}{l.commissionHeld ? <div><small className="late">{t('pr_commissionHeld')}: <Money amount={l.commissionHeld} currency={l.currency} /></small></div> : null}</td>
                     <td><small>{t('pr_absent')}: <b className={l.attendance.absent ? 'late' : ''}>{l.attendance.absent}</b> · {t('pr_lateMin')}: <b className={l.attendance.lateMinutes ? 'late' : ''}>{l.attendance.lateMinutes}</b><br />{t('pr_earlyMin')}: {l.attendance.earlyLeaveMinutes} · {t('pr_leaveDays')}: {l.attendance.leave}</small></td>
                     <td><Money amount={l.bonus} currency={l.currency} />{l.bonusNote && <div><small className="muted">{l.bonusNote}</small></div>}</td>
                     <td>{l.advanceDeduction ? <Money amount={-l.advanceDeduction} currency={l.currency} /> : '—'}</td>

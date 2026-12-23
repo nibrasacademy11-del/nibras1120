@@ -63,6 +63,17 @@ export function loose(s) {
 export const looseHas = (text, typed) => { const h = loose(text); return loose(typed).split(' ').filter(Boolean).every((w) => h.includes(w)); };
 
 // Runs a form action with a busy flag and a translated error
+// Money going out of an account: when it holds less than the amount the server says so, and the person
+// decides whether to record it anyway
+export async function sendMoneyOut(url, body, t, lang) {
+  try {
+    return await api(url, { method: 'POST', body });
+  } catch (e) {
+    if (e.code !== 'LOW_BALANCE' || !window.confirm(`${pickMessage(e.message, lang)}\n\n${t('lowBalanceAsk')}`)) throw e;
+    return api(url, { method: 'POST', body: { ...body, allowNegative: true } });
+  }
+}
+
 export function useAction() {
   const { lang } = useI18n();
   const [busy, setBusy] = useState(false);

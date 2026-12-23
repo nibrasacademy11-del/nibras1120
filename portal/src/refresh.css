@@ -1531,3 +1531,23 @@ input[aria-invalid="true"] { border-color: #b42318 !important; box-shadow: 0 0 0
    pushing the table past the screen (5 Dec 2026) */
 .table td.actions.actions--wrap { white-space: normal; min-width: 190px; }
 .table td.actions.actions--wrap > * { margin-inline: 0 6px; }
+
+/* the installments of a charge while editing (23 Dec 2026): on a phone the four columns fit the
+   screen, so the amount shows without sliding the table */
+@media (max-width: 720px) {
+  .plan-table { table-layout: fixed; width: 100%; min-width: 0; }
+  .plan-table th, .plan-table td { padding: .45rem .25rem; }
+  .plan-table th:nth-child(1) { width: 1.6rem; }
+  .plan-table th:nth-child(2) { width: 44%; }
+  .plan-table th:nth-child(4) { width: 3.3rem; }
+  .plan-table input { width: 100%; min-width: 0; padding-inline: .4rem; font-size: .85rem; }
+  .plan-table .btn--small { padding-inline: .5rem; }
+}
+
+/* A receipt with tax has four columns: on a phone it gets less air, and scrolls inside its own card
+   if the numbers are very long, instead of pushing the page wider than the screen */
+@media screen and (max-width: 640px) {
+  .sample-doc { padding: 12px; }
+  .receipt-body { overflow-x: auto; }
+  .receipt-table th, .receipt-table td { padding: 8px 5px; font-size: .8rem; white-space: normal; }
+}

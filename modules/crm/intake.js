@@ -5,6 +5,7 @@ const CustomerEvent = require('../../models/CustomerEvent');
 const Inquiry = require('../../models/Inquiry');
 const { nextNumber } = require('../../lib/sequence');
 const data = require('../../lib/customerData');
+const { notify } = require('./service');
 
 // Turns website activity into CRM records: a sign-up becomes a customer file linked to the account,
 // a contact or enrollment request becomes a lead (or joins the existing file with the same phone/email).
@@ -97,6 +98,15 @@ async function ingestInquiry(inquiry, { dryRun = false } = {}) {
     await CustomerEvent.create({ customer: customer._id, type: 'communication', section: 'contact', summary: `Website ${isEnrollment ? 'enrollment request' : 'message'}: ${summary.slice(0, 300)}`, actorName: 'website', at });
     await Customer.updateOne({ _id: customer._id, $or: [{ lastContactAt: null }, { lastContactAt: { $lt: at } }] }, { $set: { lastContactAt: at } });
     await Inquiry.updateOne({ _id: inquiry._id }, { $set: { customer: customer._id } });
+    // The employee responsible for the customer hears about it at once
+    if (customer.owner) {
+        await notify(customer.owner, {
+            type: 'website_message',
+            titleAr: `${isEnrollment ? 'طلب تسجيل' : 'رسالة'} من الموقع: ${customer.customerNo} ${customer.nameAr}`.slice(0, 200),
+            titleEn: `Website ${isEnrollment ? 'enrollment request' : 'message'}: ${customer.customerNo} ${customer.nameAr}`.slice(0, 200),
+            bodyAr: summary.slice(0, 300), bodyEn: summary.slice(0, 300), link: `/customers/${customer._id}`, dedupeKey: `inquiry:${inquiry._id}`
+        });
+    }
     return { action: existing ? 'attached' : 'created', customer };
 }
 

@@ -9,6 +9,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 
+const settledCharge = require('../support/settledCharge');
 const TEST_URI = process.env.TEST_MONGO_URI;
 function liveUri() {
     try {
@@ -84,6 +85,7 @@ test('module finish flow', { skip }, async (t) => {
         const [mA, mB] = (await ProgramModule.find({ program: program._id }).sort({ order: 1 })).map((m) => String(m._id));
         const enrollments = [];
         for (const p of people) enrollments.push((await o('POST', '/api/v2/enrollments', { customer: String(p.c._id), program: String(program._id), autoGroup: false })).data.item);
+        for (const en of enrollments) await settledCharge(en.customer._id || en.customer, en._id);
         const lec = {};
 
         await t.test('the owner adds lectures under each module; everyone enrolled sees them at once', async () => {
@@ -160,6 +162,7 @@ test('module finish flow', { skip }, async (t) => {
         await t.test('a diploma without modules: lectures straight away, finished like a module', async () => {
             const dip = await Course.create({ titleAr: `دبلوم بلا محاور ${tag}`, slug: `mf-d-${tag}`, type: 'diploma', specialty: 'test', price: 0 });
             const en = (await o('POST', '/api/v2/enrollments', { customer: String(people[0].c._id), program: String(dip._id), autoGroup: false })).data.item;
+            await settledCharge(people[0].c._id, en._id);
             const l = await o('POST', `/api/v2/programs/${dip._id}/lectures`, { titleAr: 'محاضرة الدبلوم', startsAt: ago(1), mode: 'manual', joinUrl: 'https://zoom.us/j/7' });
             assert.equal(l.status, 201, 'no module needed');
             const mine = (await one('GET', '/api/v2/my/lectures')).data.programs.find((p) => String(p.program) === String(dip._id));

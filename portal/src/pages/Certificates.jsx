@@ -652,7 +652,7 @@ function Eligible() {
                     <td>{i.program}<br /><small className="muted" dir="ltr">{i.enrollmentNo}</small></td>
                     <td>{i.kind === 'program' ? <Pill tone="ok">{t('finalCert')}</Pill> : i.title}</td>
                     <td>{fmtDay(i.approvedAt)}</td>
-                    <td>{i.unpaid ? <><small className="late" dir="ltr">{owed(i.unpaid)}</small>{canRelease && <><br /><button type="button" className="btn btn--small btn--ghost" onClick={() => setWaive(i)}>{t('cdWaive')}</button></>}</> : '—'}</td>
+                    <td>{i.unpaid ? <><small className="late" dir="ltr">{owed(i.unpaid)}</small>{canRelease && <><br /><button type="button" className="btn btn--small btn--ghost" onClick={() => setWaive(i)}>{t('cdWaive')}</button></>}</> : i.noCharge ? <small className="late">{t('reason_no_charge')}</small> : '—'}</td>
                   </tr>
                 ))}</tbody>
               </table>

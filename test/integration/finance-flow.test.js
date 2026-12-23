@@ -163,7 +163,10 @@ test('finance flow', { skip }, async (t) => {
         });
 
         await t.test('expenses, transfers and closed periods', async () => {
-            assert.equal((await f('POST', '/api/v2/expenses', { account: sar._id, category: 'إيجار', amount: 50 })).status, 201);
+            // More than the account holds is asked about first (23 Dec 2026)
+            assert.equal((await f('POST', '/api/v2/expenses', { account: sar._id, category: 'إيجار', amount: 50 })).data.code, 'LOW_BALANCE');
+            assert.equal((await f('POST', '/api/v2/expenses', { account: sar._id, category: 'إيجار', amount: 50, allowNegative: true })).status, 201);
+            assert.equal((await f('POST', '/api/v2/transfers', { from: usd._id, to: sar._id, amountOut: 999999, amountIn: 375 })).data.code, 'LOW_BALANCE');
             const tr = await f('POST', '/api/v2/transfers', { from: usd._id, to: sar._id, amountOut: 100, amountIn: 375 });
             assert.equal(tr.status, 201);
             const accts = (await f('GET', '/api/v2/finance/accounts')).data.items;

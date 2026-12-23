@@ -23,9 +23,14 @@ function when(date, timeZone) {
     };
 }
 
-async function remind(l, timeZone, { soon = false } = {}) {
-    // the group's name, or the program's for a lecture of the whole program
-    const cohort = l.cohort ? await Cohort.findById(l.cohort).select('nameAr') : await require('../../models/Course').findById(l.program).select('titleAr').lean().then((p) => (p ? { nameAr: p.titleAr } : null));
+// The group's name, or the program's for a lecture of the whole program
+async function ownerName(l) {
+    if (l.cohort) return ((await Cohort.findById(l.cohort).select('nameAr').lean()) || {}).nameAr || '';
+    return ((await require('../../models/Course').findById(l.program).select('titleAr').lean()) || {}).titleAr || '';
+}
+
+// Everyone the lecture is for: their portal accounts and their email addresses
+async function contactsOf(l) {
     const members = await require('./groups').audienceOf(l, 'contact.email user');
     const userIds = members.map((m) => m.customer && m.customer.user).filter(Boolean);
     const users = await User.find({ _id: { $in: userIds } }).select('email').lean();
@@ -36,6 +41,47 @@ async function remind(l, timeZone, { soon = false } = {}) {
         const e = (m.customer.contact && m.customer.contact.email) || (m.customer.user && userEmail[String(m.customer.user)]);
         if (e) emails.add(String(e).toLowerCase());
     }
+    return { userIds, emails: [...emails] };
+}
+
+async function emailAll(list, content) {
+    let sent = 0;
+    for (let i = 0; i < list.length; i += BCC_CHUNK) {
+        const r = await customerEmails.lecture(list.slice(i, i + BCC_CHUNK), content);
+        if (r.sent || r.kept) sent += Math.min(BCC_CHUNK, list.length - i);
+    }
+    return sent;
+}
+
+// A lecture was cancelled, or moved to another time (was: the old time): everyone it is for is told
+// at once, on their page and by email. Never fails the change itself.
+async function announce(l, change, { was = null } = {}) {
+    try {
+        const timeZone = await getSetting('attendance.timeZone');
+        const at = when(l.startsAt, timeZone);
+        const old = was ? when(was, timeZone) : null;
+        const { userIds, emails } = await contactsOf(l);
+        const cancelled = change === 'cancelled';
+        for (const uid of userIds) {
+            await notify(uid, {
+                type: cancelled ? 'lecture_cancelled' : 'lecture_moved',
+                titleAr: `${cancelled ? 'اتلغت محاضرة' : 'ميعاد محاضرة اتغير'}: ${l.titleAr}`.slice(0, 200),
+                titleEn: `${cancelled ? 'Lecture cancelled' : 'Lecture time changed'}: ${l.titleEn || l.titleAr}`.slice(0, 200),
+                bodyAr: cancelled ? `كانت ${at.ar}` : `الميعاد الجديد: ${at.ar}`,
+                bodyEn: cancelled ? `It was on ${at.en}` : `New time: ${at.en}`,
+                link: '/my-lectures',
+                dedupeKey: cancelled ? `lecture-cancelled:${l._id}:${uid}` : undefined
+            });
+        }
+        return await emailAll(emails, { group: await ownerName(l), title: l.titleAr, at, was: old, change });
+    } catch (err) {
+        console.error('Lecture notice failed:', String(l._id), change, err.message);
+        return 0;
+    }
+}
+
+async function remind(l, timeZone, { soon = false } = {}) {
+    const { userIds, emails } = await contactsOf(l);
     const at = when(l.startsAt, timeZone);
     for (const uid of soon ? [] : userIds) {
         await notify(uid, {
@@ -44,15 +90,10 @@ async function remind(l, timeZone, { soon = false } = {}) {
             titleEn: `Upcoming lecture: ${l.titleEn || l.titleAr}`,
             bodyAr: at.ar, bodyEn: at.en,
             link: '/my-lectures',
-            dedupeKey: `lecture:${l._id}:${l.startsAt.toISOString()}`
+            dedupeKey: `lecture:${l._id}:${l.startsAt.toISOString()}:${uid}`
         });
     }
-    let sent = 0;
-    const list = [...emails];
-    for (let i = 0; i < list.length; i += BCC_CHUNK) {
-        const r = await customerEmails.lecture(list.slice(i, i + BCC_CHUNK), { group: cohort ? cohort.nameAr : '', title: l.titleAr, at, soon });
-        if (r.sent || r.kept) sent += Math.min(BCC_CHUNK, list.length - i);
-    }
+    const sent = await emailAll(emails, { group: await ownerName(l), title: l.titleAr, at, soon });
     if (soon) {
         l.remindedSoonAt = new Date();
         await l.save();
@@ -112,4 +153,4 @@ async function run() {
     return out;
 }
 
-module.exports = { run };
+module.exports = { run, announce, ownerName };

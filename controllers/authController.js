@@ -181,7 +181,7 @@ exports.login = async (req, res) => {
         }
         const normalizedEmail = email.trim().toLowerCase();
 
-        if (await sessions.isLocked(normalizedEmail)) {
+        if (await sessions.isLocked(req, normalizedEmail)) {
             await sessions.logAttempt(req, { email: normalizedEmail, success: false, reason: 'locked' });
             return res.status(429).json({ message: LOCKED_MESSAGE, code: 'LOCKED' });
         }
@@ -227,7 +227,7 @@ exports.mobileLogin = async (req, res) => {
             return res.status(400).json({ message: 'Email and password are required.' });
         }
         const normalizedEmail = email.trim().toLowerCase();
-        if (await sessions.isLocked(normalizedEmail)) {
+        if (await sessions.isLocked(req, normalizedEmail)) {
             await sessions.logAttempt(req, { email: normalizedEmail, success: false, reason: 'locked' });
             return res.status(429).json({ message: LOCKED_MESSAGE, code: 'LOCKED' });
         }

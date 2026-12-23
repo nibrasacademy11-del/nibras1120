@@ -142,7 +142,7 @@ export function IssuedDocsList() {
         <Field label={t('doc_search')}><input type="search" value={q} placeholder="ST-000001 / QT-000001" onChange={(e) => setQ(e.target.value)} /></Field>
         <Loading state={state}>
           {(d) => (d.items.length === 0 ? <p className="empty">{t('doc_none')}</p> : (
-            <table className="table">
+            <div className="table-wrap"><table className="table">
               <thead><tr><th>{t('doc_no')}</th><th>{t('doc_kind')}</th><th>{t('doc_name')}</th><th>{t('doc_total')}</th><th>{t('date')}</th><th>{t('doc_by')}</th><th>{t('status')}</th></tr></thead>
               <tbody>
                 {d.items.map((x) => (
@@ -157,7 +157,7 @@ export function IssuedDocsList() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           ))}
         </Loading>
       </section>

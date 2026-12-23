@@ -133,8 +133,24 @@ async function loadInScope(req) {
 }
 
 exports.getEmployee = async (req, res) => {
-    res.json({ item: await loadInScope(req) });
+    const item = await loadInScope(req);
+    res.json({ item, open: await openWork(item.user._id || item.user) });
 };
+
+// What an employee still has in their hands: it needs someone to receive it before they leave
+async function openWork(userId) {
+    const Customer = require('../../models/Customer');
+    const Task = require('../../models/Task');
+    const Enrollment = require('../../models/Enrollment');
+    const Complaint = require('../../models/Complaint');
+    const [customers, tasks, enrollments, complaints] = await Promise.all([
+        Customer.countDocuments({ owner: userId, status: { $ne: 'merged' } }),
+        Task.countDocuments({ assignee: userId, status: 'open' }),
+        Enrollment.countDocuments({ owner: userId, status: { $in: ['active', 'on_hold'] } }),
+        Complaint.countDocuments({ assignee: userId, status: { $in: ['open', 'in_progress'] } })
+    ]);
+    return { customers, tasks, enrollments, complaints, any: customers + tasks + enrollments + complaints > 0 };
+}
 
 function checkRoleAssignment(req, role, currentRole) {
     if (!P.ROLES.includes(role) || role === 'customer') throw new HttpError(400, 'دور غير صالح لموظف. / Not a staff role.');
@@ -298,6 +314,11 @@ exports.offboardEmployee = async (req, res) => {
     assertNotPrimaryOwner(user);
     if (P.isAdminRole(user.role) && req.user.role !== 'super_admin') throw new HttpError(403, 'Forbidden.');
 
+    // Nobody leaves with customers in their name: someone has to receive them
+    if (!transferTo) {
+        const open = await openWork(user._id);
+        if (open.any) throw new HttpError(400, `معاه ${open.customers} عميل و${open.tasks} مهمة مفتوحة. اختار الموظف اللي هيستلمهم. / They still have ${open.customers} customers and ${open.tasks} open tasks. Choose who receives them.`, 'TRANSFER_REQUIRED');
+    }
     let moved = { customers: 0, tasks: 0, enrollments: 0, complaints: 0 };
     if (transferTo) {
         const target = await User.findById(transferTo).select('status role');

@@ -79,6 +79,16 @@ async function filterOptions() {
 }
 const perCurrency = async (model, match, field = '$amount') => (await model.aggregate([{ $match: match }, { $group: { _id: '$currency', v: { $sum: field }, n: { $sum: 1 } } }, { $sort: { v: -1 } }]))
     .map((r) => ({ currency: r._id, amount: M.round(r.v, 3), count: r.n }));
+// Money given back in a period, of the payments the filter covers
+const refundsIn = async (a, b, f) => (await F.Refund.aggregate([
+    { $match: { status: 'paid', ...between('paidAt', a, b) } },
+    ...(f.active ? [
+        { $lookup: { from: 'payments', localField: 'payment', foreignField: '_id', as: 'p' } },
+        { $match: Object.fromEntries(Object.entries(f.payment).map(([k, v]) => [`p.${k}`, v])) }
+    ] : []),
+    { $group: { _id: '$currency', v: { $sum: '$amount' }, n: { $sum: 1 } } },
+    { $sort: { v: -1 } }
+])).map((r) => ({ currency: r._id, amount: M.round(r.v, 3), count: r.n }));
 const groupCount = (model, match, by, limit = 12) => model.aggregate([{ $match: match }, { $group: { _id: by, n: { $sum: 1 } } }, { $sort: { n: -1 } }, { $limit: limit }]).then((rows) => rows.map((r) => ({ key: r._id, n: r.n })));
 const net = (a, b) => {
     const out = {};
@@ -91,12 +101,13 @@ const net = (a, b) => {
 async function money(p, a, b, f) {
     const pay = (x, y) => ({ status: 'confirmed', ...between('paidAt', x, y), ...f.payment });
     const exp = (x, y) => ({ status: 'posted', ...between('date', x, y) });
-    const [collected, collectedPrev, expenses, expensesPrev, refunds, byMethod, byAccount, byCategory, byProgram, trendRows, commissions] = await Promise.all([
+    const [collected, collectedPrev, expenses, expensesPrev, refunds, refundsPrev, byMethod, byAccount, byCategory, byProgram, trendRows, commissions] = await Promise.all([
         perCurrency(F.Payment, pay(a, b)),
         perCurrency(F.Payment, pay(p.prevFrom, p.prevTo)),
         perCurrency(F.Expense, exp(a, b)),
         perCurrency(F.Expense, exp(p.prevFrom, p.prevTo)),
-        perCurrency(F.Refund, { status: 'paid', ...between('paidAt', a, b) }),
+        refundsIn(a, b, f),
+        refundsIn(p.prevFrom, p.prevTo, f),
         F.Payment.aggregate([{ $match: pay(a, b) }, { $group: { _id: { k: '$method', c: '$currency' }, v: { $sum: '$amount' }, n: { $sum: 1 } } }, { $sort: { n: -1 } }]),
         F.Payment.aggregate([{ $match: pay(a, b) }, { $group: { _id: '$account', v: { $sum: '$amount' }, c: { $first: '$currency' }, n: { $sum: 1 } } }, { $lookup: { from: 'financeaccounts', localField: '_id', foreignField: '_id', as: 'a' } }, { $sort: { n: -1 } }]),
         F.Expense.aggregate([{ $match: exp(a, b) }, { $group: { _id: { k: '$category', c: '$currency' }, v: { $sum: '$amount' } } }, { $sort: { v: -1 } }, { $limit: 15 }]),
@@ -124,7 +135,7 @@ async function money(p, a, b, f) {
     const kv = (rowsIn) => rowsIn.map((r) => ({ key: r._id.k || '—', currency: r._id.c, amount: M.round(r.v, 3), n: r.n }));
     return {
         collected, collectedPrev, expenses, expensesPrev, refunds,
-        net: net(collected, expenses), netPrev: net(collectedPrev, expensesPrev),
+        net: net(net(collected, refunds), expenses), netPrev: net(net(collectedPrev, refundsPrev), expensesPrev),
         byMethod: kv(byMethod), byCategory: kv(byCategory), byProgram: kv(byProgram),
         byAccount: byAccount.map((r) => ({ key: r.a[0] ? r.a[0].nameAr : '—', currency: r.c, amount: M.round(r.v, 3), n: r.n })),
         trend: trendRows.map((r) => ({ d: r._id.d, currency: r._id.c, amount: M.round(r.v, 3) })),

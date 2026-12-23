@@ -24,21 +24,26 @@ const oid = (v) => (v && mongoose.Types.ObjectId.isValid(v) ? new mongoose.Types
 const str = (v, max = 500) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const list = (o) => Object.entries(o).map(([currency, amount]) => ({ currency, amount: M.round(amount, 3) })).sort((a, b) => b.amount - a.amount);
 
-// Every unpaid installment (or whole charge without installments), newest data, in the scope given
-async function unpaidRows(filter = {}, now = new Date()) {
+// Every unpaid installment (or whole charge without installments), newest data, in the scope given.
+// countPending: payments still waiting for finance count as paid (for reminders: the customer paid)
+async function unpaidRows(filter = {}, now = new Date(), { countPending = false } = {}) {
     const charges = await F.Charge.find({ status: 'active', ...filter }).select('customer chargeNo description currency netAmount installments owner team').limit(20000).lean();
     const totals = await L.chargeTotals(charges.map((c) => c._id));
+    const waiting = countPending
+        ? Object.fromEntries((await F.Payment.aggregate([{ $match: { charge: { $in: charges.map((c) => c._id) }, status: 'pending' } }, { $group: { _id: '$charge', v: { $sum: '$chargeAmount' } } }])).map((r) => [String(r._id), r.v]))
+        : {};
     const rows = [];
     for (const c of charges) {
         const dec = await L.decimals(c.currency);
-        const t = totals[String(c._id)] || { applied: 0, refunded: 0 };
+        const t = { applied: 0, refunded: 0, ...totals[String(c._id)] };
+        t.applied += waiting[String(c._id)] || 0;
         const bal = M.chargeBalance({ net: c.netAmount, applied: t.applied, refunded: t.refunded }, dec);
         if (bal.remaining <= 0) continue;
         const base = { customerId: c.customer, chargeId: c._id, chargeNo: c.chargeNo, description: c.description, currency: c.currency, owner: c.owner, team: c.team };
         if (c.installments && c.installments.length) {
             for (const i of M.installmentStatus(c.installments, bal.paid, now, dec)) {
                 if (i.status === 'paid') continue;
-                const late = new Date(i.dueDate) < now;
+                const late = M.isPastDue(i.dueDate, now);
                 rows.push({ ...base, no: i.no, dueDate: i.dueDate, remaining: i.remaining, status: i.status, late, daysLate: late ? R.daysLate(i.dueDate, now) : 0 });
             }
         } else {

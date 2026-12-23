@@ -65,7 +65,7 @@ const movementSchema = new mongoose.Schema({
     rate: optRate,
     baseAmount: optBase,
     source: {
-        kind: { type: String, enum: ['payment', 'refund', 'expense', 'transfer', 'opening', 'void', 'commission'], required: true },
+        kind: { type: String, enum: ['payment', 'refund', 'expense', 'transfer', 'opening', 'void', 'commission', 'correction'], required: true },
         id: { type: ObjectId, required: true },
         no: String
     },
@@ -102,7 +102,10 @@ const chargeSchema = new mongoose.Schema({
     team: { type: ObjectId, ref: 'Team', default: null, index: true },
     createdBy: { type: ObjectId, ref: 'User' }
 }, { timestamps: true, optimisticConcurrency: true });
-chargeSchema.plugin(protectRecords, { mutable: ['discount', 'netAmount', 'baseNet', 'installments', 'status', 'cancelReason', 'owner', 'team'] });
+chargeSchema.plugin(protectRecords, {
+    mutable: ['discount', 'netAmount', 'baseNet', 'installments', 'status', 'cancelReason', 'owner', 'team'],
+    correctable: ['description', 'enrollment', 'currency', 'listAmount', 'rate']
+});
 
 const METHODS = ['cash', 'bank_transfer', 'card', 'wallet', 'gateway', 'cheque', 'other'];
 const paymentSchema = new mongoose.Schema({
@@ -133,9 +136,16 @@ const paymentSchema = new mongoose.Schema({
     voidReason: { type: String, default: '' },
     voidedBy: { type: ObjectId, ref: 'User', default: null },
     voidedAt: { type: Date, default: null },
-    note: { type: String, default: '', maxlength: 500 }
+    note: { type: String, default: '', maxlength: 500 },
+    // Which payment this is (1st, 2nd...), typed by whoever records it. Optional.
+    installmentNo: { type: Number, default: null, min: 1, max: 60 },
+    correctedAt: { type: Date, default: null },
+    correctedBy: { type: ObjectId, ref: 'User', default: null }
 }, { timestamps: true, optimisticConcurrency: true });
-paymentSchema.plugin(protectRecords, { mutable: ['status', 'confirmedBy', 'confirmedAt', 'refundedAmount', 'voidReason', 'voidedBy', 'voidedAt', 'period'] });
+paymentSchema.plugin(protectRecords, {
+    mutable: ['status', 'confirmedBy', 'confirmedAt', 'refundedAmount', 'voidReason', 'voidedBy', 'voidedAt', 'period'],
+    correctable: ['charge', 'enrollment', 'account', 'method', 'reference', 'amount', 'currency', 'rate', 'baseAmount', 'chargeAmount', 'paidAt', 'collectedBy', 'team', 'note', 'installmentNo', 'correctedAt', 'correctedBy']
+});
 
 const refundSchema = new mongoose.Schema({
     refundNo: { type: String, required: true, unique: true },

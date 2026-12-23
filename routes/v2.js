@@ -18,6 +18,7 @@ const programs = require('../modules/learning/programController');
 const enrollments = require('../modules/learning/enrollmentController');
 const finSetup = require('../modules/finance/setupController');
 const money = require('../modules/finance/moneyController');
+const correct = require('../modules/finance/correctController');
 const commissions = require('../modules/commission/commissionController');
 const certs = require('../modules/learning/certificateController');
 const complaints = require('../modules/crm/complaintController');
@@ -48,7 +49,7 @@ const sensitive = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, message: tooMan
 const lookupLimit = rateLimit({ windowMs: 15 * 60 * 1000, max: 60, message: tooMany, keyBy: 'user' });
 
 // customer documents and receipts (9 Dec 2026: no practical size limit; images are compressed in the browser first)
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 300 * 1024 * 1024, files: 1, fields: 10 } });
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: require('../lib/storage').MAX_BYTES, files: 1, fields: 10 } });
 const uploadFile = (req, res, next) => upload.single('file')(req, res, (err) => (err ? next(err) : next()));
 
 const can = requirePermission;
@@ -194,6 +195,7 @@ router.post('/customers/:id/notes', validId(), can('customer_notes.create'), han
 router.put('/notes/:noteId', validId('noteId'), can('customer_notes.update'), handle(activity.updateNote));
 router.get('/customers/:id/communications', validId(), customerReader, handle(activity.listCommunications));
 router.post('/customers/:id/communications', validId(), can('customers.update'), handle(activity.addCommunication));
+router.put('/communications/:commId', validId('commId'), all('customers.manage'), handle(activity.updateCommunication));
 
 // payment statements and price quotes (8 Dec 2026)
 const issuedDocs = require('../modules/crm/issuedDocController');
@@ -305,6 +307,10 @@ router.get('/customers/:id/finance', validId(), can('customer_financial.view'), 
 router.post('/charges', can('customer_financial.create'), handle(money.createCharge));
 router.post('/charges/:id/discount', validId(), can('customer_financial.update'), handle(money.requestDiscount));
 router.post('/charges/:id/cancel', validId(), all('payments.approve'), handle(money.cancelCharge));
+// the owner and the general manager correct a customer's money (checked again in the controller)
+router.put('/charges/:id', validId(), all('payments.approve'), handle(correct.updateCharge));
+router.put('/payments/:id', validId(), all('payments.approve'), handle(correct.updatePayment));
+router.post('/payments/:id/email-receipt', validId(), all('payments.approve'), handle(correct.emailReceipt));
 router.get('/payments', can('payments.view'), handle(money.listPayments));
 router.post('/payments', can('payments.create'), handle(money.createPayment));
 router.get('/payments/:id', validId(), handle(money.getPayment));
@@ -458,6 +464,7 @@ router.post('/performance/:id/acknowledge', validId(), can('reviews.view'), hand
 
 // ---- system health ----
 router.get('/system/health', (req, res, next) => (P.isManagement(req.user.role) ? next() : res.status(403).json({ message: 'Forbidden.' })), handle(system.health));
+router.get('/system/backups/:name', (req, res, next) => (P.isManagement(req.user.role) ? next() : res.status(403).json({ message: 'Forbidden.' })), handle(system.downloadBackup));
 router.post('/client-errors', rateLimit({ windowMs: 60 * 1000, max: 20, message: tooMany, keyBy: 'user' }), handle(system.clientError));
 
 // ---- tasks and follow-ups ----

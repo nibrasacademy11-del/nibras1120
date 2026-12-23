@@ -47,6 +47,31 @@ test('installments split evenly with the remainder on the last', () => {
     assert.equal(M.splitInstallments(500, 0, new Date()).length, 1);
 });
 
+test('the first payment is typed and the rest is shared', () => {
+    const at = '2026-01-15T00:00:00Z';
+    assert.deepEqual(M.splitInstallments(2000, 4, at, 1, 2, 500).map((i) => i.amount), [500, 500, 500, 500]);
+    assert.deepEqual(M.splitInstallments(3000, 3, at, 1, 2, 200).map((i) => i.amount), [200, 1400, 1400]);
+    assert.deepEqual(M.splitInstallments(1000, 1, at, 1, 2, 300).map((i) => i.amount), [300, 700], 'one installment becomes the first payment and the rest');
+    assert.deepEqual(M.splitInstallments(1000, 3, at, 1, 2, 1000).map((i) => i.amount), [1000], 'all of it at once');
+    assert.deepEqual(M.splitInstallments(900, 3, at, 1, 2, 0).map((i) => i.amount), [300, 300, 300], 'left empty: equal parts');
+});
+
+test('a new net amount keeps the dates and the typed first payment', () => {
+    const at = '2026-01-15T00:00:00Z';
+    const equal = M.splitInstallments(1000, 4, at);
+    assert.deepEqual(M.fitInstallments(equal, 800).map((i) => i.amount), [200, 200, 200, 200]);
+    const typed = M.splitInstallments(3000, 3, at, 1, 2, 200);
+    const fitted = M.fitInstallments(typed, 2700);
+    assert.deepEqual(fitted.map((i) => i.amount), [200, 1250, 1250]);
+    assert.deepEqual(fitted.map((i) => +i.dueDate), typed.map((i) => +i.dueDate));
+    assert.deepEqual(M.fitInstallments(typed, 150).map((i) => i.amount), [50, 50, 50], 'less than the first payment: equal parts');
+});
+
+test('monthly installments from the 31st stay inside each month', () => {
+    const list = M.splitInstallments(400, 4, new Date(2027, 0, 31, 12));
+    assert.deepEqual(list.map((i) => `${i.dueDate.getMonth() + 1}-${i.dueDate.getDate()}`), ['1-31', '2-28', '3-31', '4-30']);
+});
+
 test('payments cover installments in due order', () => {
     const list = M.splitInstallments(900, 3, '2026-01-01T00:00:00Z');
     const s = M.installmentStatus(list, 450, new Date('2026-02-15T00:00:00Z'));

@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { compressForDocuments } from '../compress.js';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api.js';
-import { useAuth } from '../auth.jsx';
+import { useAuth, useManagement } from '../auth.jsx';
+import { timelineText } from '../timelineText.js';
 import { useI18n } from '../i18n.jsx';
-import { EnumSelect, ErrorBox, Field, Loading, Modal, Pill, StaffSelect, fromLocalInput, useAction, useLoad } from '../components/ui.jsx';
+import { EnumSelect, ErrorBox, Field, Loading, Modal, Pill, StaffSelect, fromLocalInput, toLocalInput, useAction, useLoad } from '../components/ui.jsx';
 import CountrySelect from '../components/CountrySelect.jsx';
 import PhoneActions from '../components/PhoneActions.jsx';
 import { DuplicateList } from './Customers.jsx';
@@ -268,7 +269,7 @@ function Overview({ c, onReload }) {
 }
 
 function Timeline({ id }) {
-  const { fmtDate, en } = useI18n();
+  const { fmtDate, en, lang } = useI18n();
   const state = useLoad(`/api/v2/customers/${id}/timeline`);
   return (
     <section className="card">
@@ -279,7 +280,7 @@ function Timeline({ id }) {
               <li key={e._id}>
                 <span className="tl-time">{fmtDate(e.at)}</span>
                 <span className="tl-type">{en('eventType', e.type)}</span>
-                <div>{e.summary}</div>
+                <div>{lang === 'ar' ? timelineText(e.summary, e.type, en) : e.summary}</div>
                 <small className="muted">{e.actorName}</small>
               </li>
             ))}
@@ -290,8 +291,83 @@ function Timeline({ id }) {
   );
 }
 
+// Correcting or deleting something written in the file. A deletion is asked twice.
+function EditNote({ n, onClose, onDone }) {
+  const { t } = useI18n();
+  const [body, setBody] = useState(n.body);
+  const { busy, error, run } = useAction();
+  return (
+    <Modal title={t('editNote')} onClose={onClose}>
+      <form className="stack" onSubmit={(e) => { e.preventDefault(); run(() => api(`/api/v2/notes/${n._id}`, { method: 'PUT', body: { __v: n.__v, body } })).then(onDone).catch(() => {}); }}>
+        <Field label={t('note')}><textarea rows={5} required value={body} onChange={(e) => setBody(e.target.value)} /></Field>
+        <ErrorBox error={error} />
+        <div className="row"><button className="btn btn--primary" disabled={busy}>{t('save')}</button><button type="button" className="btn btn--ghost" onClick={onClose}>{t('cancel')}</button></div>
+      </form>
+    </Modal>
+  );
+}
+
+function ConfirmDelete({ title, text, onClose, onSubmit }) {
+  const { t } = useI18n();
+  const { busy, error, run } = useAction();
+  return (
+    <Modal title={title} onClose={onClose}>
+      <div className="stack">
+        <p>{t('deleteFromFileSure')}</p>
+        {text && <blockquote className="muted">{text}</blockquote>}
+        <ErrorBox error={error} />
+        <div className="row"><button type="button" className="btn btn--danger" disabled={busy} onClick={() => run(onSubmit).catch(() => {})}>{t('remove')}</button><button type="button" className="btn btn--ghost" onClick={onClose}>{t('cancel')}</button></div>
+      </div>
+    </Modal>
+  );
+}
+
+function EditCommunication({ x, onClose, onDone }) {
+  const { t } = useI18n();
+  const [f, setF] = useState({ channel: x.channel, direction: x.direction, outcome: x.outcome || '', summary: x.summary || '', at: toLocalInput(x.at) });
+  const { busy, error, run } = useAction();
+  const set = (k) => (e) => setF({ ...f, [k]: e.target ? e.target.value : e });
+  const submit = (e) => {
+    e.preventDefault();
+    run(() => api(`/api/v2/communications/${x._id}`, { method: 'PUT', body: { ...f, at: f.at === toLocalInput(x.at) ? undefined : fromLocalInput(f.at) } })).then(onDone).catch(() => {});
+  };
+  return (
+    <Modal title={t('editContact')} onClose={onClose}>
+      <form className="form-grid" onSubmit={submit}>
+        <Field label={t('channel')}><EnumSelect group="channel" options={CHANNELS} value={f.channel} onChange={set('channel')} /></Field>
+        <Field label={t('direction')}><select value={f.direction} onChange={set('direction')}><option value="outbound">{t('outbound')}</option><option value="inbound">{t('inbound')}</option></select></Field>
+        <Field label={t('outcome')}><EnumSelect group="outcome" options={OUTCOMES} value={f.outcome} onChange={set('outcome')} /></Field>
+        <Field label={t('when')}><input type="datetime-local" required value={f.at} onChange={set('at')} /></Field>
+        <Field label={t('summary')} wide><textarea rows={4} value={f.summary} onChange={set('summary')} /></Field>
+        <div className="field--wide"><ErrorBox error={error} /></div>
+        <div className="row field--wide"><button className="btn btn--primary" disabled={busy}>{t('save')}</button><button type="button" className="btn btn--ghost" onClick={onClose}>{t('cancel')}</button></div>
+      </form>
+    </Modal>
+  );
+}
+
+function EditDocument({ doc, onClose, onDone }) {
+  const { t } = useI18n();
+  const [f, setF] = useState({ title: doc.title, category: doc.category, visibleToCustomer: doc.visibleToCustomer });
+  const { busy, error, run } = useAction();
+  return (
+    <Modal title={`${t('edit')}: ${doc.title}`} onClose={onClose}>
+      <form className="stack" onSubmit={(e) => { e.preventDefault(); run(() => api(`/api/v2/documents/${doc._id}`, { method: 'PUT', body: { __v: doc.__v, ...f } })).then(onDone).catch(() => {}); }}>
+        <Field label={t('title')}><input required value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
+        <Field label={t('category')}><EnumSelect group="docCategory" options={DOC_CATEGORIES} value={f.category} onChange={(v) => setF({ ...f, category: v })} /></Field>
+        <label className="check"><input type="checkbox" checked={f.visibleToCustomer} onChange={(e) => setF({ ...f, visibleToCustomer: e.target.checked })} /> {t('visibleToCustomer')}</label>
+        <ErrorBox error={error} />
+        <div className="row"><button className="btn btn--primary" disabled={busy}>{t('save')}</button><button type="button" className="btn btn--ghost" onClick={onClose}>{t('cancel')}</button></div>
+      </form>
+    </Modal>
+  );
+}
+
 function Notes({ c }) {
   const { t, fmtDate } = useI18n();
+  const { me } = useAuth();
+  const manages = useManagement();
+  const [open, setOpen] = useState(null); // { kind: 'edit' | 'delete', n }
   const state = useLoad(`/api/v2/customers/${c.id}/notes`);
   const [body, setBody] = useState('');
   const { busy, error, run } = useAction();
@@ -321,6 +397,8 @@ function Notes({ c }) {
                     <svg width="14" height="14" viewBox="0 0 24 24" fill={n.pinned ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="17" x2="12" y2="22"></line><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"></path></svg>
                     {n.pinned && <span>{t('pinned')}</span>}
                   </button>
+                  {(manages || (n.author && n.author._id === me.user.id)) && <button type="button" className="btn btn--small" onClick={() => setOpen({ kind: 'edit', n })}>{t('edit')}</button>}
+                  {manages && <button type="button" className="btn btn--small" onClick={() => setOpen({ kind: 'delete', n })}>{t('remove')}</button>}
                 </div>
                 <p>{n.body}</p>
               </li>
@@ -328,12 +406,16 @@ function Notes({ c }) {
           </ul>
         ))}
       </Loading>
+      {open?.kind === 'edit' && <EditNote n={open.n} onClose={() => setOpen(null)} onDone={() => { setOpen(null); state.reload(); }} />}
+      {open?.kind === 'delete' && <ConfirmDelete title={t('deleteNote')} text={open.n.body} onClose={() => setOpen(null)} onSubmit={() => api(`/api/v2/notes/${open.n._id}`, { method: 'PUT', body: { __v: open.n.__v, archived: true } }).then(() => { setOpen(null); state.reload(); })} />}
     </section>
   );
 }
 
 function Communications({ c }) {
   const { t, en, fmtDate } = useI18n();
+  const manages = useManagement();
+  const [open, setOpen] = useState(null); // { kind: 'edit' | 'delete', x }
   const state = useLoad(`/api/v2/customers/${c.id}/communications`);
   const [f, setF] = useState({ channel: 'call', direction: 'outbound', outcome: '', summary: '', followUpAt: '', followUpTitle: '' });
   const { busy, error, run } = useAction();
@@ -363,7 +445,7 @@ function Communications({ c }) {
         {(d) => (!d.items.length ? <p className="muted">{t('noData')}</p> : (
           <div className="table-wrap">
             <table className="table">
-              <thead><tr><th>{t('when')}</th><th>{t('channel')}</th><th>{t('outcome')}</th><th>{t('summary')}</th><th>{t('who')}</th></tr></thead>
+              <thead><tr><th>{t('when')}</th><th>{t('channel')}</th><th>{t('outcome')}</th><th>{t('summary')}</th><th>{t('who')}</th>{manages && <th />}</tr></thead>
               <tbody>
                 {d.items.map((x) => (
                   <tr key={x._id}>
@@ -372,6 +454,7 @@ function Communications({ c }) {
                     <td>{en('outcome', x.outcome)}</td>
                     <td>{x.summary}</td>
                     <td>{x.by ? x.by.name : t('website')}</td>
+                    {manages && <td className="nowrap"><button type="button" className="btn btn--small" onClick={() => setOpen({ kind: 'edit', x })}>{t('edit')}</button>{' '}<button type="button" className="btn btn--small" onClick={() => setOpen({ kind: 'delete', x })}>{t('remove')}</button></td>}
                   </tr>
                 ))}
               </tbody>
@@ -379,6 +462,8 @@ function Communications({ c }) {
           </div>
         ))}
       </Loading>
+      {open?.kind === 'edit' && <EditCommunication x={open.x} onClose={() => setOpen(null)} onDone={() => { setOpen(null); state.reload(); }} />}
+      {open?.kind === 'delete' && <ConfirmDelete title={t('deleteContact')} text={open.x.summary} onClose={() => setOpen(null)} onSubmit={() => api(`/api/v2/communications/${open.x._id}`, { method: 'PUT', body: { archived: true } }).then(() => { setOpen(null); state.reload(); })} />}
     </section>
   );
 }
@@ -401,6 +486,8 @@ function Documents({ c }) {
   const { t, en, fmtDate } = useI18n();
   const state = useLoad(`/api/v2/customers/${c.id}/documents`);
   const [uploading, setUploading] = useState(null); // 'new' or a document
+  const [open, setOpen] = useState(null); // { kind: 'edit' | 'delete', doc }
+  const manages = useManagement();
   const canEdit = c.permissions.canEditSection.documents;
   return (
     <section className="card">
@@ -421,7 +508,11 @@ function Documents({ c }) {
                       ))}
                     </td>
                     <td className="nowrap">{fmtDate(doc.current.uploadedAt)}</td>
-                    <td>{canEdit && <button type="button" className="btn btn--small" onClick={() => setUploading(doc)}>{t('newVersion')}</button>}</td>
+                    <td className="nowrap">
+                      {canEdit && <button type="button" className="btn btn--small" onClick={() => setUploading(doc)}>{t('newVersion')}</button>}{' '}
+                      {canEdit && <button type="button" className="btn btn--small" onClick={() => setOpen({ kind: 'edit', doc })}>{t('edit')}</button>}{' '}
+                      {manages && <button type="button" className="btn btn--small" onClick={() => setOpen({ kind: 'delete', doc })}>{t('remove')}</button>}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -429,6 +520,8 @@ function Documents({ c }) {
           </div>
         ))}
       </Loading>
+      {open?.kind === 'edit' && <EditDocument doc={open.doc} onClose={() => setOpen(null)} onDone={() => { setOpen(null); state.reload(); }} />}
+      {open?.kind === 'delete' && <ConfirmDelete title={t('deleteDocument')} text={open.doc.title} onClose={() => setOpen(null)} onSubmit={() => api(`/api/v2/documents/${open.doc._id}`, { method: 'PUT', body: { __v: open.doc.__v, archived: true } }).then(() => { setOpen(null); state.reload(); })} />}
       {uploading && <UploadDialog c={c} doc={uploading === 'new' ? null : uploading} onClose={() => setUploading(null)} onDone={() => { setUploading(null); state.reload(); }} />}
     </section>
   );
@@ -512,7 +605,7 @@ export default function CustomerDetail() {
   const { id } = useParams();
   const { t, en } = useI18n();
   const { can, me } = useAuth();
-  const ownsNumbers = ['super_admin', 'assistant'].includes(me?.user?.role);
+  const ownsNumbers = useManagement();
   const state = useLoad(`/api/v2/customers/${id}`, [id]);
   const [tab, setTab] = useState('overview');
   const [dialog, setDialog] = useState(null);

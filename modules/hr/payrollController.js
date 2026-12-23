@@ -11,6 +11,8 @@ const P = require('../../lib/permissions');
 const audit = require('../../lib/audit');
 const { HttpError, assertVersion } = require('../../lib/http');
 const { _evaluate: evaluateAttendance } = require('./attendanceController');
+const { countedInOldSheets } = require('../commission/settled');
+const { inTransaction } = require('../finance/ledger');
 
 const oid = (v) => (mongoose.isValidObjectId(v) ? new mongoose.Types.ObjectId(String(v)) : null);
 const str = (v, max = 300) => String(v ?? '').trim().slice(0, max);
@@ -79,21 +81,40 @@ exports.cancelAdvance = async (req, res) => {
 
 // ---- the monthly sheet ----
 
+// Everyone who worked in the month: the active employees, and whoever left during it or after it
+async function employeesOf(month) {
+    const [y, m] = month.split('-').map(Number);
+    const from = new Date(Date.UTC(y, m - 1, 1));
+    const to = new Date(Date.UTC(y, m, 1));
+    const emps = await Employee.find({ $or: [{ status: 'active' }, { status: 'left', leftAt: { $gte: from } }] })
+        .select('+salary user employeeNo nameAr jobTitle team status leftAt hireDate createdAt').populate('team', 'nameAr').sort({ employeeNo: 1 }).lean();
+    return emps.filter((e) => e.status === 'active' || (e.hireDate || e.createdAt || from) < to);
+}
+
 async function computeLines(month, keepByUser = {}) {
-    const emps = await Employee.find({ status: 'active' }).select('+salary user employeeNo nameAr jobTitle team').populate('team', 'nameAr').sort({ employeeNo: 1 }).lean();
+    const emps = await employeesOf(month);
     const users = emps.map((e) => e.user);
-    const [commissionLines, advances, attendance] = await Promise.all([
+    // Commissions approved and not paid yet, of this month or an earlier one (approved after that
+    // month's sheet): each is paid once, in the first sheet made after it was approved
+    const [monthLines, unpaid, advances, attendance] = await Promise.all([
         CommissionLine.find({ beneficiary: { $in: users }, period: month, status: { $in: ['approved', 'paid'] } }).select('beneficiary amount currency status').lean(),
+        CommissionLine.find({ beneficiary: { $in: users }, period: { $lte: month }, status: 'approved' }).select('beneficiary amount currency status period approvedAt').lean(),
         Advance.find({ user: { $in: users }, status: 'active' }).lean(),
         evaluateAttendance(users, month)
     ]);
+    const counted = await countedInOldSheets(unpaid);
     const attByUser = Object.fromEntries(attendance.map((a) => [String(a.user), a.summary]));
     return emps.map((e) => {
         const u = String(e.user);
+        const currency = (e.salary && e.salary.currency) || 'EGP';
+        const payable = unpaid.filter((l) => String(l.beneficiary) === u && l.currency === currency && !counted.has(String(l._id)));
+        const ofMonth = monthLines.filter((l) => String(l.beneficiary) === u);
         return PR.buildLine({
             employee: e,
             salary: e.salary,
-            commissions: PR.commissionsByCurrency(commissionLines.filter((l) => String(l.beneficiary) === u)),
+            commissions: { ...PR.commissionsByCurrency(ofMonth), [currency]: PR.round2(payable.reduce((s, l) => s + l.amount, 0)) },
+            commissionLines: payable.map((l) => l._id),
+            commissionPaid: ofMonth.filter((l) => l.status === 'paid' && l.currency === currency).reduce((s, l) => s + l.amount, 0),
             advances: advances.filter((a) => String(a.user) === u),
             attendance: attByUser[u] || {},
             month,
@@ -160,38 +181,52 @@ exports.updateLine = async (req, res) => {
     if (req.body.deductionNote !== undefined) line.deductionNote = str(req.body.deductionNote);
     if (line.deduction > 0 && !line.deductionNote) throw new HttpError(400, 'اكتب سبب الخصم. / Write the reason for the deduction.', 'REASON_REQUIRED');
     line.net = PR.netOf(line);
+    if (line.net < 0) {
+        const most = Math.max(0, PR.round2(line.net + line.deduction));
+        throw new HttpError(400, `الصافي هيبقى بالسالب (${line.net} ${line.currency}). أقصى خصم ينفع هنا ${most} ${line.currency}. / The net would be below zero (${line.net} ${line.currency}). The most that can be deducted here is ${most} ${line.currency}.`, 'NEGATIVE_NET');
+    }
     await run.save();
     const changes = audit.diff(before, { bonus: line.bonus, deduction: line.deduction });
     if (Object.keys(changes).length) await audit.record(req, { action: 'payroll.line_updated', resource: 'payroll', resourceId: run._id, summary: `${run.month}: ${line.name}`, changes, reason: [line.bonusNote, line.deductionNote].filter(Boolean).join(' / ') });
     res.json({ item: runView(run) });
 };
 
-// Approving locks the sheet and takes this month's advance installments
+// Approving locks the sheet, takes this month's advance installments, and marks the commissions it
+// counted as paid, so they cannot be paid again from the payouts page or in another sheet
 exports.approveRun = async (req, res) => {
-    const run = await loadRun(req);
+    let run = await loadRun(req);
     assertDraft(run);
     assertVersion(run, req.body.__v);
-    const session = await mongoose.startSession();
-    try {
-        await session.withTransaction(async () => {
-            for (const line of run.lines) {
-                for (const a of line.advances || []) {
-                    const adv = await Advance.findById(a.advance).session(session);
-                    if (!adv || adv.status !== 'active' || adv.repayments.some((r) => r.month === run.month)) continue;
-                    adv.repayments.push({ month: run.month, amount: a.amount, run: run._id });
-                    adv.repaid = PR.round2(adv.repaid + a.amount);
-                    if (adv.repaid >= adv.amount - 0.005) adv.status = 'repaid';
-                    await adv.save({ session });
-                }
+    const below = run.lines.filter((l) => l.net < 0).map((l) => l.name);
+    if (below.length) throw new HttpError(400, `الصافي بالسالب عند: ${below.join('، ')}. قلّل الخصم الأول. / The net is below zero for: ${below.join(', ')}. Lower the deduction first.`, 'NEGATIVE_NET');
+    await inTransaction(async (session) => {
+        // Read inside the transaction, so a second try starts from the sheet as it is
+        run = await PayrollRun.findById(run._id).session(session || null);
+        assertDraft(run);
+        assertVersion(run, req.body.__v);
+        for (const line of run.lines) {
+            for (const a of line.advances || []) {
+                const adv = await Advance.findById(a.advance).session(session || null);
+                if (!adv || adv.status !== 'active' || adv.repayments.some((r) => r.month === run.month)) continue;
+                adv.repayments.push({ month: run.month, amount: a.amount, run: run._id });
+                adv.repaid = PR.round2(adv.repaid + a.amount);
+                if (adv.repaid >= adv.amount - 0.005) adv.status = 'repaid';
+                await adv.save({ session });
             }
-            run.status = 'approved';
-            run.approvedBy = req.user.id;
-            run.approvedAt = new Date();
-            await run.save({ session });
-        });
-    } finally {
-        await session.endSession();
-    }
+            // Paid out, cancelled or corrected since the sheet was made: the numbers are read again first
+            const ids = line.commissionLines || [];
+            const rows = ids.length ? await CommissionLine.find({ _id: { $in: ids }, status: 'approved', currency: line.currency }).select('amount').session(session || null).lean() : [];
+            if (rows.length !== ids.length || PR.round2(rows.reduce((s, l) => s + l.amount, 0)) !== PR.round2(line.commission)) {
+                throw new HttpError(409, `عمولات ${line.name} اتغيرت بعد ما الكشف اتعمل. دوس «تحديث الأرقام» وراجعه، وبعدها اعتمد. / The commissions of ${line.name} changed after the sheet was made. Refresh the numbers, check them, then approve.`, 'NUMBERS_CHANGED');
+            }
+            if (ids.length) await CommissionLine.updateMany({ _id: { $in: ids } }, { $set: { status: 'paid', payroll: run._id } }, { session });
+        }
+        run.settlesCommissions = true;
+        run.status = 'approved';
+        run.approvedBy = req.user.id;
+        run.approvedAt = new Date();
+        await run.save({ session });
+    });
     // Each employee is told their payslip is ready (no amounts in the notice)
     const { notify } = require('../crm/service');
     for (const line of run.lines) {

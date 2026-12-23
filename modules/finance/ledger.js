@@ -68,18 +68,18 @@ async function post({ account, date, direction, amount, currency, rate, source, 
 // Runs fn inside a MongoDB transaction where the server supports it (Atlas does), so a payment and its
 // ledger movement are saved together or not at all
 async function inTransaction(fn) {
-    const session = await mongoose.startSession();
     try {
         let out;
-        await session.withTransaction(async () => {
+        // (23 Dec 2026) connection.transaction, not session.withTransaction: when MongoDB asks to try
+        // again, records loaded before the transaction go back to how they were. Without that, the
+        // second try was refused as "changed by someone else" although nobody had touched the record.
+        await mongoose.connection.transaction(async (session) => {
             out = await fn(session);
         });
         return out;
     } catch (err) {
         if (/Transaction numbers are only allowed|replica set/i.test(err.message || '')) return fn(undefined);
         throw err;
-    } finally {
-        await session.endSession();
     }
 }
 
@@ -96,6 +96,17 @@ async function accountBalances(accountIds) {
         } }
     ]);
     return Object.fromEntries(rows.map((r) => [String(r._id), { in: r.in, out: r.out, balance: r.in - r.out, baseBalance: r.baseIn - r.baseOut }]));
+}
+
+// Money going out of an account that holds less than it: refused with what the account holds, so a
+// slip is caught. Whoever records it can confirm and go ahead (allowNegative), for example when the
+// account's opening balance was never entered.
+async function assertEnough(account, amount, allowNegative) {
+    if (allowNegative === true) return;
+    const row = (await accountBalances([account._id]))[String(account._id)];
+    const balance = M.round(row ? row.balance : 0, await decimals(account.currency));
+    if (amount <= balance) return;
+    throw new HttpError(409, `«${account.nameAr}» فيه ${balance} ${account.currency} بس، والمبلغ ${amount} ${account.currency}. / “${account.nameAr}” holds only ${balance} ${account.currency}, and the amount is ${amount} ${account.currency}.`, 'LOW_BALANCE');
 }
 
 // What has been paid toward each charge, in the charge's currency
@@ -121,5 +132,5 @@ async function chargeTotals(chargeIds) {
 
 module.exports = {
     baseCurrency, currencies, invalidateCurrencies, decimals, assertActiveCurrency, rateAt,
-    assertOpenPeriod, checkDate, post, inTransaction, accountBalances, chargeTotals
+    assertOpenPeriod, checkDate, post, inTransaction, accountBalances, assertEnough, chargeTotals
 };
