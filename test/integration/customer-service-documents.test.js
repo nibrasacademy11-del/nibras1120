@@ -92,6 +92,17 @@ test('customer service role, payment statements and price quotes', { skip }, asy
         assert.equal(q.data.item.totals.find((x) => x.currency === 'USD').amount, 450);
         assert.ok(q.data.verifyUrl.includes(`no=${q.data.item.no}`) && q.data.verifyUrl.includes('k='));
 
+        // a course with two prices is quoted with the certificate that was chosen
+        const two = await Course.create({ titleAr: `دورة بشهادتين ${tag}`, slug: `cs-two-${tag}`, type: 'course', specialty: 'إدارة', price: 1200, pdfPrice: 800, currency: 'SAR' });
+        const quoteTwo = (pdf) => call('POST', '/api/v2/issued-documents', { token: tc, body: { kind: 'quote', name: 'علي حسن محمود', phone: '01001234567', programs: [String(two._id)], pdf } });
+        assert.equal((await quoteTwo([])).data.item.totals[0].amount, 1200);
+        // the staff list carries the second price, which is what offers the choice
+        const listed = await call('GET', '/api/v2/programs?limit=500', { token: tc });
+        assert.equal(listed.data.items.find((p) => p._id === String(two._id)).pdfPrice, 800);
+        const pdfQuote = (await quoteTwo([String(two._id)])).data.item;
+        assert.equal(pdfQuote.totals[0].amount, 800);
+        assert.match(pdfQuote.items[0].titleAr, /شهادة PDF فقط/);
+
         // the public check: genuine, a partial name, never the phone; a wrong key finds nothing
         const k = new URL(q.data.verifyUrl).searchParams.get('k');
         const v = await call('GET', `/api/v2/public/documents/${q.data.item.no}?k=${k}`);

@@ -800,7 +800,7 @@ async function refreshCart() {
         const byId = new Map((data.courses || []).map((c) => [c._id, c]));
         const fresh = cart.filter((item) => byId.has(item.id)).map((item) => {
             const course = byId.get(item.id);
-            return { id: item.id, name: (isEN && course.titleEn) || course.titleAr, price: course.finalPrice, currency: currencyCode(course.currency), qty: 1 };
+            return cartItem(course, item.pdf);
         });
         if (fresh.length < cart.length) {
             showToast(isEN ? 'Programs that are no longer available were removed from your cart.' : 'تمت إزالة برامج لم تعد متاحة من السلة.');
@@ -812,6 +812,38 @@ async function refreshCart() {
         return cart;
     }
 }
+
+// One program in the cart. pdf: a course with two prices, taken with the PDF certificate only
+function cartItem(course, pdf) {
+    const isEN = document.documentElement.lang === 'en';
+    const full = Number(course.finalPrice ?? course.price) || 0;
+    const pdfPrice = course.pdfPrice > 0 ? Number(course.finalPdfPrice ?? course.pdfPrice) : 0;
+    const wantsPdf = !!pdf && pdfPrice > 0;
+    return { id: course._id, name: (isEN && course.titleEn) || course.titleAr, price: wantsPdf ? pdfPrice : full, currency: currencyCode(course.currency), qty: 1, pdf: wantsPdf, prices: pdfPrice ? { full, pdf: pdfPrice } : null };
+}
+
+// The two certificates of such a course, as a list to choose from in the cart and at checkout
+const CERT_TEXT = {
+    ar: { label: 'الشهادة', full: 'شهادة مطبوعة توصل لحد باب بيتك', pdf: 'شهادة PDF فقط' },
+    en: { label: 'Certificate', full: 'Printed certificate, delivered to your door', pdf: 'PDF certificate only' }
+};
+const certText = () => CERT_TEXT[document.documentElement.lang === 'en' ? 'en' : 'ar'];
+function certSelect(item) {
+    if (!item.prices) return '';
+    const T = certText();
+    const option = (v, on) => `<option value="${v}"${on ? ' selected' : ''}>${T[v]} (${formatAmount(item.prices[v], item.currency)})</option>`;
+    return `<select class="cert-select" data-cert="${esc(item.id)}" aria-label="${T.label}">${option('full', !item.pdf)}${option('pdf', item.pdf)}</select>`;
+}
+function setCartCertificate(id, pdf) {
+    const cart = getCart().map((x) => (x.id === id && x.prices ? { ...x, pdf, price: pdf ? x.prices.pdf : x.prices.full } : x));
+    saveCart(cart);
+    renderCart();
+    document.dispatchEvent(new Event('nibras:cart'));
+}
+document.addEventListener('change', (e) => {
+    const s = e.target.closest && e.target.closest('.cert-select');
+    if (s) setCartCertificate(s.dataset.cert, s.value === 'pdf');
+});
 
 function updateCartBadge() {
     const cart = getCart();
@@ -836,7 +868,8 @@ function renderCart() {
             <div class="cart-row">
                 <div>
                     <strong>${esc(item.name)}</strong>
-                    <small>${esc(formatPrice(item.price, item.currency))} x ${esc(item.qty)}</small>
+                    <small>${esc(formatPrice(item.price, item.currency))}</small>
+                    ${certSelect(item)}
                 </div>
                 <button class="cart-remove" onclick="removeFromCart('${esc(item.id)}')" aria-label="${isEN ? 'Remove' : 'حذف'}">×</button>
             </div>
@@ -866,24 +899,41 @@ window.toggleCart = (event) => {
 
 // Adds a program as the API returned it, at the price after any discount
 window.addCourseToCart = (course) => {
-    const isEN = document.documentElement.lang === 'en';
-    window.addToCart(course._id, (isEN && course.titleEn) || course.titleAr, course.finalPrice ?? course.price, course.currency);
-};
-
-window.addToCart = (id, name, price, currency) => {
     const cart = getCart();
-    const existing = cart.find(item => item.id === id);
-    if (existing) {
+    const isEN = document.documentElement.lang === 'en';
+    if (cart.some((item) => item.id === course._id)) {
         // A program can only be joined once per person
-        showToast(document.documentElement.lang === 'en' ? 'Already in your cart' : 'البرنامج موجود في السلة بالفعل');
+        showToast(isEN ? 'Already in your cart' : 'البرنامج موجود في السلة بالفعل');
         return;
-    } else {
-        cart.push({ id, name, price: Number(price) || 0, currency: currencyCode(currency), qty: 1 });
     }
-    saveCart(cart);
+    saveCart([...cart, cartItem(course, course.wantsPdf)]);
     updateCartBadge();
     renderCart();
-    showToast(document.documentElement.lang === 'en' ? 'Added to cart' : 'تمت الإضافة إلى السلة');
+    showToast(isEN ? 'Added to cart' : 'تمت الإضافة إلى السلة');
+};
+
+// The program page of a course with two prices: the visitor picks the certificate and the price follows
+window.mountCertificateChoice = (course) => {
+    const price = document.getElementById('progPrice');
+    if (!price || !(course.pdfPrice > 0) || (course.status && course.status !== 'available')) return;
+    const T = certText();
+    const mine = getCart().find((x) => x.id === course._id);
+    course.wantsPdf = !!(mine && mine.pdf);
+    const box = document.createElement('div');
+    box.className = 'cert-choice';
+    box.setAttribute('role', 'radiogroup');
+    box.setAttribute('aria-label', T.label);
+    const { prices, currency } = cartItem(course, false);
+    const row = (v, icon) => `<label><input type="radio" name="certChoice" value="${v}"${(v === 'pdf') === course.wantsPdf ? ' checked' : ''}><i class="fas ${icon}" aria-hidden="true"></i><span>${T[v]}</span><b>${formatAmount(prices[v], currency)}</b></label>`;
+    box.innerHTML = row('full', 'fa-truck-fast') + row('pdf', 'fa-file-lines');
+    document.getElementById('actionButtons').before(box);
+    const show = () => { price.innerHTML = priceHtml(course.wantsPdf ? { ...course, price: course.pdfPrice, finalPrice: course.finalPdfPrice, pdfPrice: 0 } : { ...course, pdfPrice: 0 }); };
+    box.addEventListener('change', (e) => {
+        course.wantsPdf = e.target.value === 'pdf';
+        show();
+        if (getCart().some((x) => x.id === course._id)) setCartCertificate(course._id, course.wantsPdf);
+    });
+    show();
 };
 
 window.removeFromCart = (id) => {
@@ -1026,16 +1076,21 @@ function formatTotals(items) {
         const c = currencyCode(it.currency);
         by.set(c, (by.get(c) || 0) + (Number(it.price) || 0) * (it.qty || 1));
     }
-    if (!by.size) return formatAmount(0);
+    if (!by.size) return formatAmount(0, 'SAR');
     return [...by].map(([c, n]) => formatAmount(Math.round(n * 100) / 100, c)).join(' + ');
 }
 
 // Price with the original struck through when a discount applies
 function priceHtml(item) {
     const final = item.finalPrice ?? item.price;
-    return item.discountPercent > 0
+    const isEN = document.documentElement.lang === 'en';
+    const note = (isEN && item.priceNoteEn) || item.priceNoteAr;
+    const pdf = item.pdfPrice > 0 ? (isEN ? `or ${formatAmount(item.finalPdfPrice ?? item.pdfPrice, item.currency)} with a PDF certificate` : `أو ${formatAmount(item.finalPdfPrice ?? item.pdfPrice, item.currency)} بشهادة PDF`) : '';
+    const small = [note, pdf].filter(Boolean).map((x) => `<small class="price-note" dir="${isEN ? 'ltr' : 'rtl'}">${esc(x)}</small>`).join('');
+    const amount = item.discountPercent > 0
         ? `<span class="program-price"><del>${formatAmount(item.price, item.currency)}</del> ${formatAmount(final, item.currency)}</span>`
         : `<span class="program-price">${formatAmount(final, item.currency)}</span>`;
+    return small ? `<div class="price-box">${amount}${small}</div>` : amount;
 }
 
 function programCard(item, isEN) {
@@ -1319,9 +1374,9 @@ async function initCheckout(isEN) {
         totalEl.textContent = formatTotals(cart);
         list.innerHTML = cart.map((item) => `
                 <div class="order-summary-item">
-                    <strong>${esc(item.name)}</strong>
+                    <div class="order-summary-name"><strong>${esc(item.name)}</strong>${sent && item.prices ? `<small>${certText()[item.pdf ? 'pdf' : 'full']}</small>` : ''}</div>
                     <span>${esc(formatPrice(item.price, item.currency))}</span>
-                    ${sent ? '' : `<button type="button" class="cart-remove" data-remove="${esc(item.id)}" aria-label="${isEN ? 'Remove' : 'حذف'}">×</button>`}
+                    ${sent ? '' : `<button type="button" class="cart-remove" data-remove="${esc(item.id)}" aria-label="${isEN ? 'Remove' : 'حذف'}">×</button>${certSelect(item)}`}
                 </div>`).join('');
         if (!cart.length) showPicker();
     }
@@ -1342,11 +1397,12 @@ async function initCheckout(isEN) {
         select.addEventListener('change', () => {
             const c = (programs || []).find((x) => x._id === select.value);
             if (!c) return;
-            saveCart([{ id: c._id, name: (isEN && c.titleEn) || c.titleAr, price: Number(c.finalPrice ?? c.price) || 0, currency: currencyCode(c.currency), qty: 1 }]);
+            saveCart([cartItem(c, false)]);
             updateCartBadge();
             render(getCart());
         });
     }
+    document.addEventListener('nibras:cart', () => { if (!sent) render(getCart()); });
     list.addEventListener('click', (e) => {
         const b = e.target.closest('[data-remove]');
         if (!b) return;
@@ -1406,6 +1462,7 @@ async function initCheckout(isEN) {
                     phone: value('chkPhone'),
                     country: value('chkCountry'),
                     courseIds: getCart().map((item) => item.id),
+                    pdfIds: getCart().filter((item) => item.pdf).map((item) => item.id),
                     paymentMethod,
                     lang: isEN ? 'en' : 'ar'
                 })

@@ -9,7 +9,7 @@ const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$
 const EDITABLE_FIELDS = [
     'titleAr', 'titleEn', 'slug', 'type', 'specialty', 'descriptionAr', 'descriptionEn',
     'objectivesAr', 'objectivesEn', 'topicsAr', 'topicsEn', 'audienceAr', 'audienceEn',
-    'outcomesAr', 'outcomesEn', 'duration', 'deliveryMethod', 'price', 'discountPercent', 'currency', 'image',
+    'outcomesAr', 'outcomesEn', 'duration', 'deliveryMethod', 'price', 'pdfPrice', 'priceNoteAr', 'priceNoteEn', 'discountPercent', 'currency', 'image',
     'status', 'featured', 'certificateType', 'seoTitleAr', 'seoTitleEn', 'seoDescriptionAr',
     'seoDescriptionEn', 'durationEn', 'deliveryMethodEn', 'certificateTypeEn'
 ];
@@ -61,7 +61,7 @@ function makeSlug(text) {
 // The admin panel is Arabic, so failures are explained in Arabic
 const FIELD_NAMES = {
     titleAr: 'اسم البرنامج', slug: 'رابط الصفحة', type: 'المسار', specialty: 'التخصص',
-    price: 'السعر', discountPercent: 'نسبة الخصم (من 0 إلى 90)', status: 'الحالة'
+    price: 'السعر', pdfPrice: 'السعر بشهادة PDF', discountPercent: 'نسبة الخصم (من 0 إلى 90)', status: 'الحالة'
 };
 
 function saveError(res, error, fallback) {

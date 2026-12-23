@@ -489,7 +489,7 @@ button:disabled { opacity: .55; cursor: not-allowed; transform: none !important;
 .program-detail-layout { display: grid; grid-template-columns: minmax(0, 1fr) 370px; gap: 32px; align-items: start; }
 .program-detail-sidebar { position: sticky; top: calc(var(--nav-height) + 18px); }
 .program-checkout-card { overflow: hidden; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
-.program-checkout-card > img { width: 100%; aspect-ratio: 16 / 9.4; object-fit: cover; }
+.program-checkout-card > img { width: 100%; height: auto; aspect-ratio: 16 / 9.4; object-fit: cover; }
 .checkout-card-body { padding: 22px; }
 .program-detail-content h3 { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
 .program-detail-content h3 i { color: var(--gold); font-size: 1.1rem; }
@@ -905,3 +905,22 @@ input[aria-invalid="true"] { border-color: #b42318 !important; box-shadow: 0 0 0
     .accr-row[aria-hidden="true"] { display: none; }
     .accr-logo { transition: none; }
 }
+
+/* ===== Prices with a note, and courses with two certificates (23 Dec 2026) ===== */
+.price-box { display: grid; gap: 2px; min-width: 0; justify-items: start; }
+.price-note { font-family: var(--font-body, inherit); font-size: .84rem; font-weight: 500; line-height: 1.5; color: var(--text-muted); }
+#progPrice .price-box { justify-items: center; }
+.cert-choice { display: grid; gap: 8px; margin-bottom: 18px; text-align: start; }
+.cert-choice label { display: flex; align-items: center; gap: 10px; min-height: 52px; margin: 0; padding: 10px 14px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); background: #fff; cursor: pointer; transition: border-color .2s, background .2s; }
+.cert-choice label:has(input:checked) { border-color: var(--primary); background: var(--primary-light); }
+.cert-choice label:has(input:focus-visible) { outline: 3px solid rgba(224, 188, 114, .7); outline-offset: 2px; }
+.cert-choice input { flex: none; }
+.cert-choice i { width: 1.4em; text-align: center; color: var(--gold); }
+.cert-choice span { flex: 1; line-height: 1.5; }
+.cert-choice b { white-space: nowrap; color: var(--primary); direction: ltr; unicode-bidi: isolate; }
+.cert-select { width: 100%; margin-top: 6px; min-height: 42px; padding: 6px 10px; font-size: .88rem; }
+.cart-row > div { flex: 1; min-width: 0; }
+.order-summary-item:has(.cert-select) { flex-wrap: wrap; }
+.order-summary-item .cert-select { flex-basis: 100%; margin-top: 0; }
+.order-summary-name { flex: 1; min-width: 0; }
+.order-summary-name small { display: block; color: var(--text-muted); }

@@ -253,7 +253,7 @@ export function ProgramDetail() {
               <div className="program-site__row">
                 {p.image ? <img src={p.image} alt="" className="program-site__img" loading="lazy" /> : <div className="program-site__img program-site__img--empty" aria-hidden="true">▤</div>}
                 <div className="program-site__info">
-                  <div><strong>{t('wsPrice')}:</strong> <span dir="ltr">{p.price} {p.currency}</span>{p.discountPercent ? ` (−${p.discountPercent}%)` : ''}</div>
+                  <div><strong>{t('wsPrice')}:</strong> <span dir="ltr">{p.price} {p.currency}{p.pdfPrice ? ` · PDF ${p.pdfPrice} ${p.currency}` : ''}</span>{p.discountPercent ? ` (−${p.discountPercent}%)` : ''}</div>
                   <div><strong>{t('status')}:</strong> {t(`wsStatus_${p.status}`)}{p.featured ? ` · ${t('wsFeatured')}` : ''}</div>
                   {p.descriptionAr && <p className="muted program-site__desc">{p.descriptionAr}</p>}
                   <a href={`/pages/ar/program-detail.html?slug=${encodeURIComponent(p.slug || p._id)}`} target="_blank" rel="noopener noreferrer">{t('pg_viewOnSite')} ↗</a>

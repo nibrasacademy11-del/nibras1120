@@ -163,13 +163,21 @@ exports.createEnrollment = async (req, res) => {
             });
         }
 
-        const items = courses.map((c) => ({
-            course: c._id,
-            title: (isEN && c.titleEn) || c.titleAr,
-            price: c.price,
-            finalPrice: c.finalPrice,
-            currency: currencyOf(c.currency)
-        }));
+        // Courses with two prices: the ones the customer wants with the PDF certificate only
+        const pdfIds = new Set((Array.isArray(req.body.pdfIds) ? req.body.pdfIds : []).map(String));
+        const items = courses.map((c) => {
+            const certificate = !(c.pdfPrice > 0) ? '' : pdfIds.has(String(c._id)) ? 'pdf' : 'delivery';
+            const pdf = certificate === 'pdf';
+            const kind = !certificate ? '' : pdf ? (isEN ? ' (PDF certificate only)' : ' (شهادة PDF فقط)') : (isEN ? ' (certificate delivered)' : ' (الشهادة توصيل للمنزل)');
+            return {
+                course: c._id,
+                title: ((isEN && c.titleEn) || c.titleAr) + kind,
+                price: pdf ? c.pdfPrice : c.price,
+                finalPrice: pdf ? c.finalPdfPrice : c.finalPrice,
+                certificate,
+                currency: currencyOf(c.currency)
+            };
+        });
         // One total per currency: programs priced in different currencies are never added together
         const byCurrency = new Map();
         for (const item of items) byCurrency.set(item.currency, Math.round(((byCurrency.get(item.currency) || 0) + item.finalPrice) * 100) / 100);

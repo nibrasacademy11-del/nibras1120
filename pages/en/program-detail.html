@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261223b" />
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261223f" />
 </head>
 <body>
 
@@ -29,7 +29,7 @@
     </div>
     <div id="cartItems" class="cart-items"></div>
     <div class="cart-footer">
-      <div class="cart-total"><span>Total:</span><strong id="cartTotal">0.00 US$</strong></div>
+      <div class="cart-total"><span>Total:</span><strong id="cartTotal">0 SAR</strong></div>
       <a href="/pages/en/checkout.html" class="btn-primary">Proceed to Payment <i class="fas fa-credit-card" aria-hidden="true"></i></a>
     </div>
   </div>
@@ -179,7 +179,7 @@
             <div class="checkout-card-body">
             <div style="text-align: center; margin-bottom: 20px">
               <span style="margin-bottom: 5px">Tuition & Investment</span>
-              <div class="tagline" id="progPrice">0.00 US$</div>
+              <div class="tagline" id="progPrice">0 SAR</div>
               <span class="status-badge status-available" id="progStatusTag">Available for Enrollment</span>
             </div>
 
@@ -277,7 +277,7 @@
   <script src="/assets/js/site-content.js?v=20261223b"></script>
 
   <script src="/assets/js/specialties.js?v=20261101"></script>
-  <script src="/assets/js/script.js?v=20261223b"></script>
+  <script src="/assets/js/script.js?v=20261223f"></script>
   <script>
     document.addEventListener('DOMContentLoaded', async () => {
       const urlParams = new URLSearchParams(window.location.search);
@@ -381,6 +381,7 @@
         }
 
         document.getElementById('progPrice').innerHTML = priceHtml(p);
+        mountCertificateChoice(p);
 
         const statusTag = document.getElementById('progStatusTag');
         const btnCart = document.getElementById('btnAddToCart');

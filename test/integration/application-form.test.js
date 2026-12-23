@@ -128,6 +128,21 @@ test('registration form', { skip }, async (t) => {
             assert.equal((await Inquiry.findOne({ email: order.email }).lean()).paymentMethod, 'bank');
             assert.doesNotMatch((await send('/api/inquiries/enrollment', { ...order, paymentMethod: 'free' })).data.whatsappText, /تحويل/);
         });
+
+        await t.test('a course with two certificates: the server prices the one chosen', async () => {
+            const two = await Course.create({ titleAr: `دورة بشهادتين ${tag}`, titleEn: 'Two certificates', slug: `two-${tag}`, type: 'course', specialty: 'business', price: 1200, pdfPrice: 800, discountPercent: 10, currency: 'SAR', status: 'available' });
+            const order = { name: 'عميل الدورة', phone: `+9665${n}9`, email: `t-${tag}@test.local`, country: 'السعودية', courseIds: [String(two._id), String(course._id)] };
+            const full = await send('/api/inquiries/enrollment', order);
+            assert.equal(full.data.totals.find((x) => x.currency === 'SAR').amount, 1080);
+            assert.match(full.data.whatsappText, /الشهادة توصيل للمنزل/);
+            // the PDF price for the course; a program with one price keeps it even when asked for as PDF
+            const pdf = await send('/api/inquiries/enrollment', { ...order, pdfIds: [String(two._id), String(course._id)] });
+            assert.equal(pdf.data.totals.find((x) => x.currency === 'SAR').amount, 720);
+            assert.equal(pdf.data.totals.find((x) => x.currency === 'USD').amount, 1200);
+            const saved = await Inquiry.findOne({ email: order.email, 'items.certificate': 'pdf' }).lean();
+            assert.deepEqual(saved.items.map((i) => i.certificate).sort(), ['', 'pdf']);
+            assert.match(saved.message, /شهادة PDF فقط/);
+        });
     } finally {
         server.close();
         await mongoose.disconnect();

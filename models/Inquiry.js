@@ -19,6 +19,8 @@ const inquirySchema = new mongoose.Schema({
         title: String,
         price: Number,
         finalPrice: Number,
+        // a course with two prices: the certificate the customer chose
+        certificate: { type: String, enum: ['', 'delivery', 'pdf'], default: '' },
         currency: { type: String, default: 'USD' }
     }],
     // The sum when every program has the same currency (0 otherwise); totals has one per currency

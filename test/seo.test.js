@@ -57,3 +57,12 @@ test('llms.txt lists the programs by level with their clean addresses', () => {
     assert.match(txt, /## الماجستير المهني[\s\S]*\/programs\/mba/);
     assert.ok(!/## الدكتوراه المهنية/.test(txt), 'empty levels are left out');
 });
+
+test('a course with two certificates names both prices, in riyals', () => {
+    const { PRICES } = require('../tools/set-prices');
+    assert.deepEqual([PRICES.master.price, PRICES.phd.price, PRICES.diploma.price, PRICES.course.price, PRICES.course.pdfPrice], [4000, 6500, 2500, 1200, 800]);
+    assert.ok(Object.values(PRICES).every((p) => p.currency === 'SAR'));
+    const faq = JSON.stringify(seo._programFaq({ ...course, discountPercent: 0, ...PRICES.course }, 'ar'));
+    assert.match(faq, /1,200 ريال سعودي مع توصيل الشهادة المطبوعة إلى باب بيتك، أو 800 ريال سعودي بشهادة PDF فقط/);
+    assert.match(JSON.stringify(seo._programFaq({ ...course, discountPercent: 0, ...PRICES.master }, 'en')), /"4,000 SAR\. Contact/);
+});

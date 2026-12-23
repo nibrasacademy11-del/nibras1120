@@ -558,3 +558,7 @@ tr.row-late td:first-child { border-inline-start: 3px solid var(--danger); }
 .doc-sheet .receipt-line { line-height: 1.9; }
 
 .ok-note { color: var(--success, #1d7a4f); font-weight: 600; }
+/* a course with two prices: its certificate is chosen on a line of its own */
+.doc-pick:has(select) { flex-wrap: wrap; }
+.doc-pick b { white-space: nowrap; }
+.doc-pick select { order: 9; flex: 1 0 100%; width: 100%; }

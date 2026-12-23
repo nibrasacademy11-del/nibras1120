@@ -70,8 +70,10 @@ export function ChargeForm({ customer, onClose, onSaved }) {
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   // Choosing an enrollment fills the program's price and its own currency (as on the website);
   // both stay editable. Without permission to see programs the fields are left as they are.
+  const [pdf, setPdf] = useState(0);   // the program's price with a PDF certificate, offered beside the amount
   const pickEnrollment = async (e) => {
     const id = e.target.value;
+    setPdf(0);
     setF((cur) => ({ ...cur, enrollment: id }));
     const x = (enrollments.data?.items || []).find((i) => i._id === id);
     if (!x) return;
@@ -79,7 +81,9 @@ export function ChargeForm({ customer, onClose, onSaved }) {
       const p = (await api(`/api/v2/programs/${x.program?._id || x.program}`)).item;
       const code = String(p.currency || 'USD').trim().toUpperCase();
       const currency = code === 'US$' || code === '$' ? 'USD' : code;
-      const amount = Math.round((p.price || 0) * (100 - Math.min(Math.max(p.discountPercent || 0, 0), 90))) / 100;
+      const net = (v) => Math.round((v || 0) * (100 - Math.min(Math.max(p.discountPercent || 0, 0), 90))) / 100;
+      const amount = net(p.price);
+      setPdf(net(p.pdfPrice));
       setF((cur) => (cur.enrollment !== id ? cur : { ...cur, currency, listAmount: amount > 0 ? String(amount) : cur.listAmount }));
     } catch { /* no access to programs: nothing filled */ }
   };
@@ -104,7 +108,7 @@ export function ChargeForm({ customer, onClose, onSaved }) {
         <Field label={t('currency')}>
           <select value={f.currency} onChange={set('currency')}>{(currencies.data?.items || []).filter((c) => c.active !== false).map((c) => <option key={c.code} value={c.code}>{c.code} · {label({ ar: c.nameAr, en: c.nameEn })}</option>)}</select>
         </Field>
-        <Field label={t('amount')}><input type="number" step="0.001" min="0" required value={f.listAmount} onChange={set('listAmount')} dir="ltr" /></Field>
+        <Field label={t('amount')} hint={pdf > 0 ? `${t('wsPdfPrice')}: ${pdf} ${f.currency}` : undefined}><input type="number" step="0.001" min="0" required value={f.listAmount} onChange={set('listAmount')} dir="ltr" /></Field>
         <Field label={`${t('discount')} (${t('optional')})`} hint={manages ? t('discountNow') : t('requestDiscount')}><input type="number" step="0.001" min="0" value={f.discount} onChange={set('discount')} dir="ltr" /></Field>
         {Number(f.discount) > 0 && <Field label={t('reason')}><input required value={f.discountReason} onChange={set('discountReason')} /></Field>}
         <Field label={`${t('firstAmount')} (${t('optional')})`} hint={t('firstAmountHint')}><input type="number" step="0.001" min="0" value={f.firstAmount} onChange={set('firstAmount')} dir="ltr" /></Field>

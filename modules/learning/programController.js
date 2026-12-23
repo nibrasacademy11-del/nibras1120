@@ -11,7 +11,7 @@ const { HttpError, assertVersion, paging } = require('../../lib/http');
 
 const oid = (v) => (v && mongoose.Types.ObjectId.isValid(v) ? new mongoose.Types.ObjectId(String(v)) : null);
 const str = (v, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
-const PROGRAM_FIELDS = 'titleAr titleEn slug type specialty status duration price currency modulesRequired';
+const PROGRAM_FIELDS = 'titleAr titleEn slug type specialty status duration price pdfPrice discountPercent currency modulesRequired';
 
 async function loadProgram(id) {
     const p = await Course.findById(id).select(PROGRAM_FIELDS);

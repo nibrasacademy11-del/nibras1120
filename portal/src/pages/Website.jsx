@@ -79,8 +79,8 @@ export function ProgramForm({ item, specialties, onClose, onSaved }) {
     descriptionAr: item?.descriptionAr || '', descriptionEn: item?.descriptionEn || '',
     objectivesAr: lines(item?.objectivesAr), objectivesEn: lines(item?.objectivesEn), topicsAr: lines(item?.topicsAr), topicsEn: lines(item?.topicsEn),
     audienceAr: lines(item?.audienceAr), audienceEn: lines(item?.audienceEn), outcomesAr: lines(item?.outcomesAr), outcomesEn: lines(item?.outcomesEn),
-    duration: item?.duration || '', deliveryMethod: item?.deliveryMethod || 'عن بُعد (أونلاين)', price: item?.price ?? 0, discountPercent: item?.discountPercent ?? 0,
-    currency: item?.currency || 'EGP', image: item?.image || '', status: item?.status || 'available', featured: !!item?.featured, certificateType: item?.certificateType || 'شهادة مهنية معتمدة',
+    duration: item?.duration || '', deliveryMethod: item?.deliveryMethod || 'عن بُعد (أونلاين)', price: item?.price ?? 0, pdfPrice: item?.pdfPrice ?? 0, priceNoteAr: item?.priceNoteAr || '', priceNoteEn: item?.priceNoteEn || '', discountPercent: item?.discountPercent ?? 0,
+    currency: item?.currency || 'SAR', image: item?.image || '', status: item?.status || 'available', featured: !!item?.featured, certificateType: item?.certificateType || 'شهادة مهنية معتمدة',
     seoTitleAr: item?.seoTitleAr || '', seoDescriptionAr: item?.seoDescriptionAr || '',
     durationEn: item?.durationEn || '', deliveryMethodEn: item?.deliveryMethodEn || '', certificateTypeEn: item?.certificateTypeEn || '',
     seoTitleEn: item?.seoTitleEn || '', seoDescriptionEn: item?.seoDescriptionEn || ''
@@ -89,7 +89,7 @@ export function ProgramForm({ item, specialties, onClose, onSaved }) {
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
   const submit = (e) => {
     e.preventDefault();
-    const body = { ...f, price: Number(f.price), discountPercent: Number(f.discountPercent) };
+    const body = { ...f, price: Number(f.price), pdfPrice: Number(f.pdfPrice) || 0, discountPercent: Number(f.discountPercent) };
     for (const k of ['objectivesAr', 'objectivesEn', 'topicsAr', 'topicsEn', 'audienceAr', 'audienceEn', 'outcomesAr', 'outcomesEn']) body[k] = toList(f[k]);
     if (!body.slug) delete body.slug;
     run(() => api(item ? `/api/courses/${item._id}` : '/api/courses', { method: item ? 'PUT' : 'POST', body })).then(onSaved).catch(() => {});
@@ -103,8 +103,11 @@ export function ProgramForm({ item, specialties, onClose, onSaved }) {
         <Field label={t('wsTrack')}><select value={f.type} onChange={set('type')}>{TYPES.map((x) => <option key={x} value={x}>{t(`wsType_${x}`)}</option>)}</select></Field>
         <Field label={`${t('wsSpecialty')} *`}><select required value={f.specialty} onChange={set('specialty')}><option value="">—</option>{specialties.map((s) => <option key={s.key} value={s.ar}>{s.ar}</option>)}{f.specialty && !specialties.some((s) => s.ar === f.specialty) && <option value={f.specialty}>{f.specialty}</option>}</select></Field>
         <Field label={t('wsPrice')}><input type="number" min={0} step="0.01" dir="ltr" value={f.price} onChange={set('price')} /></Field>
+        <Field label={t('wsPdfPrice')} hint={t('wsPdfPriceHint')}><input type="number" min={0} step="0.01" dir="ltr" value={f.pdfPrice} onChange={set('pdfPrice')} /></Field>
         <Field label={t('currency')}><input dir="ltr" maxLength={4} value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value.toUpperCase() })} /></Field>
         <Field label={t('wsDiscount')}><input type="number" min={0} max={90} dir="ltr" value={f.discountPercent} onChange={set('discountPercent')} /></Field>
+        <Field label={t('wsPriceNote')}><input maxLength={120} value={f.priceNoteAr} onChange={set('priceNoteAr')} /></Field>
+        <Field label={`${t('wsPriceNote')} (EN)`}><input dir="ltr" maxLength={120} value={f.priceNoteEn} onChange={set('priceNoteEn')} /></Field>
         <Field label={t('status')}><select value={f.status} onChange={set('status')}>{STATUSES.map((x) => <option key={x} value={x}>{t(`wsStatus_${x}`)}</option>)}</select></Field>
         <Field label={t('wsDuration')}><input value={f.duration} onChange={set('duration')} /></Field>
         <Field label={t('wsDelivery')}><input value={f.deliveryMethod} onChange={set('deliveryMethod')} /></Field>
@@ -171,7 +174,7 @@ function Catalog() {
                     <td>{c.image ? <img className="thumb" src={c.image} alt="" /> : null}</td>
                     <td><strong>{c.titleAr}</strong><br /><small className="muted">{c.specialty}</small></td>
                     <td>{t(`wsType_${c.type}`)}</td>
-                    <td dir="ltr" className="nowrap">{Number(c.price).toLocaleString('en-US')} {c.currency}{c.discountPercent ? <small className="ok"> −{c.discountPercent}%</small> : null}</td>
+                    <td dir="ltr" className="nowrap">{Number(c.price).toLocaleString('en-US')}{c.pdfPrice ? ` / PDF ${Number(c.pdfPrice).toLocaleString('en-US')}` : ''} {c.currency}{c.discountPercent ? <small className="ok"> −{c.discountPercent}%</small> : null}</td>
                     <td><Pill tone={c.status === 'available' ? 'ok' : c.status === 'hidden' ? 'muted' : 'gold'}>{t(`wsStatus_${c.status}`)}</Pill></td>
                     <td><button type="button" className={`star-toggle${c.featured ? ' on' : ''}`} aria-label={t('wsFeatured')} onClick={() => toggleFeatured(c)}>★</button></td>
                     <td className="actions actions--wrap">

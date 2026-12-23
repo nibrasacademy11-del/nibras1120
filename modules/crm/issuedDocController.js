@@ -76,13 +76,16 @@ exports.create = async (req, res) => {
         if (!name || !phone) throw new HttpError(400, 'اكتب اسم العميل ورقم تليفونه. / Write the customer\'s name and phone.', 'NAME_PHONE');
         const ids = [...new Set((Array.isArray(req.body.programs) ? req.body.programs : []).map(oid).filter(Boolean).map(String))].slice(0, 20);
         if (!ids.length) throw new HttpError(400, 'اختار برنامج واحد على الأقل. / Choose at least one program.', 'NO_PROGRAMS');
-        const programs = await Course.find({ _id: { $in: ids } }).select('titleAr titleEn type price discountPercent currency hours duration').lean({ virtuals: true });
+        const programs = await Course.find({ _id: { $in: ids } }).select('titleAr titleEn type price pdfPrice discountPercent currency hours duration').lean({ virtuals: true });
         if (programs.length !== ids.length) throw new HttpError(400, 'برنامج مش موجود. / A program was not found.', 'BAD_PROGRAM');
         const discount = Math.min(Math.max(Number(req.body.discountPercent) || 0, 0), 100);
         const days = Math.min(Math.max(parseInt(req.body.validDays, 10) || QUOTE_DAYS, 1), 90);
         const items = ids.map((id) => programs.find((p) => String(p._id) === id)).map((p) => {
-            const list = Math.round((p.price || 0) * (100 - Math.min(Math.max(p.discountPercent || 0, 0), 90))) / 100;
-            return { program: p._id, titleAr: p.titleAr, titleEn: p.titleEn || '', type: p.type, hours: Number(p.hours) || 0, price: list, currency: p.currency || 'US$' };
+            const twoPrices = p.pdfPrice > 0;
+            const pdf = twoPrices && Array.isArray(req.body.pdf) && req.body.pdf.map(String).includes(String(p._id));
+            const kind = !twoPrices ? ['', ''] : pdf ? [' (شهادة PDF فقط)', ' (PDF certificate only)'] : [' (الشهادة توصيل للمنزل)', ' (certificate delivered)'];
+            const list = Math.round(((pdf ? p.pdfPrice : p.price) || 0) * (100 - Math.min(Math.max(p.discountPercent || 0, 0), 90))) / 100;
+            return { program: p._id, titleAr: p.titleAr + kind[0], titleEn: p.titleEn ? p.titleEn + kind[1] : '', type: p.type, hours: Number(p.hours) || 0, price: list, currency: p.currency || 'US$' };
         });
         Object.assign(doc, {
             name, phone,

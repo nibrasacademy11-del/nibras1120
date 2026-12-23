@@ -51,6 +51,7 @@ export function QuoteDialog({ c, onClose }) {
   const [name, setName] = useState(c?.nameAr || '');
   const [phone, setPhone] = useState(c?.contact?.phone || c?.contact?.whatsapp || '');
   const [picked, setPicked] = useState([]);
+  const [pdf, setPdf] = useState([]);   // courses quoted with the PDF certificate only
   const [filter, setFilter] = useState('');
   const [discount, setDiscount] = useState('0');
   const [days, setDays] = useState('14');
@@ -61,7 +62,7 @@ export function QuoteDialog({ c, onClose }) {
   const issue = async () => {
     setBusy(true); setError('');
     try {
-      const r = await api('/api/v2/issued-documents', { method: 'POST', body: { kind: 'quote', customer: c?.id, name, phone, programs: picked, discountPercent: Number(discount) || 0, validDays: Number(days) || 14, note } });
+      const r = await api('/api/v2/issued-documents', { method: 'POST', body: { kind: 'quote', customer: c?.id, name, phone, programs: picked, pdf: pdf.filter((x) => picked.includes(x)), discountPercent: Number(discount) || 0, validDays: Number(days) || 14, note } });
       navigate(`/issued-documents/${r.item._id}`);
     } catch (e) { setError(pickMessage(e.message, lang)); setBusy(false); }
   };
@@ -83,7 +84,12 @@ export function QuoteDialog({ c, onClose }) {
                 <label key={p._id} className={`doc-pick${picked.includes(p._id) ? ' on' : ''}`}>
                   <input type="checkbox" checked={picked.includes(p._id)} onChange={() => toggle(p._id)} />
                   <span>{label({ ar: p.titleAr, en: p.titleEn })} <small className="muted">· {lang === 'en' ? TYPE_EN[p.type] : TYPE_AR[p.type]}</small></span>
-                  <b dir="ltr">{fmtMoney(p.price, p.currency)}</b>
+                  {p.pdfPrice > 0 && picked.includes(p._id) && (
+                    <select value={pdf.includes(p._id) ? 'pdf' : 'full'} aria-label={t('wsPdfPrice')} onChange={(e) => setPdf((l) => (e.target.value === 'pdf' ? [...l, p._id] : l.filter((x) => x !== p._id)))}>
+                      <option value="full">{t('doc_certDelivery')}</option><option value="pdf">{t('doc_certPdf')}</option>
+                    </select>
+                  )}
+                  <b dir="ltr">{fmtMoney(pdf.includes(p._id) ? p.pdfPrice : p.price, p.currency)}</b>
                 </label>
               ))}
             </div>
