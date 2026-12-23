@@ -1,3 +1,4 @@
+import { dateTimeText, dayText } from './dates.js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { crmText, enumText } from './labels.js';
 
@@ -219,13 +220,10 @@ export function I18nProvider({ children }) {
   const t = useCallback((key) => dict[lang][key] ?? dict.ar[key] ?? key, [lang]);
   // Server labels come as { ar, en }
   const label = useCallback((obj) => (obj ? obj[lang] || obj.ar || '' : ''), [lang]);
-  const fmtDate = useCallback(
-    (v) => (v ? new Date(v).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '—'),
-    [lang]
-  );
+  const fmtDate = useCallback((v) => dateTimeText(v, lang), [lang]);
   // enum values from the API, e.g. en('status', 'lead')
   const en = useCallback((group, value) => label(enumText[group] && enumText[group][value]) || value || '—', [label]);
-  const fmtDay = useCallback((v) => (v ? new Date(v).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium' }) : '—'), [lang]);
+  const fmtDay = useCallback((v) => dayText(v, lang), [lang]);
   const toggle = useCallback(() => setLang((l) => (l === 'ar' ? 'en' : 'ar')), []);
 
   const value = useMemo(() => ({ lang, t, label, fmtDate, fmtDay, en, toggle }), [lang, t, label, fmtDate, fmtDay, en, toggle]);

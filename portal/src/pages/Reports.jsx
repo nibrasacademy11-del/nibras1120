@@ -1,3 +1,4 @@
+import { dayText } from '../dates.js';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useI18n } from '../i18n.jsx';
@@ -60,7 +61,7 @@ function FilterInput({ def, value, onChange }) {
 
 function formatCell(v, type, lang) {
   if (v === null || v === undefined || v === '') return '';
-  if (type === 'date') return new Date(v).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB');
+  if (type === 'date') return dayText(v, lang);
   if (type === 'money') return <Money amount={v} currency="" />;
   if (type === 'number') return Number(v).toLocaleString('en-US', { maximumFractionDigits: 6 });
   return String(v);

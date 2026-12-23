@@ -4,7 +4,8 @@
 
 (function () {
     const isEN = document.documentElement.lang === 'en';
-    const locale = isEN ? 'en-GB' : 'ar-EG';
+    // Latin digits in both languages: in Arabic-Indic digits the zero is a dot, and amounts could not be read
+    const locale = isEN ? 'en-GB' : 'ar-EG-u-nu-latn';
     const L = isEN ? 'en' : 'ar';
 
     const T = isEN ? {
@@ -33,7 +34,7 @@
         lecturesEmpty: 'No lectures yet. When your group starts, its lectures appear here.', join: 'Enter the lecture', recording: 'Watch the recording', cancelledL: 'Cancelled',
         state: { upcoming: 'Upcoming', open: 'Open now', ended: 'Held', cancelled: 'Cancelled' }, attended: 'You entered',
         passTitle: 'The lecture passcode', passText: 'Zoom may ask for this passcode. Copy it, then continue to Zoom.', copy: 'Copy', copied: 'Copied', goZoom: 'Continue to Zoom', minutes: 'min',
-        remaining: 'Remaining', paid: 'Paid', installments: 'Installments', payments: 'Payments', noPayments: 'No payments yet.', print: 'Print', receipt: 'Receipt',
+        charged: 'Total due', remaining: 'Remaining', paid: 'Paid', installments: 'Installments', payments: 'Payments', noPayments: 'No payments yet.', print: 'Print', receipt: 'Receipt',
         instStatus: { paid: 'Paid', partial: 'Partly paid', due: 'Due', overdue: 'Overdue' },
         method: { cash: 'Cash', bank_transfer: 'Bank transfer', card: 'Card', wallet: 'Wallet', gateway: 'Online payment', cheque: 'Cheque', other: 'Other' },
         certsEmpty: 'Your certificates appear here when they are issued.', openCert: 'View and download PDF', verifyCert: 'Verify', certNo: 'Certificate no.', issued: 'Issued', certKind: { module: 'Module certificate', program: 'Program certificate', legacy: 'Certificate' },
@@ -71,7 +72,7 @@
         lecturesEmpty: 'لا توجد محاضرات بعد. عندما تبدأ مجموعتك تظهر محاضراتها هنا.', join: 'ادخل المحاضرة', recording: 'شاهد التسجيل', cancelledL: 'ملغاة',
         state: { upcoming: 'قادمة', open: 'متاحة الآن', ended: 'انعقدت', cancelled: 'ملغاة' }, attended: 'دخلتها',
         passTitle: 'كود دخول المحاضرة', passText: 'قد يطلب زوم هذا الكود. انسخه ثم تابع إلى زوم.', copy: 'نسخ', copied: 'تم النسخ', goZoom: 'المتابعة إلى زوم', minutes: 'دقيقة',
-        remaining: 'المتبقي', paid: 'المدفوع', installments: 'الأقساط', payments: 'المدفوعات', noPayments: 'لا توجد مدفوعات بعد.', print: 'طباعة', receipt: 'إيصال',
+        charged: 'إجمالي المستحق', remaining: 'المتبقي', paid: 'المدفوع', installments: 'الأقساط', payments: 'المدفوعات', noPayments: 'لا توجد مدفوعات بعد.', print: 'طباعة', receipt: 'إيصال',
         instStatus: { paid: 'مدفوع', partial: 'مدفوع جزئياً', due: 'مستحق', overdue: 'متأخر' },
         method: { cash: 'نقدي', bank_transfer: 'تحويل بنكي', card: 'بطاقة', wallet: 'محفظة', gateway: 'دفع إلكتروني', cheque: 'شيك', other: 'أخرى' },
         certsEmpty: 'تظهر شهاداتك هنا عند صدورها.', openCert: 'عرض وتحميل PDF', verifyCert: 'تحقق', certNo: 'رقم الشهادة', issued: 'تاريخ الإصدار', certKind: { module: 'شهادة محور', program: 'شهادة إتمام البرنامج', legacy: 'شهادة' },
@@ -99,9 +100,8 @@
     const h = (v) => esc(v == null ? '' : String(v));
     const fmtDay = (d) => (d ? new Date(d).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }) : '');
     const fmtTime = (d) => (d ? new Date(d).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' }) : '');
-    const money = (amount, currency) => {
-        try { return new Intl.NumberFormat(locale, { style: 'currency', currency: currency || 'USD', maximumFractionDigits: 2 }).format(Number(amount) || 0); } catch { return `${Number(amount) || 0} ${h(currency)}`; }
-    };
+    // HTML: the figure in bold, its currency smaller beside it (currencyLabel is the site's own, in script.js)
+    const money = (amount, currency) => `<span class="pf-money" dir="ltr">${(Number(amount) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })} <small>${h(currencyLabel(currency))}</small></span>`;
     const pick = (ar, en) => (isEN ? en || ar : ar || en) || '';
     const pill = (text, tone = '') => `<span class="pf-pill${tone ? ` pf-pill--${tone}` : ''}">${h(text)}</span>`;
     const empty = (icon, text, extra = '') => `<div class="pf-empty"><i class="fas ${icon}" aria-hidden="true"></i><p>${h(text)}</p>${extra}</div>`;
@@ -634,13 +634,15 @@
     async function renderPayments(panel) {
         const d = await apiFetch('/api/v2/my/finance');
         const totals = d.byCurrency.length ? `<div class="pf-stats">${d.byCurrency.map((x) => `
-            <div class="pf-stat"><small>${h(T.remaining)}</small><b>${h(money(x.remaining, x.currency))}</b><span>${h(T.paid)}: ${h(money(x.paid, x.currency))}</span></div>`).join('')}</div>` : '';
+            <div class="pf-stat"><small>${h(T.charged)}</small><b>${money(x.charged, x.currency)}</b></div>
+            <div class="pf-stat pf-stat--ok"><small>${h(T.paid)}</small><b>${money(x.paid, x.currency)}</b></div>
+            <div class="pf-stat${x.remaining > 0 ? ' pf-stat--due' : ''}"><small>${h(T.remaining)}</small><b>${money(x.remaining, x.currency)}</b></div>`).join('')}</div>` : '';
         const inst = d.charges.length ? d.charges.map((c) => `
             <div class="pf-charge"><h3>${h(c.description)}</h3>
-                <ul class="pf-list">${(c.installmentStatus || []).map((i) => `<li><span>${h(fmtDay(i.dueDate))}</span><span class="pf-row">${h(money(i.remaining || i.amount, c.currency))} ${pill(T.instStatus[i.status] || i.status, { paid: 'ok', overdue: 'bad', partial: 'info', due: '' }[i.status])}</span></li>`).join('')}</ul>
+                <ul class="pf-list">${(c.installmentStatus || []).map((i) => `<li><span>${h(fmtDay(i.dueDate))}</span><span class="pf-row">${money(i.remaining || i.amount, c.currency)} ${pill(T.instStatus[i.status] || i.status, { paid: 'ok', overdue: 'bad', partial: 'info', due: '' }[i.status])}</span></li>`).join('')}</ul>
             </div>`).join('') : `<p class="pf-muted">${h(T.noPayments)}</p>`;
         const pays = d.payments.length ? `<ul class="pf-list">${d.payments.map((p) => `
-            <li><span><b dir="ltr">${h(p.receiptNo)}</b><br><span class="pf-small">${h(fmtDay(p.paidAt))} · ${h(T.method[p.method] || p.method)}</span></span><b>${h(money(p.amount, p.currency))}</b></li>`).join('')}</ul>` : `<p class="pf-muted">${h(T.noPayments)}</p>`;
+            <li><span><b dir="ltr">${h(p.receiptNo)}</b><br><span class="pf-small">${h(fmtDay(p.paidAt))} · ${h(T.method[p.method] || p.method)}</span></span><b>${money(p.amount, p.currency)}</b></li>`).join('')}</ul>` : `<p class="pf-muted">${h(T.noPayments)}</p>`;
         panel.innerHTML = `
             <div class="pf-toolbar"><button type="button" class="pf-btn pf-btn--ghost" onclick="window.print()"><i class="fas fa-print" aria-hidden="true"></i> ${h(T.print)}</button></div>
             ${totals}

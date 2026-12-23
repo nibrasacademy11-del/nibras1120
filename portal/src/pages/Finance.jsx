@@ -18,6 +18,15 @@ export function Money({ amount, currency, strong }) {
   return strong ? <strong>{body}</strong> : body;
 }
 
+// Amounts side by side, each under its name: [[label, amount, tone]]
+export function MoneyFacts({ items, currency }) {
+  return (
+    <dl className="money-facts">
+      {items.map(([name, amount, tone]) => <div key={name} className={tone ? `money-fact money-fact--${tone}` : 'money-fact'}><dt>{name}</dt><dd><Money amount={amount} currency={currency} /></dd></div>)}
+    </dl>
+  );
+}
+
 // Amounts in several currencies, each on its own: 2,500 EGP · 300 SAR
 export function Amounts({ list, strong, empty = '—' }) {
   const items = (list || []).filter((x) => Number(x.amount) !== 0);
@@ -295,15 +304,8 @@ export function CustomerFinance({ c }) {
               </div>
             </div>
             {!d.byCurrency.length ? <p className="muted">{t('noData')}</p> : (
-              <div className="grid grid--4">
-                {d.byCurrency.map((x) => (
-                  <div className="card stat" key={x.currency}>
-                    <small>{x.currency}</small>
-                    <div>{t('charged')}: <Money amount={x.charged} currency={x.currency} /></div>
-                    <div>{t('paid')}: <Money amount={x.paid} currency={x.currency} /></div>
-                    <div>{t('remaining')}: <Money amount={x.remaining} currency={x.currency} strong /></div>
-                  </div>
-                ))}
+              <div>
+                {d.byCurrency.map((x) => <MoneyFacts key={x.currency} currency={x.currency} items={[[t('charged'), x.charged], [t('paid'), x.paid, 'ok'], [t('remaining'), x.remaining, x.remaining > 0 ? 'due' : '']]} />)}
               </div>
             )}
             {Object.keys(d.unallocated).length > 0 && <p className="muted">{t('unallocated')}: {Object.entries(d.unallocated).map(([cur, v]) => <Money key={cur} amount={v} currency={cur} />)}</p>}
@@ -315,27 +317,25 @@ export function CustomerFinance({ c }) {
               <div className="program-card" key={ch._id}>
                 <div className="card-head">
                   <div>
-                    <strong>{ch.description}</strong> <small className="muted" dir="ltr">{ch.chargeNo}</small>
-                    <div className="module-meta">
-                      {t('listAmount')}: <Money amount={ch.listAmount} currency={ch.currency} />
-                      {ch.discount?.status !== 'none' && <> · {t('discount')}: <Money amount={ch.discount.amount} currency={ch.currency} /> <Pill tone={TONE[ch.discount.status]}>{t(ch.discount.status)}</Pill></>}
-                      {' · '}{t('net')}: <Money amount={ch.netAmount} currency={ch.currency} strong />
-                    </div>
+                    <strong className="charge-name">{ch.description}</strong> <small className="muted nowrap" dir="ltr">{ch.chargeNo}</small>
                   </div>
                   <div className="row">
                     <Pill tone={TONE[ch.status]}>{t(ch.status)}</Pill>
-                    <span>{t('remaining')}: <Money amount={ch.balance.remaining} currency={ch.currency} strong /></span>
                     {canEdit && ch.status === 'active' && ch.discount?.status !== 'pending' && <button type="button" className="btn btn--small" onClick={() => setDialog({ kind: 'discount', charge: ch })}>{manages ? t('addDiscount') : t('requestDiscount')}</button>}
                     {manages && ch.status === 'active' && <button type="button" className="btn btn--small btn--primary" onClick={() => setDialog({ kind: 'editCharge', charge: ch })}>{t('edit')}</button>}
                     {manages && ch.status === 'active' && <button type="button" className="btn btn--small" onClick={() => setDialog({ kind: 'cancelCharge', charge: ch })}>{t('cancelCharge')}</button>}
                   </div>
                 </div>
+                <MoneyFacts currency={ch.currency} items={[
+                  ...(ch.discount?.status !== 'none' ? [[t('listAmount'), ch.listAmount], [t({ pending: 'discountPending', rejected: 'discountRejected' }[ch.discount.status] || 'discount'), ch.discount.amount]] : []),
+                  [t('net'), ch.netAmount], [t('paid'), ch.balance.paid, 'ok'], [t('remaining'), ch.balance.remaining, ch.balance.remaining > 0 ? 'due' : '']
+                ]} />
                 {ch.installmentStatus.length > 1 && (
-                  <div className="table-wrap">
+                  <div className="table-wrap table-wrap--cards">
                     <table className="table">
                       <thead><tr><th>#</th><th>{t('dueAt')}</th><th>{t('amount')}</th><th>{t('paid')}</th><th>{t('remaining')}</th><th>{t('status')}</th></tr></thead>
                       <tbody>{ch.installmentStatus.map((i) => (
-                        <tr key={i.no}><td>{i.no}</td><td>{fmtDay(i.dueDate)}</td><td><Money amount={i.amount} currency={ch.currency} /></td><td><Money amount={i.paid} currency={ch.currency} /></td><td><Money amount={i.remaining} currency={ch.currency} /></td><td><Pill tone={TONE[i.status]}>{en('installment', i.status)}</Pill></td></tr>
+                        <tr key={i.no}><td data-label={t('installmentWord')}>{i.no}</td><td data-label={t('dueAt')} className="nowrap">{fmtDay(i.dueDate)}</td><td data-label={t('amount')}><Money amount={i.amount} currency={ch.currency} /></td><td data-label={t('paid')}><Money amount={i.paid} currency={ch.currency} /></td><td data-label={t('remaining')}><Money amount={i.remaining} currency={ch.currency} /></td><td data-label={t('status')}><Pill tone={TONE[i.status]}>{en('installment', i.status)}</Pill></td></tr>
                       ))}</tbody>
                     </table>
                   </div>
@@ -346,7 +346,7 @@ export function CustomerFinance({ c }) {
 
           <section className="card">
             <h2>{t('paymentsNav')}</h2>
-            <PaymentTable items={d.payments} onOpen={(p) => navigate(`/payments/${p._id}`)} actions={manages ? (p) => (
+            <PaymentTable oneCustomer items={d.payments} onOpen={(p) => navigate(`/payments/${p._id}`)} actions={manages ? (p) => (
               <>
                 <button type="button" className="btn btn--small btn--primary" onClick={() => setDialog({ kind: 'editPayment', payment: p })}>{t('edit')}</button>{' '}
                 {!p.refundedAmount && <button type="button" className="btn btn--small" onClick={() => setDialog({ kind: 'voidPayment', payment: p })}>{t('voidPayment')}</button>}
@@ -390,26 +390,27 @@ function DiscountDialog({ charge, onClose, onDone }) {
   );
 }
 
-// actions(payment): buttons at the end of each payment that can still be changed
-function PaymentTable({ items, onOpen, actions }) {
+// actions(payment): buttons at the end of each payment that can still be changed.
+// oneCustomer: inside a customer's file, where the name on every row says nothing new.
+// On a phone every payment is a card, its amount and status first, so nothing hides past the edge.
+function PaymentTable({ items, onOpen, actions, oneCustomer }) {
   const { t, en, fmtDay } = useI18n();
   if (!items.length) return <p className="muted">{t('noData')}</p>;
   return (
-    <div className="table-wrap">
+    <div className="table-wrap table-wrap--cards table-wrap--wide">
       <table className="table table--hover">
-        <thead><tr><th>{t('receiptNo')}</th><th>{t('paidAt')}</th><th>{t('customer')}</th><th>{t('amount')}</th><th>{t('method')}</th><th>{t('account')}</th><th>{t('collectedBy')}</th><th>{t('status')}</th>{actions && <th />}</tr></thead>
+        <thead><tr><th>{t('receiptNo')}</th><th>{t('paidAt')}</th>{!oneCustomer && <th>{t('customer')}</th>}<th>{t('amount')}</th><th>{t('method')}</th><th>{t('collectedBy')}</th><th>{t('status')}</th>{actions && <th />}</tr></thead>
         <tbody>
           {items.map((p) => (
             <tr key={p._id} onClick={() => onOpen(p)}>
-              <td dir="ltr" className="nowrap">{p.receiptNo}</td>
-              <td className="nowrap">{fmtDay(p.paidAt)}</td>
-              <td>{p.customer?.customerNo} {p.customer?.nameAr}</td>
-              <td><Money amount={p.amount} currency={p.currency} strong />{p.refundedAmount > 0 && <div className="muted">−<Money amount={p.refundedAmount} currency={p.currency} /></div>}{p.installmentNo && <div className="muted">{t('paymentNumber').replace('{n}', p.installmentNo)}</div>}</td>
-              <td>{en('payMethod', p.method)}</td>
-              <td>{p.account?.nameAr}</td>
-              <td>{p.collectedBy?.name || '—'}</td>
-              <td><Pill tone={TONE[p.status]}>{en('payStatus', p.status)}</Pill></td>
-              {actions && <td className="nowrap" onClick={(e) => e.stopPropagation()}>{['pending', 'confirmed'].includes(p.status) && actions(p)}</td>}
+              <td data-label={t('receiptNo')} className="nowrap"><span dir="ltr">{p.receiptNo}</span></td>
+              <td data-label={t('paidAt')} className="nowrap">{fmtDay(p.paidAt)}</td>
+              {!oneCustomer && <td data-label={t('customer')}>{p.customer?.nameAr}<div className="muted nowrap"><span dir="ltr">{p.customer?.customerNo}</span></div></td>}
+              <td data-label={t('amount')} className="cell-first"><Money amount={p.amount} currency={p.currency} strong />{p.refundedAmount > 0 && <div className="muted">−<Money amount={p.refundedAmount} currency={p.currency} /></div>}{p.installmentNo && <div className="muted nowrap">{t('paymentNumber').replace('{n}', p.installmentNo)}</div>}</td>
+              <td data-label={t('method')}>{en('payMethod', p.method)}{p.account?.nameAr && <div className="muted">{p.account.nameAr}</div>}</td>
+              <td data-label={t('collectedBy')}>{p.collectedBy?.name || '—'}</td>
+              <td data-label={t('status')} className="cell-second"><Pill tone={TONE[p.status]}>{en('payStatus', p.status)}</Pill></td>
+              {actions && <td className="nowrap cell-actions" onClick={(e) => e.stopPropagation()}>{['pending', 'confirmed'].includes(p.status) && actions(p)}</td>}
             </tr>
           ))}
         </tbody>
