@@ -115,8 +115,8 @@ async function main() {
     console.log('settings ✓');
 
     // ---- programs ----
-    const mba = await Course.create({ titleAr: 'ماجستير إدارة الأعمال التنفيذي', titleEn: 'Executive MBA', slug: 'demo-executive-mba', type: 'master', specialty: 'إدارة الأعمال', price: 45000, currency: 'EGP', status: 'available', featured: true, duration: '12 شهر', descriptionAr: 'برنامج ماجستير مهني للقادة والمديرين.', modulesRequired: 0 });
-    const pm = await Course.create({ titleAr: 'دبلوم إدارة المشاريع الاحترافية', titleEn: 'Professional Project Management Diploma', slug: 'demo-pm-diploma', type: 'diploma', specialty: 'إدارة المشاريع', price: 1500, currency: 'SAR', status: 'available', duration: '4 شهور' });
+    const mba = await Course.create({ titleAr: 'ماجستير إدارة الأعمال التنفيذي', titleEn: 'Executive MBA', slug: 'demo-executive-mba', type: 'master', specialty: 'إدارة الأعمال', price: 45000, currency: 'EGP', status: 'available', featured: true, duration: '6 أشهر', durationEn: '6 months', descriptionAr: 'برنامج ماجستير مهني للقادة والمديرين.', modulesRequired: 0 });
+    const pm = await Course.create({ titleAr: 'دبلوم إدارة المشاريع الاحترافية', titleEn: 'Professional Project Management Diploma', slug: 'demo-pm-diploma', type: 'diploma', specialty: 'إدارة المشاريع', price: 1500, currency: 'SAR', status: 'available', duration: 'شهر واحد', durationEn: 'One month' });
     await Course.create({ titleAr: 'دورة مهارات القيادة', titleEn: 'Leadership Skills', slug: 'demo-leadership', type: 'course', specialty: 'القيادة والإدارة', price: 3500, currency: 'EGP', status: 'coming_soon', duration: '6 أسابيع' });
     const mbaModules = [['القيادة الاستراتيجية', 'Strategic Leadership'], ['التسويق الرقمي', 'Digital Marketing'], ['الإدارة المالية', 'Financial Management'], ['مشروع التخرج', 'Capstone Project']];
     for (const [ar, en] of mbaModules) await owner('POST', `/api/v2/programs/${mba._id}/modules`, { titleAr: ar, titleEn: en, hours: 36, requirements: ['حضور المحاضرات', 'تسليم التكليف'] });

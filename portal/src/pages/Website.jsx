@@ -498,7 +498,7 @@ function Inquiries() {
                 <tr key={i._id}>
                   <td className="nowrap">{fmtDate(i.createdAt)}</td>
                   <td>{i.customer ? <Link to={`/customers/${i.customer}`}>{i.name}</Link> : i.name}<br /><PhoneActions phone={i.phone} />{i.email && <><br /><small className="muted" dir="ltr">{i.email}</small></>}</td>
-                  <td>{(i.items || []).length ? <><Pill tone="gold">{t('wsInqEnrollment')}</Pill><br /><small>{i.items.map((x) => x.title).join('، ')}</small></> : i.inquiryType}</td>
+                  <td>{i.application?.nameEn ? <><Pill tone="gold">{t('wsInqApplication')}</Pill><br /><small>{i.programOrService}</small></> : (i.items || []).length ? <><Pill tone="gold">{t('wsInqEnrollment')}</Pill><br /><small>{i.items.map((x) => x.title).join('، ')}</small></> : i.inquiryType}</td>
                   <td><small>{i.subject ? <strong>{i.subject}: </strong> : null}{String(i.message || '').slice(0, 300)}</small></td>
                   <td><select value={i.status} onChange={(e) => setStatus(i, e.target.value)}>{INQ_STATUSES.map((s) => <option key={s} value={s}>{t(`inq_${s.replace(' ', '')}`)}</option>)}</select></td>
                 </tr>

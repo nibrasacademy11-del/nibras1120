@@ -257,7 +257,7 @@ app.get('/robots.txt', (req, res) => {
 });
 
 // Public pages plus every visible program, in both languages
-const SITEMAP_PAGES = ['about', 'programs', 'pro_courses', 'diploma', 'masters', 'phd', 'corporate', 'contact', 'verify', 'privacy', 'terms', 'refund', 'accessibility'];
+const SITEMAP_PAGES = ['about', 'programs', 'pro_courses', 'diploma', 'masters', 'phd', 'corporate', 'application', 'contact', 'verify', 'privacy', 'terms', 'refund', 'accessibility'];
 app.get('/sitemap.xml', async (req, res) => {
     const Course = require('./models/Course');
     // each page with its other language next to it (hreflang), programs with their last change

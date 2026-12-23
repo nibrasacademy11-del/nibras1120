@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=El+Messiri:wght@500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261217c" />
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261223b" />
 </head>
 <body>
 
@@ -30,7 +30,7 @@
     <div id="cartItems" class="cart-items"></div>
     <div class="cart-footer">
       <div class="cart-total"><span>الإجمالي:</span><strong id="cartTotal">0.00 US$</strong></div>
-      <a href="/pages/ar/checkout.html" class="btn-primary">إرسال طلب التسجيل <i class="fab fa-whatsapp"></i></a>
+      <a href="/pages/ar/checkout.html" class="btn-primary">إتمام الدفع <i class="fas fa-credit-card" aria-hidden="true"></i></a>
     </div>
   </div>
   <div id="cartOverlay" class="cart-overlay" onclick="toggleCart(event)"></div>
@@ -51,6 +51,7 @@
         <li><a href="/pages/ar/about.html" class="nav-link">عن نبراس</a></li>
         <li><a href="/pages/ar/programs.html" class="nav-link">البرامج والخدمات</a></li>
         <li><a href="/pages/ar/corporate.html" class="nav-link">حلول الشركات</a></li>
+        <li><a href="/pages/ar/application.html" class="nav-link">استمارة التسجيل</a></li>
         <li><a href="/articles" class="nav-link">المقالات</a></li>
         <li><a href="/pages/ar/contact.html" class="nav-link">تواصل معنا</a></li>
         <li><a href="/pages/ar/verify.html" class="nav-link">التحقق من الشهادات</a></li>
@@ -71,6 +72,7 @@
       <li><a href="/pages/ar/about.html">عن نبراس</a></li>
       <li><a href="/pages/ar/programs.html">البرامج والخدمات</a></li>
       <li><a href="/pages/ar/corporate.html">حلول الشركات</a></li>
+      <li><a href="/pages/ar/application.html">استمارة التسجيل</a></li>
       <li><a href="/articles">المقالات</a></li>
       <li><a href="/pages/ar/contact.html">تواصل معنا</a></li>
       <li><a href="/pages/ar/verify.html">التحقق من الشهادات</a></li>
@@ -88,20 +90,31 @@
   <section class="programs-section band band--tint">
     <div class="container" style="max-width: 800px">
       <div class="panel">
-        <h3 style="margin-bottom: 15px">1. فترة الاسترداد</h3>
-        <p style="margin-bottom: 25px">نحن نضمن جودة برامجنا. ومع ذلك، إذا لم تكن راضيًا عن البرنامج التدريبي الذي سجلت فيه، يمكنك المطالبة باسترداد كامل الرسوم خلال أول 3 أيام من تاريخ بدء البرنامج الفعلي، أو قبل استهلاك أكثر من 20% من المحتوى المسجل (أيهما أسبق).</p>
-        
-        <h3 style="margin-bottom: 15px">2. طريقة طلب الاسترداد</h3>
-        <p style="margin-bottom: 25px">لطلب الاسترداد، يجب إرسال بريد إلكتروني رسمي إلى إدارة الدعم الفني يوضح سبب الإلغاء ورقم الطلب. سيتم معالجة طلبك خلال 7 أيام عمل.</p>
-        
-        <h3 style="margin-bottom: 15px">3. الحالات التي لا يشملها الاسترداد</h3>
-        <p style="margin-bottom: 25px">لا يمكن استرداد الرسوم في الحالات التالية:<br>
-        - بعد مرور فترة الضمان المحددة (3 أيام).<br>
-        - بعد إصدار الشهادة واعتمادها.<br>
-        - في حال مخالفة الشروط والأحكام، مما أدى إلى إيقاف الحساب.</p>
-        
-        <h3 style="margin-bottom: 15px">4. استرداد المبالغ</h3>
-        <p style="margin-bottom: 25px">يتم إرجاع المبلغ إلى نفس البطاقة أو وسيلة الدفع التي تم استخدامها في عملية الشراء. قد يستغرق ظهور المبلغ في حسابك من 7 إلى 14 يوم عمل حسب سياسة البنك الخاص بك.</p>
+        <h3 style="margin-bottom: 15px">1. الدفعة الأولى</h3>
+        <p style="margin-bottom: 25px">الدفعة الأولى التي يدفعها العميل عند التسجيل غير مستردة.</p>
+
+        <h3 style="margin-bottom: 15px">2. بعد إصدار الإفادة وفتح الملف</h3>
+        <p style="margin-bottom: 25px">إذا صدرت للعميل إفادة عن طريق الأكاديمية وفُتح ملفه، يصبح 50% من إجمالي رسوم البرنامج غير مسترد. تُحسب هذه النسبة من الرسوم الكاملة للبرنامج، وليس من المبلغ المدفوع فقط. وتدخل الدفعة الأولى ضمن هذه النسبة، فإن زادت عليها بقيت الدفعة الأولى كلها غير مستردة.<br>
+        مثال: رسوم البرنامج 1,000 دولار، ودفع العميل 300 ثم 400 دولار. المبلغ غير المسترد 500 دولار، وأقصى ما يمكن استرداده 200 دولار.</p>
+
+        <h3 style="margin-bottom: 15px">3. بعد منتصف البرنامج</h3>
+        <p style="margin-bottom: 25px">إذا استلم العميل المادة العلمية كاملة وأُتيح له أكثر من 50% من محاضرات البرنامج، مباشرة أو مسجلة، فلا تُسترد أي رسوم.</p>
+
+        <h3 style="margin-bottom: 15px">4. الإيقاف بسبب السلوك</h3>
+        <p style="margin-bottom: 25px">إذا أُوقف العميل نهائياً بسبب إثارة الشغب أو المشكلات في المحاضرات، فلا تُسترد أي رسوم. التفاصيل في <a href="/pages/ar/terms.html" style="text-decoration: underline; color: var(--primary)">الشروط والأحكام</a>.</p>
+
+        <h3 style="margin-bottom: 15px">5. بعد إصدار الشهادة</h3>
+        <p style="margin-bottom: 25px">لا تُسترد أي رسوم بعد إصدار الشهادة واعتمادها.</p>
+
+        <h3 style="margin-bottom: 15px">6. طريقة طلب الاسترداد</h3>
+        <p style="margin-bottom: 25px">يُرسل العميل بريداً إلكترونياً إلى الأكاديمية يوضح سبب الإلغاء ورقم الطلب أو رقم العميل. يُراجع الطلب خلال 7 أيام عمل.</p>
+
+        <h3 style="margin-bottom: 15px">7. رد المبلغ</h3>
+        <p style="margin-bottom: 25px">إذا كان للعميل مبلغ مستحق الرد، يُرد إلى وسيلة الدفع نفسها. قد يستغرق ظهوره في الحساب من 7 إلى 14 يوم عمل حسب سياسة البنك.</p>
+
+        <h3 style="margin-bottom: 15px">8. سريان السياسة</h3>
+        <p style="margin-bottom: 25px">تسري هذه السياسة على التسجيلات التي تتم من تاريخ آخر تحديث.</p>
+        <p style="margin-top: 40px">آخر تحديث: ديسمبر 2026</p>
       </div>
     </div>
   </section>
@@ -132,6 +145,7 @@
               <li><a href="/pages/ar/about.html">عن نبراس</a></li>
               <li><a href="/pages/ar/programs.html">البرامج والخدمات</a></li>
               <li><a href="/pages/ar/corporate.html">حلول الشركات</a></li>
+              <li><a href="/pages/ar/application.html">استمارة التسجيل</a></li>
               <li><a href="/pages/ar/contact.html">تواصل معنا</a></li>
             </ul>
           </div>
@@ -171,9 +185,9 @@
   <button class="scroll-top" id="scrollTop" aria-label="العودة للأعلى"><i class="fas fa-arrow-up"></i></button>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="/assets/js/site-content.js?v=20261130"></script>
+  <script src="/assets/js/site-content.js?v=20261223b"></script>
 
   <script src="/assets/js/specialties.js?v=20261101"></script>
-  <script src="/assets/js/script.js?v=20261215a"></script>
+  <script src="/assets/js/script.js?v=20261223b"></script>
 </body>
 </html>

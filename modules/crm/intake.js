@@ -26,19 +26,22 @@ async function findExisting({ phone, email, userId }) {
     return Customer.findOne({ $or: or, status: { $ne: 'merged' } }).sort({ registeredAt: 1 });
 }
 
-async function createFile({ name, phone, email, country, source, sourceDetail, userId, registeredAt, status, legacy }) {
+async function createFile({ name, phone, email, country, source, sourceDetail, userId, registeredAt, status, legacy, application }) {
+    const a = application || {};
     const { number } = await nextNumber('customer');
     const c = await Customer.create({
         customerNo: number,
         internalId: crypto.randomUUID(),
         nameAr: String(name || email || phone || 'عميل').trim().slice(0, 200),
+        nameEn: String(a.nameEn || '').slice(0, 200),
+        identity: { nationality: String(a.nationality || '').slice(0, 80) },
         country: String(country || '').slice(0, 80),
         source,
         sourceDetail: String(sourceDetail || '').slice(0, 200),
         status,
         user: userId || null,
         registeredAt: registeredAt || new Date(),
-        contact: { phone: String(phone || '').slice(0, 30), phoneNorm: data.normalizePhone(phone), email: data.normalizeEmail(email) },
+        contact: { phone: String(phone || '').slice(0, 30), phoneNorm: data.normalizePhone(phone), email: data.normalizeEmail(email), address: String(a.address || '').slice(0, 400), job: String(a.job || '').slice(0, 120) },
         legacy
     });
     await CustomerEvent.create({ customer: c._id, type: 'created', summary: `File ${c.customerNo} created from the website (${sourceDetail || source})`, actorName: 'system', at: registeredAt || new Date() });
@@ -76,14 +79,34 @@ async function ingestUser(user, { dryRun = false, linkMatches = false } = {}) {
     return { action: 'created', customer: c };
 }
 
+// The registration form of someone who has a file already: it fills what is empty there and never
+// changes what is written. Only for the same mobile; the whole form is in the file's messages anyway.
+async function fillFromApplication(customer, inquiry) {
+    if (!customer.contact.phoneNorm || customer.contact.phoneNorm !== data.normalizePhone(inquiry.phone)) return;
+    const a = inquiry.application;
+    const filled = [];
+    const fill = (at, field, value, name = field) => { if (value && !at[field]) { at[field] = value; filled.push(name); } };
+    fill(customer, 'nameEn', a.nameEn);
+    fill(customer.contact, 'email', data.normalizeEmail(inquiry.email));
+    fill(customer.contact, 'address', a.address);
+    fill(customer.contact, 'job', a.job);
+    fill(customer.identity, 'nationality', a.nationality);
+    if (!filled.length) return;
+    await customer.save();
+    await CustomerEvent.create({ customer: customer._id, type: 'updated', section: 'contact', summary: `Completed by the customer on the website: ${filled.join(', ')}`, actorName: 'website' });
+}
+
 async function ingestInquiry(inquiry, { dryRun = false } = {}) {
     if (inquiry.customer) return { action: 'already_linked' };
     const existing = await findExisting({ phone: inquiry.phone, email: inquiry.email });
     if (dryRun) return { action: existing ? 'attach' : 'create', customerNo: existing && existing.customerNo };
-    const isEnrollment = (inquiry.items || []).length > 0;
+    const isApplication = !!(inquiry.application && inquiry.application.nameEn);
+    const isEnrollment = isApplication || (inquiry.items || []).length > 0;
+    const kind = isApplication ? { ar: 'استمارة تسجيل', en: 'registration form' } : isEnrollment ? { ar: 'طلب تسجيل', en: 'enrollment request' } : { ar: 'رسالة', en: 'message' };
     const customer = existing || await createFile({
         name: inquiry.name, phone: inquiry.phone, email: inquiry.email, country: inquiry.country,
-        source: 'website', sourceDetail: isEnrollment ? 'enrollment_request' : 'contact_form',
+        source: 'website', sourceDetail: isApplication ? 'application_form' : isEnrollment ? 'enrollment_request' : 'contact_form',
+        application: isApplication ? inquiry.application : null,
         registeredAt: inquiry.createdAt, status: isEnrollment ? 'interested' : 'lead',
         legacy: { from: 'inquiry', id: String(inquiry._id) }
     });
@@ -91,19 +114,20 @@ async function ingestInquiry(inquiry, { dryRun = false } = {}) {
         existing.status = 'interested';
         await existing.save();
     }
+    if (existing && isApplication) await fillFromApplication(existing, inquiry);
     const programs = (inquiry.items || []).map((i) => i.title).filter(Boolean);
     const summary = [inquiry.inquiryType, inquiry.subject, programs.length ? programs.join('، ') : '', String(inquiry.message || '').slice(0, 1500)].filter(Boolean).join(' — ');
     const at = inquiry.createdAt || new Date();
     await Communication.create({ customer: customer._id, channel: 'other', direction: 'inbound', summary: summary.slice(0, 3000), at, by: null, inquiry: inquiry._id });
-    await CustomerEvent.create({ customer: customer._id, type: 'communication', section: 'contact', summary: `Website ${isEnrollment ? 'enrollment request' : 'message'}: ${summary.slice(0, 300)}`, actorName: 'website', at });
+    await CustomerEvent.create({ customer: customer._id, type: 'communication', section: 'contact', summary: `Website ${kind.en}: ${summary.slice(0, 300)}`, actorName: 'website', at });
     await Customer.updateOne({ _id: customer._id, $or: [{ lastContactAt: null }, { lastContactAt: { $lt: at } }] }, { $set: { lastContactAt: at } });
     await Inquiry.updateOne({ _id: inquiry._id }, { $set: { customer: customer._id } });
     // The employee responsible for the customer hears about it at once
     if (customer.owner) {
         await notify(customer.owner, {
             type: 'website_message',
-            titleAr: `${isEnrollment ? 'طلب تسجيل' : 'رسالة'} من الموقع: ${customer.customerNo} ${customer.nameAr}`.slice(0, 200),
-            titleEn: `Website ${isEnrollment ? 'enrollment request' : 'message'}: ${customer.customerNo} ${customer.nameAr}`.slice(0, 200),
+            titleAr: `${kind.ar} من الموقع: ${customer.customerNo} ${customer.nameAr}`.slice(0, 200),
+            titleEn: `Website ${kind.en}: ${customer.customerNo} ${customer.nameAr}`.slice(0, 200),
             bodyAr: summary.slice(0, 300), bodyEn: summary.slice(0, 300), link: `/customers/${customer._id}`, dedupeKey: `inquiry:${inquiry._id}`
         });
     }

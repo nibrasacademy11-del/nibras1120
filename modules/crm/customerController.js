@@ -172,7 +172,8 @@ function readInput(body) {
             whatsapp: contact.whatsapp !== undefined ? clean('phone', str(contact.whatsapp, 30), 'whatsapp') : undefined,
             email: contact.email !== undefined ? data.normalizeEmail(clean('email', str(contact.email, 200))) || '' : undefined,
             address: contact.address !== undefined ? str(contact.address, 400) : undefined,
-            city: contact.city !== undefined ? str(contact.city, 80) : undefined
+            city: contact.city !== undefined ? str(contact.city, 80) : undefined,
+            job: contact.job !== undefined ? str(contact.job, 120) : undefined
         },
         identity: {
             nationality: identity.nationality !== undefined ? str(identity.nationality, 80) : undefined,
@@ -297,7 +298,8 @@ exports.create = async (req, res) => {
             whatsapp: input.contact.whatsapp || '',
             email: input.contact.email || '',
             address: input.contact.address || '',
-            city: input.contact.city || ''
+            city: input.contact.city || '',
+            job: input.contact.job || ''
         },
         identity: {
             nationality: input.identity.nationality || '',

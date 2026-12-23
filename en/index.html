@@ -21,7 +21,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261217c" />
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261223b" />
+  <link rel="stylesheet" href="/assets/css/application.css?v=20261223b" />
 </head>
 <body>
 
@@ -34,7 +35,7 @@
     <div id="cartItems" class="cart-items"></div>
     <div class="cart-footer">
       <div class="cart-total"><span>Total:</span><strong id="cartTotal">0.00 US$</strong></div>
-      <a href="/pages/en/checkout.html" class="btn-primary">Send Enrollment Request <i class="fab fa-whatsapp"></i></a>
+      <a href="/pages/en/checkout.html" class="btn-primary">Proceed to Payment <i class="fas fa-credit-card" aria-hidden="true"></i></a>
     </div>
   </div>
   <div id="cartOverlay" class="cart-overlay" onclick="toggleCart(event)"></div>
@@ -55,6 +56,7 @@
         <li><a href="/pages/en/about.html" class="nav-link">About</a></li>
         <li><a href="/pages/en/programs.html" class="nav-link">Programs & Services</a></li>
         <li><a href="/pages/en/corporate.html" class="nav-link">Corporate Solutions</a></li>
+        <li><a href="/pages/en/application.html" class="nav-link">Registration Form</a></li>
         <li><a href="/en/articles" class="nav-link">Articles</a></li>
         <li><a href="/pages/en/contact.html" class="nav-link">Contact</a></li>
         <li><a href="/pages/en/verify.html" class="nav-link">Verify Certificate</a></li>
@@ -75,6 +77,7 @@
       <li><a href="/pages/en/about.html">About</a></li>
       <li><a href="/pages/en/programs.html">Programs & Services</a></li>
       <li><a href="/pages/en/corporate.html">Corporate Solutions</a></li>
+      <li><a href="/pages/en/application.html">Registration Form</a></li>
       <li><a href="/en/articles">Articles</a></li>
       <li><a href="/pages/en/contact.html">Contact</a></li>
       <li><a href="/pages/en/verify.html">Verify Certificate</a></li>
@@ -251,6 +254,17 @@
     </div>
   </section>
 
+  <section class="band band--tint" id="register">
+    <div class="container">
+      <div class="section-header" style="text-align: center; margin-bottom: 35px">
+        <div class="section-badge">Register now</div>
+        <h2 class="section-title">Start your journey with Nibras</h2>
+        <p class="section-subtitle">Fill in the form right here, and we will contact you as soon as possible.</p>
+      </div>
+      <div data-application-form style="min-height: 560px"></div>
+    </div>
+  </section>
+
   <section class="band band--center final-call">
     <div class="container">
       <h2>Your Next Level Starts Here</h2>
@@ -292,6 +306,7 @@
               <li><a href="/pages/en/about.html">About</a></li>
               <li><a href="/pages/en/programs.html">Programs & Services</a></li>
               <li><a href="/pages/en/corporate.html">Corporate Solutions</a></li>
+              <li><a href="/pages/en/application.html">Registration Form</a></li>
               <li><a href="/pages/en/contact.html">Contact</a></li>
             </ul>
           </div>
@@ -334,7 +349,9 @@
   <script src="/assets/js/site-content.js?v=20261116"></script>
 
   <script src="/assets/js/specialties.js?v=20261101"></script>
-  <script src="/assets/js/script.js?v=20261215a"></script>
+  <script src="/assets/js/input-rules.js?v=20261121"></script>
+  <script src="/assets/js/script.js?v=20261223b"></script>
   <script>document.addEventListener("DOMContentLoaded", () => window.NibrasArticles && window.NibrasArticles.list(document.getElementById("homeArticles"), { limit: 6, section: document.getElementById("articles") }));</script>
+  <script src="/assets/js/application-form.js?v=20261223b"></script>
 </body>
 </html>

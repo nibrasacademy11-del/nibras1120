@@ -21,7 +21,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=El+Messiri:wght@500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261217c" />
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261223b" />
+  <link rel="stylesheet" href="/assets/css/application.css?v=20261223b" />
 </head>
 <body>
 
@@ -34,7 +35,7 @@
     <div id="cartItems" class="cart-items"></div>
     <div class="cart-footer">
       <div class="cart-total"><span>الإجمالي:</span><strong id="cartTotal">0.00 US$</strong></div>
-      <a href="/pages/ar/checkout.html" class="btn-primary">إرسال طلب التسجيل <i class="fab fa-whatsapp"></i></a>
+      <a href="/pages/ar/checkout.html" class="btn-primary">إتمام الدفع <i class="fas fa-credit-card" aria-hidden="true"></i></a>
     </div>
   </div>
   <div id="cartOverlay" class="cart-overlay" onclick="toggleCart(event)"></div>
@@ -55,6 +56,7 @@
         <li><a href="/pages/ar/about.html" class="nav-link">عن نبراس</a></li>
         <li><a href="/pages/ar/programs.html" class="nav-link">البرامج والخدمات</a></li>
         <li><a href="/pages/ar/corporate.html" class="nav-link">حلول الشركات</a></li>
+        <li><a href="/pages/ar/application.html" class="nav-link">استمارة التسجيل</a></li>
         <li><a href="/articles" class="nav-link">المقالات</a></li>
         <li><a href="/pages/ar/contact.html" class="nav-link">تواصل معنا</a></li>
         <li><a href="/pages/ar/verify.html" class="nav-link">التحقق من الشهادات</a></li>
@@ -75,6 +77,7 @@
       <li><a href="/pages/ar/about.html">عن نبراس</a></li>
       <li><a href="/pages/ar/programs.html">البرامج والخدمات</a></li>
       <li><a href="/pages/ar/corporate.html">حلول الشركات</a></li>
+      <li><a href="/pages/ar/application.html">استمارة التسجيل</a></li>
       <li><a href="/articles">المقالات</a></li>
       <li><a href="/pages/ar/contact.html">تواصل معنا</a></li>
       <li><a href="/pages/ar/verify.html">التحقق من الشهادات</a></li>
@@ -251,6 +254,17 @@
     </div>
   </section>
 
+  <section class="band band--tint" id="register">
+    <div class="container">
+      <div class="section-header" style="text-align: center; margin-bottom: 35px">
+        <div class="section-badge">سجّل الآن</div>
+        <h2 class="section-title">ابدأ رحلتك مع نبراس</h2>
+        <p class="section-subtitle">املأ الاستمارة وأنت هنا، وسنتواصل معك في أقرب وقت.</p>
+      </div>
+      <div data-application-form style="min-height: 560px"></div>
+    </div>
+  </section>
+
   <section class="band band--center final-call">
     <div class="container">
       <h2>مستواك القادم يبدأ من هنا</h2>
@@ -292,6 +306,7 @@
               <li><a href="/pages/ar/about.html">عن نبراس</a></li>
               <li><a href="/pages/ar/programs.html">البرامج والخدمات</a></li>
               <li><a href="/pages/ar/corporate.html">حلول الشركات</a></li>
+              <li><a href="/pages/ar/application.html">استمارة التسجيل</a></li>
               <li><a href="/pages/ar/contact.html">تواصل معنا</a></li>
             </ul>
           </div>
@@ -331,10 +346,12 @@
   <button class="scroll-top" id="scrollTop" aria-label="العودة للأعلى"><i class="fas fa-arrow-up"></i></button>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="/assets/js/site-content.js?v=20261130"></script>
+  <script src="/assets/js/site-content.js?v=20261223b"></script>
 
   <script src="/assets/js/specialties.js?v=20261101"></script>
-  <script src="/assets/js/script.js?v=20261215a"></script>
+  <script src="/assets/js/input-rules.js?v=20261121"></script>
+  <script src="/assets/js/script.js?v=20261223b"></script>
   <script>document.addEventListener("DOMContentLoaded", () => window.NibrasArticles && window.NibrasArticles.list(document.getElementById("homeArticles"), { limit: 6, section: document.getElementById("articles") }));</script>
+  <script src="/assets/js/application-form.js?v=20261223b"></script>
 </body>
 </html>

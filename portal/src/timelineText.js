@@ -4,7 +4,7 @@
 
 const FIELDS = {
   nameAr: 'الاسم بالعربي', nameEn: 'الاسم بالإنجليزي', source: 'المصدر', sourceDetail: 'تفاصيل المصدر', status: 'الحالة', lostReason: 'سبب الفقد', segment: 'التصنيف', tags: 'العلامات',
-  phone: 'الموبايل', phone2: 'رقم تاني', whatsapp: 'واتساب', email: 'الإيميل', address: 'العنوان', city: 'المدينة', country: 'الدولة',
+  phone: 'الموبايل', phone2: 'رقم تاني', whatsapp: 'واتساب', email: 'الإيميل', address: 'العنوان', job: 'الوظيفة', city: 'المدينة', country: 'الدولة',
   nationality: 'الجنسية', birthDate: 'تاريخ الميلاد', gender: 'النوع', nationalId: 'رقم الهوية', nationalIdLast4: 'رقم الهوية', passport: 'رقم الجواز', passportLast4: 'رقم الجواز',
   owner: 'الموظف المسؤول', team: 'الفريق', cohort: 'المجموعة', notes: 'الملاحظات', enrolledAt: 'تاريخ التسجيل', reason: 'السبب', registeredAt: 'تاريخ التسجيل', wording: 'الصياغة', recipientName: 'الاسم', names: 'الاسم',
   recipient_name: 'الاسم', program_name: 'البرنامج', issue_date: 'تاريخ الإصدار', hours: 'الساعات', grade: 'التقدير'
@@ -13,8 +13,11 @@ const WORDS = {
   open: 'مفتوحة', in_progress: 'قيد التنفيذ', resolved: 'اتحلت', closed: 'مقفولة', done: 'تمت', cancelled: 'ملغية', approved: 'اتوافق عليه', rejected: 'اترفض', pending: 'مستني', revoked: 'اتسحبت', expired: 'انتهت',
   Valid: 'سارية', Suspended: 'موقوفة', Revoked: 'ملغية', Replaced: 'اتبدلت', printed: 'اتطبعت', ready: 'جاهزة للاستلام', shipped: 'اتشحنت', delivered: 'اتسلمت',
   discount: 'خصم', refund: 'استرداد', void_payment: 'إلغاء دفعة', void_expense: 'إلغاء مصروف', program: 'البرنامج', lecture: 'المحاضرة', service: 'الخدمة', complaint: 'الشكوى', message: 'رسالة',
-  account: 'حساب جديد', enrollment_request: 'طلب تسجيل', contact_form: 'رسالة تواصل'
+  account: 'حساب جديد', enrollment_request: 'طلب تسجيل', contact_form: 'رسالة تواصل', application_form: 'استمارة تسجيل'
 };
+
+// Where a file came from, written by the system (application_form…); what people typed stays as it is
+export const sourceText = (v, lang) => (!Object.hasOwn(WORDS, v) ? v : lang === 'en' ? v.replace(/_/g, ' ') : WORDS[v]);
 
 export function timelineText(summary, type, say) {
   const s = String(summary || '');
@@ -43,6 +46,7 @@ export function timelineText(summary, type, say) {
     [/^WhatsApp: (.+)$/s, (x) => `واتساب: ${word(x)}`],
     [/^Email from (\S+): (.+)$/s, (a, x) => `إيميل من ${a}: ${x}`],
     [/^Website enrollment request: (.*)$/s, (x) => `طلب تسجيل من الموقع: ${x}`],
+    [/^Website registration form: (.*)$/s, (x) => `استمارة تسجيل من الموقع: ${x}`],
     [/^Website message: (.*)$/s, (x) => `رسالة من الموقع: ${x}`],
     [/^Payment reminder \((\w+)\)$/, (c) => `تذكير بالدفع (${word(c, 'channel')})`],
     [/^(\w+)(?: · (\w+))?: (.*)$/s, (c, o, x) => (say('channel', c) === c ? null : `${say('channel', c)}${o ? ` · ${word(o, 'outcome')}` : ''}: ${x}`), 'communication'],

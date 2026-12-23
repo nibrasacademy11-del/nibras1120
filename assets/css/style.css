@@ -708,7 +708,28 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); widt
   .floating-cart { display: grid; }
   .nav-cart { display: none; }
 }
-@media (min-width: 1181px) {
+/* Eight menu items (23 Dec 2026): a wider bar on wide screens, tighter items on laptops */
+@media (min-width: 1180.02px) {
+  .nav-container { max-width: 1480px; width: 100%; gap: 14px; }
+  .nav-link { padding-inline: 10px; }
+}
+@media (min-width: 1180.02px) and (max-width: 1480px) {
+  .nav-container { gap: 8px; padding-inline: 16px; }
+  .nav-links { gap: 0; }
+  .nav-link { padding-inline: 7px; font-size: .9rem; }
+  .nav-actions { gap: 2px; }
+  .nav-actions .nav-btn { padding-inline: 14px; font-size: .9rem; }
+  .nav-actions .nav-user { padding: 3px; gap: 0; }
+  .nav-actions .nav-user__name { display: none; }
+}
+@media (min-width: 1180.02px) and (max-width: 1300px) {
+  .nav-logo { gap: 8px; }
+  .nav-logo img { width: 46px; height: 46px; }
+  .nav-logo span { font-size: 1rem; }
+  .nav-link { padding-inline: 6px; font-size: .86rem; }
+  .lang-switch-btn { padding-inline: 8px; font-size: .86rem; }
+}
+@media (min-width: 1180.02px) {
   .mobile-menu, .mobile-overlay { display: none; }
 }
 @media (max-width: 960px) {

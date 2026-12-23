@@ -29,6 +29,9 @@ export default function ReferralCard({ compact = false }) {
         {(d) => (
           <>
             <p className="muted"><small>{t('ref_hint')}</small></p>
+            <strong>{t('ref_form')}</strong>
+            <p className="muted"><small>{t('ref_formHint')}</small></p>
+            <CopyLink url={d.formUrl} />
             <small className="muted">{t('ref_site')}</small>
             <CopyLink url={d.url} />
             <small className="muted">{t('ref_register')}</small>

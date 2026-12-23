@@ -8,6 +8,7 @@ const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$
 const clean = (value, maxLength) => (typeof value === 'string' ? value.trim().slice(0, maxLength) : '');
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ENROLLMENT_TYPE = 'طلب تسجيل';
+const APPLICATION_TYPE = 'استمارة تسجيل';
 const STATUSES = ['New', 'In Progress', 'Replied', 'Closed'];
 // Each program carries its own currency (US$, SAR, EGP...): the order shows each price in it
 const currencyOf = (c) => { const v = String(c || 'USD').trim().toUpperCase(); return v === 'US$' || v === '$' ? 'USD' : v; };
@@ -85,6 +86,58 @@ exports.createInquiry = async (req, res) => {
     }
 };
 
+// The registration form (23 Dec 2026): the general one on the website, and every employee's own
+// (/r/<code>/form). It opens a customer file with the whole of what was written, or joins the file
+// with the same mobile and fills only what is empty there.
+exports.createApplication = async (req, res) => {
+    const body = req.body || {};
+    const isEN = body.lang === 'en';
+    const say = (ar, en) => (isEN ? en : ar);
+    const done = () => res.status(201).json({ message: say('تم تلقي طلبك، وسيتم التواصل معك في أقرب وقت من خدمة العملاء.', 'We have received your request. Customer service will contact you as soon as possible.') });
+    try {
+        if (clean(body.website, 200)) return done();   // a box people never see: only robots fill it
+        const rules = require('../assets/js/input-rules');
+        const f = {};
+        for (const [key, label] of [['nameAr', ['الاسم بالعربي', 'the name in Arabic']], ['nameEn', ['الاسم بالإنجليزي', 'the name in English']], ['email', ['البريد الإلكتروني', 'the email']], ['phone', ['رقم الجوال', 'the mobile number']]]) {
+            const r = rules.check(key, clean(body[key], key === 'phone' ? 30 : 160));
+            if (!r.value) return res.status(400).json({ message: say(`اكتب ${label[0]}.`, `Write ${label[1]}.`), field: key });
+            if (!r.ok) return res.status(400).json({ message: say(r.message.ar, r.message.en), field: key });
+            f[key] = r.value;
+        }
+        for (const key of ['nameAr', 'nameEn']) {
+            if (f[key].split(' ').length < 3) return res.status(400).json({ message: say('اكتب الاسم كاملاً كما في جواز السفر.', 'Write the full name as in the passport.'), field: key });
+        }
+        for (const [key, max, ar, en] of [['nationality', 80, 'الجنسية', 'the nationality'], ['job', 120, 'الوظيفة', 'the job'], ['address', 400, 'العنوان', 'the address']]) {
+            f[key] = clean(body[key], max);
+            if (!f[key]) return res.status(400).json({ message: say(`اكتب ${ar}.`, `Write ${en}.`), field: key });
+        }
+        // The program by its id, so its name comes from the database; or "not decided yet"
+        let course = null;
+        if (body.courseId !== 'undecided') {
+            course = mongoose.Types.ObjectId.isValid(String(body.courseId || '')) ? await Course.findOne({ _id: String(body.courseId), status: { $ne: 'hidden' } }) : null;
+            if (!course) return res.status(400).json({ message: say('اختر التخصص.', 'Choose the program.'), field: 'courseId' });
+        }
+        const program = course ? course.titleAr : 'لم يحدد التخصص بعد';
+        const message = [
+            `الاسم بالعربي: ${f.nameAr}`, `الاسم بالإنجليزي: ${f.nameEn}`, `البريد الإلكتروني: ${f.email}`, `التخصص: ${program}`,
+            `رقم الجوال: ${f.phone}`, `الجنسية: ${f.nationality}`, `الوظيفة: ${f.job}`, `العنوان: ${f.address}`
+        ].join('\n');
+        const inquiry = await Inquiry.create({
+            name: f.nameAr, email: f.email, phone: f.phone,
+            inquiryType: APPLICATION_TYPE, programOrService: program.slice(0, 200), subject: program.slice(0, 200), message,
+            application: { nameEn: f.nameEn, nationality: f.nationality, job: f.job, address: f.address, course: course ? course._id : null },
+            status: 'New'
+        });
+        const filed = await intake.safely(() => intake.ingestInquiry(inquiry), 'application');
+        if (filed && filed.customer) await intake.safely(() => require('../lib/referral').apply(req, filed.customer, { code: clean(body.ref, 16) }), 'referral');
+        await notifyAdmin(inquiry);
+        done();
+    } catch (error) {
+        console.error('Application form error:', error);
+        res.status(500).json({ message: say('تعذر حفظ بياناتك. يرجى المحاولة مرة أخرى.', 'Could not save your details. Please try again.') });
+    }
+};
+
 // Checkout sends program ids only. Titles, prices and the total come from the database,
 // so an edited cart in the browser cannot change what the order says.
 exports.createEnrollment = async (req, res) => {
@@ -124,9 +177,11 @@ exports.createEnrollment = async (req, res) => {
         const total = totals.length === 1 ? totals[0].amount : 0;
         const totalText = totals.map((x) => money(x.amount, x.currency)).join(' + ');
         const lines = items.map((item, i) => `${i + 1}- ${item.title} (${money(item.finalPrice, item.currency)})`).join('\n');
-        const message = isEN
+        const paymentMethod = req.body.paymentMethod === 'bank' ? 'bank' : 'service';
+        const payLine = paymentMethod === 'bank' ? (isEN ? '\n\n*Payment:* bank transfer' : '\n\n*طريقة الدفع:* تحويل بنكي') : '';
+        const message = (isEN
             ? `New enrollment request:\n\n*Trainee details:*\n- Name: ${contact.name}\n- Email: ${contact.email || '-'}\n- Phone: ${contact.phone}\n- Country: ${contact.country || '-'}\n\n*Selected programs:*\n${lines}\n\n*Total: ${totalText}*`
-            : `طلب اشتراك جديد من الأكاديمية:\n\n*بيانات المتدرب:*\n- الاسم: ${contact.name}\n- البريد: ${contact.email || '-'}\n- الهاتف: ${contact.phone}\n- الدولة: ${contact.country || '-'}\n\n*البرامج المختارة:*\n${lines}\n\n*الإجمالي الكلي: ${totalText}*`;
+            : `طلب اشتراك جديد من الأكاديمية:\n\n*بيانات المتدرب:*\n- الاسم: ${contact.name}\n- البريد: ${contact.email || '-'}\n- الهاتف: ${contact.phone}\n- الدولة: ${contact.country || '-'}\n\n*البرامج المختارة:*\n${lines}\n\n*الإجمالي الكلي: ${totalText}*`) + payLine;
 
         const inquiry = await Inquiry.create({
             ...contact,
@@ -137,6 +192,7 @@ exports.createEnrollment = async (req, res) => {
             items,
             total,
             totals,
+            paymentMethod,
             status: 'New'
         });
         await notifyAdmin(inquiry);
@@ -156,8 +212,8 @@ exports.getAllInquiries = async (req, res) => {
         const { status, type, search } = req.query;
         const query = {};
         if (STATUSES.includes(status)) query.status = status;
-        if (type === 'enrollment') query.inquiryType = ENROLLMENT_TYPE;
-        if (type === 'message') query.inquiryType = { $ne: ENROLLMENT_TYPE };
+        if (type === 'enrollment') query.inquiryType = { $in: [ENROLLMENT_TYPE, APPLICATION_TYPE] };
+        if (type === 'message') query.inquiryType = { $nin: [ENROLLMENT_TYPE, APPLICATION_TYPE] };
         if (search) {
             const regex = new RegExp(escapeRegex(String(search).trim()), 'i');
             query.$or = [{ name: regex }, { phone: regex }, { email: regex }, { message: regex }];

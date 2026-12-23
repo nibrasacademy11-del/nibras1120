@@ -26,6 +26,7 @@ function whatsappLink(text) {
 // from every WhatsApp button on the site, when they have set one (9 Dec 2026). Otherwise the academy's.
 const ACADEMY_WHATSAPP = NIBRAS_CONTACT.whatsapp;
 function swapWhatsapp(a) {
+    if (a.hasAttribute('data-service')) return;   // customer service itself (the bank transfer receipt)
     const href = a.getAttribute('href') || '';
     if (href.includes(`wa.me/${ACADEMY_WHATSAPP}`) && NIBRAS_CONTACT.whatsapp !== ACADEMY_WHATSAPP) {
         a.setAttribute('href', href.replace(`wa.me/${ACADEMY_WHATSAPP}`, `wa.me/${NIBRAS_CONTACT.whatsapp}`));
@@ -827,7 +828,7 @@ function renderCart() {
     const isEN = document.documentElement.lang === 'en';
     cartItemsEls.forEach((el) => {
         if (!cart.length) {
-            el.innerHTML = `<p class="cart-empty">${isEN ? 'Your cart is empty.' : 'السلة فارغة.'}</p>`;
+            el.innerHTML = `<p class="cart-empty">${isEN ? 'Choose your program and pay the way that suits you.' : 'اختر برنامجك وادفع بالطريقة التي تناسبك.'}</p>`;
             return;
         }
 
@@ -1316,14 +1317,71 @@ async function initCheckout(isEN) {
 
     function render(cart) {
         totalEl.textContent = formatTotals(cart);
-        button.disabled = !cart.length;
-        list.innerHTML = cart.length
-            ? cart.map((item) => `
+        list.innerHTML = cart.map((item) => `
                 <div class="order-summary-item">
                     <strong>${esc(item.name)}</strong>
                     <span>${esc(formatPrice(item.price, item.currency))}</span>
-                </div>`).join('')
-            : `<p class="cart-empty">${isEN ? 'Your cart is empty. Please add a program first.' : 'السلة فارغة. يرجى إضافة برنامج أولاً.'}</p>`;
+                    ${sent ? '' : `<button type="button" class="cart-remove" data-remove="${esc(item.id)}" aria-label="${isEN ? 'Remove' : 'حذف'}">×</button>`}
+                </div>`).join('');
+        if (!cart.length) showPicker();
+    }
+    let sent = false;
+
+    // Nothing chosen yet: the program is picked right here, so nobody meets an empty cart
+    let programs = null;
+    async function showPicker() {
+        list.innerHTML = `<label class="checkout-pick" for="chkProgram">${isEN ? 'Choose your program' : 'اختر برنامجك'}</label>
+            <select id="chkProgram"><option value="">${isEN ? 'Loading…' : 'جاري التحميل…'}</option></select>`;
+        const select = document.getElementById('chkProgram');
+        try { programs = programs || (await apiFetch('/api/courses?status=available&limit=300')).courses || []; } catch (e) { programs = null; }
+        const groups = isEN ? { master: 'Master\'s', phd: 'Doctorate', diploma: 'Diplomas', course: 'Courses' } : { master: 'الماجستير', phd: 'الدكتوراه', diploma: 'الدبلومات', course: 'الدورات' };
+        select.innerHTML = `<option value="">${isEN ? 'Choose the program' : 'اختر البرنامج'}</option>` + Object.keys(groups).map((type) => {
+            const some = (programs || []).filter((c) => c.type === type);
+            return some.length ? `<optgroup label="${groups[type]}">${some.map((c) => `<option value="${esc(c._id)}">${esc((isEN && c.titleEn) || c.titleAr)}</option>`).join('')}</optgroup>` : '';
+        }).join('');
+        select.addEventListener('change', () => {
+            const c = (programs || []).find((x) => x._id === select.value);
+            if (!c) return;
+            saveCart([{ id: c._id, name: (isEN && c.titleEn) || c.titleAr, price: Number(c.finalPrice ?? c.price) || 0, currency: currencyCode(c.currency), qty: 1 }]);
+            updateCartBadge();
+            render(getCart());
+        });
+    }
+    list.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-remove]');
+        if (!b) return;
+        window.removeFromCart(b.dataset.remove);
+        render(getCart());
+    });
+
+    // The way to pay: the button says where it leads. The online gateways join this list later
+    const buttonText = {
+        bank: button.innerHTML,
+        service: isEN ? 'Confirm & pay with customer service <i class="fab fa-whatsapp" aria-hidden="true"></i>' : 'تأكيد الطلب والدفع مع خدمة العملاء <i class="fab fa-whatsapp" aria-hidden="true"></i>'
+    };
+    const method = () => (form.querySelector('input[name="paymentMethod"]:checked') || {}).value || 'bank';
+    form.querySelectorAll('input[name="paymentMethod"]').forEach((r) => r.addEventListener('change', () => { button.innerHTML = buttonText[method()]; }));
+
+    // The order is saved, and the chosen way to pay takes the form's place. The other way stays one
+    // press away, without sending the order again; the program stays in the cart.
+    function showPay(data, way) {
+        sent = true;
+        render(getCart());
+        const box = form.closest('.checkout-box');
+        const layout = form.closest('.checkout-container');
+        box.innerHTML = `<h3><i class="fas fa-circle-check"></i> ${isEN ? 'We have received your request' : 'تم تلقي طلبك'}</h3>
+            <div data-way="bank"><p>${isEN ? 'Transfer the amount to either account, then send the receipt to customer service to confirm your registration.' : 'حوّل المبلغ على أي حساب من الحسابين، ثم أرسل الإيصال إلى خدمة العملاء لتأكيد تسجيلك.'}</p><div class="checkout-bank"></div>
+                <p class="checkout-other"><button type="button" data-to="service">${isEN ? 'Pay with customer service instead' : 'أو أكمل الدفع مع خدمة العملاء'}</button></p></div>
+            <div data-way="service" class="checkout-service"><p>${isEN ? 'Your order details are ready in the message. Send it, and our team completes the payment with you.' : 'تفاصيل طلبك جاهزة في الرسالة. أرسلها، وسيكمل معك فريقنا الدفع.'}</p>
+                <a class="btn-primary" data-service href="${esc(whatsappLink(data.whatsappText))}" target="_blank" rel="noopener">${isEN ? 'Complete the payment on WhatsApp' : 'إكمال الدفع عبر واتساب'} <i class="fab fa-whatsapp" aria-hidden="true"></i></a>
+                <p class="checkout-other"><button type="button" data-to="bank">${isEN ? 'Pay by bank transfer instead' : 'أو ادفع بالتحويل البنكي'}</button></p></div>`;
+        const show = (w) => box.querySelectorAll('[data-way]').forEach((x) => { x.hidden = x.dataset.way !== w; });
+        box.querySelectorAll('[data-to]').forEach((b) => b.addEventListener('click', () => show(b.dataset.to)));
+        show(way);
+        const intro = isEN ? 'Hello, this is my bank transfer receipt.' : 'السلام عليكم، هذا إيصال التحويل البنكي.';
+        window.NibrasBank.render(box.querySelector('.checkout-bank'), { receiptText: `${intro}\n\n${data.whatsappText}` });
+        layout.classList.add('is-sent');
+        window.scrollTo({ top: window.scrollY + layout.getBoundingClientRect().top - 110, behavior: 'smooth' });
     }
 
     render(getCart());
@@ -1331,9 +1389,11 @@ async function initCheckout(isEN) {
 
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (!getCart().length) { const s = document.getElementById('chkProgram'); showToast(isEN ? 'Choose your program first.' : 'اختر برنامجك أولاً.', true); if (s) s.focus(); return; }
         if (!checkRules(form)) return;
         const value = (id) => document.getElementById(id).value.trim();
         const original = button.innerHTML;
+        const paymentMethod = method();
         button.disabled = true;
         button.innerHTML = `<i class="fas fa-spinner fa-spin"></i> ${isEN ? 'Sending...' : 'جاري الإرسال...'}`;
         try {
@@ -1346,17 +1406,16 @@ async function initCheckout(isEN) {
                     phone: value('chkPhone'),
                     country: value('chkCountry'),
                     courseIds: getCart().map((item) => item.id),
+                    paymentMethod,
                     lang: isEN ? 'en' : 'ar'
                 })
             });
-            saveCart([]);
-            updateCartBadge();
-            window.location.href = whatsappLink(data.whatsappText);
+            showPay(data, paymentMethod);
         } catch (err) {
             showToast(err.message, true);
             // The cart held programs that closed in the meantime: show what is left
             if (err.status === 409) render(await refreshCart());
-            button.disabled = !getCart().length;
+            button.disabled = false;
             button.innerHTML = original;
         }
     });

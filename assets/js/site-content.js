@@ -17,7 +17,7 @@
         { key: 'corporate', ar: 'حلول الشركات', en: 'Corporate Solutions' },
         { key: 'contact', ar: 'تواصل معنا', en: 'Contact' },
         { key: 'verify', ar: 'التحقق من الشهادات', en: 'Verify Certificate' },
-        { key: 'checkout', ar: 'طلب التسجيل', en: 'Enrollment Request' },
+        { key: 'checkout', ar: 'إتمام الدفع', en: 'Payment' },
         { key: 'privacy', ar: 'سياسة الخصوصية', en: 'Privacy Policy' },
         { key: 'terms', ar: 'الشروط والأحكام', en: 'Terms & Conditions' },
         { key: 'refund', ar: 'سياسة الاسترداد', en: 'Refund Policy' },

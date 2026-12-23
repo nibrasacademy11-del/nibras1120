@@ -43,7 +43,8 @@ const customerSchema = new mongoose.Schema({
         whatsapp: { type: String, default: '', maxlength: 30 },
         email: { type: String, default: '', lowercase: true, trim: true, maxlength: 200, index: true },
         address: { type: String, default: '', maxlength: 400 },
-        city: { type: String, default: '', maxlength: 80 }
+        city: { type: String, default: '', maxlength: 80 },
+        job: { type: String, default: '', maxlength: 120 }
     },
     country: { type: String, default: '', maxlength: 80, index: true },
 

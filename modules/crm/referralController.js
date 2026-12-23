@@ -14,6 +14,8 @@ exports.mine = async (req, res) => {
     res.json({
         code,
         url: `${site}/r/${code}`,
+        // the employee's own registration form, on the website
+        formUrl: `${site}/r/${code}/form`,
         // a link that opens the sign-up page directly
         registerUrl: `${site}/r/${code}/register`,
         total,

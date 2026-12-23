@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261217c" />
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261223b" />
 </head>
 <body>
 
@@ -30,7 +30,7 @@
     <div id="cartItems" class="cart-items"></div>
     <div class="cart-footer">
       <div class="cart-total"><span>Total:</span><strong id="cartTotal">0.00 US$</strong></div>
-      <a href="/pages/en/checkout.html" class="btn-primary">Send Enrollment Request <i class="fab fa-whatsapp"></i></a>
+      <a href="/pages/en/checkout.html" class="btn-primary">Proceed to Payment <i class="fas fa-credit-card" aria-hidden="true"></i></a>
     </div>
   </div>
   <div id="cartOverlay" class="cart-overlay" onclick="toggleCart(event)"></div>
@@ -51,6 +51,7 @@
         <li><a href="/pages/en/about.html" class="nav-link">About</a></li>
         <li><a href="/pages/en/programs.html" class="nav-link">Programs & Services</a></li>
         <li><a href="/pages/en/corporate.html" class="nav-link">Corporate Solutions</a></li>
+        <li><a href="/pages/en/application.html" class="nav-link">Registration Form</a></li>
         <li><a href="/en/articles" class="nav-link">Articles</a></li>
         <li><a href="/pages/en/contact.html" class="nav-link">Contact</a></li>
         <li><a href="/pages/en/verify.html" class="nav-link">Verify Certificate</a></li>
@@ -71,6 +72,7 @@
       <li><a href="/pages/en/about.html">About</a></li>
       <li><a href="/pages/en/programs.html">Programs & Services</a></li>
       <li><a href="/pages/en/corporate.html">Corporate Solutions</a></li>
+      <li><a href="/pages/en/application.html">Registration Form</a></li>
       <li><a href="/en/articles">Articles</a></li>
       <li><a href="/pages/en/contact.html">Contact</a></li>
       <li><a href="/pages/en/verify.html">Verify Certificate</a></li>
@@ -87,16 +89,28 @@
 <section class="programs-section band band--tint">
 <div class="container" style="max-width: 800px">
 <div class="panel">
-<h3 style="margin-bottom: 15px">1. Acceptance of the terms</h3>
-<p style="margin-bottom: 25px">By using the Nibras Site and Services, you expressly agree to be bound by all of the Terms &amp; Conditions stated here. If you do not agree to any of these terms, please do not use the Site.</p>
-<h3 style="margin-bottom: 15px">2. Intellectual property rights</h3>
-<p style="margin-bottom: 25px">All training content, videos, written materials, and logos on the platform are the exclusive intellectual property of Nebraska Academy. Copying, distributing or using it for commercial purposes without prior written permission is strictly prohibited.</p>
-<h3 style="margin-bottom: 15px">3. Prohibited behaviours</h3>
-<p style="margin-bottom: 25px">It is prohibited to use the platform for any illegal purposes, attempt to hack systems, or share your account with other people. The Academy reserves the right to cancel the account of any user who violates these rules without notice.</p>
-<h3 style="margin-bottom: 15px">4. Amendments to the Terms</h3>
-<p style="margin-bottom: 25px">The Academy reserves the right to modify these terms at any time. Users will be notified of material changes, and your continued use of the Platform will be deemed acceptance of those modifications.</p>
-<p style="margin-top: 40px">Last updated: April 2026</p>
-</div>
+        <h3 style="margin-bottom: 15px">1. Acceptance of the terms</h3>
+        <p style="margin-bottom: 25px">By using the Nibras Site and Services, you expressly agree to be bound by all of the Terms &amp; Conditions stated here. If you do not agree to any of these terms, please do not use the Site.</p>
+
+        <h3 style="margin-bottom: 15px">2. Intellectual property rights</h3>
+        <p style="margin-bottom: 25px">All training content, videos, written materials, and logos on the platform are the exclusive intellectual property of Nibras Academy. Copying, distributing or using it for commercial purposes without prior written permission is strictly prohibited.</p>
+
+        <h3 style="margin-bottom: 15px">3. Prohibited behaviours</h3>
+        <p style="margin-bottom: 25px">It is prohibited to use the platform for any illegal purposes, attempt to hack systems, or share your account with other people. The Academy reserves the right to cancel the account of any user who violates these rules without notice.</p>
+
+        <h3 style="margin-bottom: 15px">4. Conduct in lectures</h3>
+        <p style="margin-bottom: 25px">Customers must respect the lecturer and the other participants. If a customer causes disruption or trouble, or obstructs a lecture, the academy may, after reviewing what happened, remove them permanently. Permanent removal means:<br/>
+        - They cannot enter any further lectures.<br/>
+        - No fees they have paid are refunded.<br/>
+        - No certificates are issued to them.</p>
+
+        <h3 style="margin-bottom: 15px">5. Fees and refunds</h3>
+        <p style="margin-bottom: 25px">The first payment is non-refundable. Once a statement is issued and the customer's file is opened, 50% of the total program fees becomes non-refundable. After all the study material is received and more than 50% of the lectures are passed, no fees are refunded. See the <a href="/pages/en/refund.html" style="text-decoration: underline; color: var(--primary)">Refund Policy</a>.</p>
+
+        <h3 style="margin-bottom: 15px">6. Amendments to the Terms</h3>
+        <p style="margin-bottom: 25px">The Academy reserves the right to modify these terms at any time. Users will be notified of material changes, and your continued use of the Platform will be deemed acceptance of those modifications.</p>
+        <p style="margin-top: 40px">Last updated: December 2026</p>
+      </div>
 </div>
 </section>
 
@@ -126,6 +140,7 @@
               <li><a href="/pages/en/about.html">About</a></li>
               <li><a href="/pages/en/programs.html">Programs & Services</a></li>
               <li><a href="/pages/en/corporate.html">Corporate Solutions</a></li>
+              <li><a href="/pages/en/application.html">Registration Form</a></li>
               <li><a href="/pages/en/contact.html">Contact</a></li>
             </ul>
           </div>
@@ -165,9 +180,9 @@
   <button class="scroll-top" id="scrollTop" aria-label="Back to top"><i class="fas fa-arrow-up"></i></button>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="/assets/js/site-content.js?v=20261130"></script>
+  <script src="/assets/js/site-content.js?v=20261223b"></script>
 
   <script src="/assets/js/specialties.js?v=20261101"></script>
-  <script src="/assets/js/script.js?v=20261215a"></script>
+  <script src="/assets/js/script.js?v=20261223b"></script>
 </body>
 </html>

@@ -14,6 +14,7 @@ const inquiryLimiter = rateLimit({
 
 router.post('/', inquiryLimiter, inquiryController.createInquiry);
 router.post('/enrollment', inquiryLimiter, inquiryController.createEnrollment);
+router.post('/application', inquiryLimiter, inquiryController.createApplication);
 
 // Admin only
 router.get('/', ...cms, inquiryController.getAllInquiries);

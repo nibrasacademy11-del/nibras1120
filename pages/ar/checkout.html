@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>طلب التسجيل | أكاديمية نبراس</title>
+  <title>إتمام الدفع | أكاديمية نبراس</title>
   <meta name="description" content="إتمام الدفع | أكاديمية نبراس" />
   <meta name="theme-color" content="#5a020e" />
   <link rel="canonical" href="https://www.nibras-ac.com/pages/ar/checkout.html" />
@@ -18,7 +18,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=El+Messiri:wght@500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261217c" />
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261223b" />
+  <link rel="stylesheet" href="/assets/css/application.css?v=20261223b" />
 </head>
 <body>
 
@@ -31,7 +32,7 @@
     <div id="cartItems" class="cart-items"></div>
     <div class="cart-footer">
       <div class="cart-total"><span>الإجمالي:</span><strong id="cartTotal">0.00 US$</strong></div>
-      <a href="/pages/ar/checkout.html" class="btn-primary">إرسال طلب التسجيل <i class="fab fa-whatsapp"></i></a>
+      <a href="/pages/ar/checkout.html" class="btn-primary">إتمام الدفع <i class="fas fa-credit-card" aria-hidden="true"></i></a>
     </div>
   </div>
   <div id="cartOverlay" class="cart-overlay" onclick="toggleCart(event)"></div>
@@ -52,6 +53,7 @@
         <li><a href="/pages/ar/about.html" class="nav-link">عن نبراس</a></li>
         <li><a href="/pages/ar/programs.html" class="nav-link">البرامج والخدمات</a></li>
         <li><a href="/pages/ar/corporate.html" class="nav-link">حلول الشركات</a></li>
+        <li><a href="/pages/ar/application.html" class="nav-link">استمارة التسجيل</a></li>
         <li><a href="/articles" class="nav-link">المقالات</a></li>
         <li><a href="/pages/ar/contact.html" class="nav-link">تواصل معنا</a></li>
         <li><a href="/pages/ar/verify.html" class="nav-link">التحقق من الشهادات</a></li>
@@ -72,6 +74,7 @@
       <li><a href="/pages/ar/about.html">عن نبراس</a></li>
       <li><a href="/pages/ar/programs.html">البرامج والخدمات</a></li>
       <li><a href="/pages/ar/corporate.html">حلول الشركات</a></li>
+      <li><a href="/pages/ar/application.html">استمارة التسجيل</a></li>
       <li><a href="/articles">المقالات</a></li>
       <li><a href="/pages/ar/contact.html">تواصل معنا</a></li>
       <li><a href="/pages/ar/verify.html">التحقق من الشهادات</a></li>
@@ -81,8 +84,8 @@
 
   <section class="page-header" data-hero="checkout">
     <div class="container">
-      <h1>طلب التسجيل</h1>
-      <p>أكمل بياناتك وأرسل طلبك، وسيتواصل معك فريق نبراس عبر واتساب لإتمام التسجيل والدفع.</p>
+      <h1>إتمام الدفع</h1>
+      <p>اختر طريقة الدفع المناسبة لك، وأكمل تسجيلك في دقائق.</p>
     </div>
   </section>
 
@@ -112,10 +115,14 @@
                     <input type="text" id="chkCountry" required placeholder="مصر، السعودية، الإمارات...">
                 </div>
                 
-                <h3 style="margin-top: 30px"><i class="fas fa-headset"></i> طريقة الدفع</h3>
-                <div class="pay-option"><input type="radio" id="payWa" name="paymentMethod" checked><label for="payWa">إتمام الدفع مع أحد ممثلي خدمة العملاء (عبر واتساب)</label></div>
+                <h3 style="margin-top: 30px"><i class="fas fa-wallet"></i> طريقة الدفع</h3>
+                <div class="pay-options">
+                  <div class="pay-option"><input type="radio" id="payBank" name="paymentMethod" value="bank" checked><label for="payBank">التحويل البنكي<small>حوّل على أحد حسابي الأكاديمية، وأرسل الإيصال إلى خدمة العملاء</small></label><span class="pay-logos" aria-hidden="true"><img src="/assets/img/payments/adib.webp" alt="" width="118" height="24" /><img src="/assets/img/payments/qnb.webp" alt="" width="77" height="24" /></span></div>
+                  <div class="pay-option"><input type="radio" id="payWa" name="paymentMethod" value="service"><label for="payWa">الدفع مع خدمة العملاء<small>أكمل الدفع مع أحد ممثلي خدمة العملاء عبر واتساب</small></label><span class="pay-logos" aria-hidden="true"><i class="fab fa-whatsapp"></i></span></div>
+                  <div class="pay-option is-soon"><input type="radio" id="payOnline" name="paymentMethod" value="online" disabled><label for="payOnline">الدفع الإلكتروني <span class="soon-pill">قريباً</span><small>بالبطاقة أو بالتقسيط، مباشرة من الموقع</small></label><span class="pay-logos" aria-hidden="true"><i class="fab fa-cc-visa"></i><i class="fab fa-cc-mastercard"></i><img src="/assets/img/payments/tabby.svg" alt="" width="60" height="24" /><img src="/assets/img/payments/tamara.webp" alt="" width="73" height="24" /></span></div>
+                </div>
                 
-                <button class="btn-primary" type="submit" style="width: 100%">تأكيد الطلب والمتابعة عبر واتساب <i class="fab fa-whatsapp"></i></button>
+                <button class="btn-primary" type="submit" style="width: 100%">تأكيد الطلب وعرض الحسابات البنكية <i class="fas fa-building-columns" aria-hidden="true"></i></button>
             </form>
         </div>
 
@@ -163,6 +170,7 @@
               <li><a href="/pages/ar/about.html">عن نبراس</a></li>
               <li><a href="/pages/ar/programs.html">البرامج والخدمات</a></li>
               <li><a href="/pages/ar/corporate.html">حلول الشركات</a></li>
+              <li><a href="/pages/ar/application.html">استمارة التسجيل</a></li>
               <li><a href="/pages/ar/contact.html">تواصل معنا</a></li>
             </ul>
           </div>
@@ -202,10 +210,11 @@
   <button class="scroll-top" id="scrollTop" aria-label="العودة للأعلى"><i class="fas fa-arrow-up"></i></button>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="/assets/js/site-content.js?v=20261130"></script>
+  <script src="/assets/js/site-content.js?v=20261223b"></script>
 
   <script src="/assets/js/specialties.js?v=20261101"></script>
   <script src="/assets/js/input-rules.js?v=20261121"></script>
-  <script src="/assets/js/script.js?v=20261215a"></script>
+  <script src="/assets/js/script.js?v=20261223b"></script>
+  <script src="/assets/js/bank-transfer.js?v=20261223b"></script>
 </body>
 </html>

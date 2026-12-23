@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>Enrollment Request | Nibras Academy</title>
+  <title>Payment | Nibras Academy</title>
   <meta name="description" content="Checkout | Nibras Academy" />
   <meta name="theme-color" content="#5a020e" />
   <link rel="canonical" href="https://www.nibras-ac.com/pages/en/checkout.html" />
@@ -18,7 +18,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261217c" />
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261223b" />
+  <link rel="stylesheet" href="/assets/css/application.css?v=20261223b" />
 </head>
 <body>
 
@@ -31,7 +32,7 @@
     <div id="cartItems" class="cart-items"></div>
     <div class="cart-footer">
       <div class="cart-total"><span>Total:</span><strong id="cartTotal">0.00 US$</strong></div>
-      <a href="/pages/en/checkout.html" class="btn-primary">Send Enrollment Request <i class="fab fa-whatsapp"></i></a>
+      <a href="/pages/en/checkout.html" class="btn-primary">Proceed to Payment <i class="fas fa-credit-card" aria-hidden="true"></i></a>
     </div>
   </div>
   <div id="cartOverlay" class="cart-overlay" onclick="toggleCart(event)"></div>
@@ -52,6 +53,7 @@
         <li><a href="/pages/en/about.html" class="nav-link">About</a></li>
         <li><a href="/pages/en/programs.html" class="nav-link">Programs & Services</a></li>
         <li><a href="/pages/en/corporate.html" class="nav-link">Corporate Solutions</a></li>
+        <li><a href="/pages/en/application.html" class="nav-link">Registration Form</a></li>
         <li><a href="/en/articles" class="nav-link">Articles</a></li>
         <li><a href="/pages/en/contact.html" class="nav-link">Contact</a></li>
         <li><a href="/pages/en/verify.html" class="nav-link">Verify Certificate</a></li>
@@ -72,6 +74,7 @@
       <li><a href="/pages/en/about.html">About</a></li>
       <li><a href="/pages/en/programs.html">Programs & Services</a></li>
       <li><a href="/pages/en/corporate.html">Corporate Solutions</a></li>
+      <li><a href="/pages/en/application.html">Registration Form</a></li>
       <li><a href="/en/articles">Articles</a></li>
       <li><a href="/pages/en/contact.html">Contact</a></li>
       <li><a href="/pages/en/verify.html">Verify Certificate</a></li>
@@ -81,8 +84,8 @@
 
   <section class="page-header" data-hero="checkout">
     <div class="container">
-      <h1>Enrollment Request</h1>
-      <p>Send your details and the Nibras team will contact you on WhatsApp to complete registration and payment.</p>
+      <h1>Payment</h1>
+      <p>Choose the way to pay that suits you, and complete your registration in minutes.</p>
     </div>
   </section>
 
@@ -112,10 +115,14 @@
                     <input type="text" id="chkCountry" required placeholder="Your Country">
                 </div>
                 
-                <h3 style="margin-top: 30px"><i class="fas fa-headset"></i> Payment Method</h3>
-                <div class="pay-option"><input type="radio" id="payWa" name="paymentMethod" checked><label for="payWa">Complete payment with a Customer Service representative (via WhatsApp)</label></div>
+                <h3 style="margin-top: 30px"><i class="fas fa-wallet"></i> Payment Method</h3>
+                <div class="pay-options">
+                  <div class="pay-option"><input type="radio" id="payBank" name="paymentMethod" value="bank" checked><label for="payBank">Bank transfer<small>Transfer to either of the academy's accounts, then send the receipt to customer service</small></label><span class="pay-logos" aria-hidden="true"><img src="/assets/img/payments/adib.webp" alt="" width="118" height="24" /><img src="/assets/img/payments/qnb.webp" alt="" width="77" height="24" /></span></div>
+                  <div class="pay-option"><input type="radio" id="payWa" name="paymentMethod" value="service"><label for="payWa">Pay with customer service<small>Complete the payment with our team on WhatsApp</small></label><span class="pay-logos" aria-hidden="true"><i class="fab fa-whatsapp"></i></span></div>
+                  <div class="pay-option is-soon"><input type="radio" id="payOnline" name="paymentMethod" value="online" disabled><label for="payOnline">Online payment <span class="soon-pill">Coming soon</span><small>By card or in instalments, right here on the website</small></label><span class="pay-logos" aria-hidden="true"><i class="fab fa-cc-visa"></i><i class="fab fa-cc-mastercard"></i><img src="/assets/img/payments/tabby.svg" alt="" width="60" height="24" /><img src="/assets/img/payments/tamara.webp" alt="" width="73" height="24" /></span></div>
+                </div>
                 
-                <button class="btn-primary" type="submit" style="width: 100%">Confirm Order & Continue on WhatsApp <i class="fab fa-whatsapp"></i></button>
+                <button class="btn-primary" type="submit" style="width: 100%">Confirm & show the bank accounts <i class="fas fa-building-columns" aria-hidden="true"></i></button>
             </form>
         </div>
 
@@ -163,6 +170,7 @@
               <li><a href="/pages/en/about.html">About</a></li>
               <li><a href="/pages/en/programs.html">Programs & Services</a></li>
               <li><a href="/pages/en/corporate.html">Corporate Solutions</a></li>
+              <li><a href="/pages/en/application.html">Registration Form</a></li>
               <li><a href="/pages/en/contact.html">Contact</a></li>
             </ul>
           </div>
@@ -202,10 +210,11 @@
   <button class="scroll-top" id="scrollTop" aria-label="Back to top"><i class="fas fa-arrow-up"></i></button>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="/assets/js/site-content.js?v=20261130"></script>
+  <script src="/assets/js/site-content.js?v=20261223b"></script>
 
   <script src="/assets/js/specialties.js?v=20261101"></script>
   <script src="/assets/js/input-rules.js?v=20261121"></script>
-  <script src="/assets/js/script.js?v=20261215a"></script>
+  <script src="/assets/js/script.js?v=20261223b"></script>
+  <script src="/assets/js/bank-transfer.js?v=20261223b"></script>
 </body>
 </html>

@@ -3,7 +3,7 @@ import { compressForDocuments } from '../compress.js';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth, useManagement } from '../auth.jsx';
-import { timelineText } from '../timelineText.js';
+import { sourceText, timelineText } from '../timelineText.js';
 import { useI18n } from '../i18n.jsx';
 import { EnumSelect, ErrorBox, Field, Loading, Modal, Pill, StaffSelect, fromLocalInput, toLocalInput, useAction, useLoad } from '../components/ui.jsx';
 import CountrySelect from '../components/CountrySelect.jsx';
@@ -112,7 +112,7 @@ function EditCustomer({ c, onClose, onSaved }) {
   const [f, setF] = useState({
     nameAr: c.nameAr, nameEn: c.nameEn || '', country: c.country || '', source: c.source, sourceDetail: c.sourceDetail || '', status: c.status,
     lostReason: c.lostReason || '', segment: c.segment || '', tags: (c.tags || []).join('، '),
-    phone: c.contact?.phone || '', phone2: c.contact?.phone2 || '', whatsapp: c.contact?.whatsapp || '', email: c.contact?.email || '', address: c.contact?.address || '', city: c.contact?.city || '',
+    phone: c.contact?.phone || '', phone2: c.contact?.phone2 || '', whatsapp: c.contact?.whatsapp || '', email: c.contact?.email || '', address: c.contact?.address || '', city: c.contact?.city || '', job: c.contact?.job || '',
     nationality: c.identity?.nationality || '', nationalId: '', passport: '', birthDate: c.identity?.birthDate ? c.identity.birthDate.slice(0, 10) : '', gender: c.identity?.gender || ''
   });
   const [dups, setDups] = useState(null);
@@ -124,7 +124,7 @@ function EditCustomer({ c, onClose, onSaved }) {
     if (!rulesOk(e.currentTarget)) return;
     const body = { __v: c.__v };
     if (p.canEdit) Object.assign(body, { nameAr: f.nameAr, nameEn: f.nameEn, country: f.country, source: f.source, sourceDetail: f.sourceDetail, status: f.status, lostReason: f.lostReason, segment: f.segment, tags: f.tags.split(/[,،]/).map((x) => x.trim()).filter(Boolean) });
-    if (p.canEditSection.contact) body.contact = { phone: f.phone, phone2: f.phone2, whatsapp: f.whatsapp, email: f.email, address: f.address, city: f.city };
+    if (p.canEditSection.contact) body.contact = { phone: f.phone, phone2: f.phone2, whatsapp: f.whatsapp, email: f.email, address: f.address, city: f.city, job: f.job };
     if (p.canEditSection.identity) {
       body.identity = { nationality: f.nationality, birthDate: f.birthDate || null, gender: f.gender };
       if (f.nationalId) body.identity.nationalId = f.nationalId;
@@ -161,6 +161,7 @@ function EditCustomer({ c, onClose, onSaved }) {
             <Field label={t('email')}><input dir="ltr" type="email" data-rule="email" value={f.email} onChange={set('email')} /></Field>
             <Field label={t('city')}><input value={f.city} onChange={set('city')} /></Field>
             <Field label={t('address')}><input value={f.address} onChange={set('address')} /></Field>
+            <Field label={t('custJob')}><input value={f.job} onChange={set('job')} /></Field>
           </>
         )}
         {p.canEditSection.identity && (
@@ -209,7 +210,7 @@ function ReasonDialog({ title, hint, children, onClose, onSubmit, danger }) {
 // ---- tabs ----
 
 function Overview({ c, onReload }) {
-  const { t, en, fmtDate, fmtDay } = useI18n();
+  const { t, en, lang, fmtDate, fmtDay } = useI18n();
   const [revealed, setRevealed] = useState(null);
   const { error, run } = useAction();
   const s = c.permissions.sections;
@@ -224,7 +225,7 @@ function Overview({ c, onReload }) {
           <Info label={t('status')}><Pill value={c.status}>{en('status', c.status)}</Pill>{c.status === 'lost' && c.lostReason && <div className="muted">{c.lostReason}</div>}</Info>
           <Info label={t('owner')}>{c.owner ? c.owner.name : t('unassigned')}</Info>
           <Info label={t('team')}>{c.team ? c.team.name : '—'}</Info>
-          <Info label={t('source')}>{en('source', c.source)}{c.sourceDetail ? ` · ${c.sourceDetail}` : ''}</Info>
+          <Info label={t('source')}>{en('source', c.source)}{c.sourceDetail ? ` · ${sourceText(c.sourceDetail, lang)}` : ''}</Info>
           <Info label={t('registeredAt')}>{fmtDay(c.registeredAt)}</Info>
           <Info label={t('createdBy')}>{c.createdBy ? c.createdBy.name : '—'}</Info>
           <Info label={t('lastContact')}>{c.lastContactAt ? fmtDate(c.lastContactAt) : '—'}</Info>
@@ -245,6 +246,7 @@ function Overview({ c, onReload }) {
             <Info label={t('country')}>{c.country}</Info>
             <Info label={t('city')}>{c.contact.city}</Info>
             <Info label={t('address')}>{c.contact.address}</Info>
+            <Info label={t('custJob')}>{c.contact.job}</Info>
           </div>
         </section>
       )}
