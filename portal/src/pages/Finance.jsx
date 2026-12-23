@@ -688,7 +688,7 @@ function AccountForm({ item, currencies, onClose, onSaved }) {
   return (
     <Modal title={item ? t('edit') : t('newAccount')} onClose={onClose}>
       <form className="stack" onSubmit={submit}>
-        <Field label={t('codeLabel')}><input dir="ltr" required value={f.code} onChange={set('codeLabel')} placeholder="CASH-SAR" /></Field>
+        <Field label={t('codeLabel')}><input dir="ltr" required value={f.code} onChange={set('code')} placeholder="CASH-SAR" /></Field>
         <Field label={t('nameAr')}><input required value={f.nameAr} onChange={set('nameAr')} /></Field>
         <Field label={t('nameEn')}><input dir="ltr" value={f.nameEn} onChange={set('nameEn')} /></Field>
         <Field label={t('accountType')}><select value={f.type} onChange={set('type')}>{['cash', 'bank', 'wallet', 'gateway'].map((x) => <option key={x} value={x}>{t(x)}</option>)}</select></Field>
