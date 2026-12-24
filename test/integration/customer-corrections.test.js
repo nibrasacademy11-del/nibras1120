@@ -106,12 +106,36 @@ test('corrections in the customer file', { skip }, async (t) => {
             assert.equal((await g('POST', `/api/v2/payments/${none.data.item._id}/confirm`, { __v: 0, decision: 'reject', reason: 'test' })).status, 200);
         });
 
-        await t.test('only the owner and the general manager may correct', async () => {
+        await t.test('payments are corrected by the owner and the general manager only', async () => {
             for (const who of [e, tl, s]) {
                 assert.equal((await who('PUT', `/api/v2/payments/${pay._id}`, { __v: pay.__v, amount: 1 })).status, 403);
-                assert.equal((await who('PUT', `/api/v2/charges/${charge._id}`, { __v: charge.__v, listAmount: 1 })).status, 403);
             }
             assert.equal((await payNow(pay._id)).amount, 1000);
+        });
+
+        await t.test('charges are edited by everyone who works on the customer, at once, and by nobody else', async () => {
+            const other = await login(emp2);
+            for (const who of [e, tl, s]) {
+                const made = await who('POST', '/api/v2/charges', { customer: customer.id, description: 'كتب', currency: 'SAR', listAmount: 1000, discount: 100, discountReason: 'x', now: true });
+                assert.equal(made.status, 201, JSON.stringify(made.data));
+                const id = made.data.item._id;
+                assert.deepEqual([made.data.item.netAmount, made.data.item.discount.status], [900, 'approved'], 'the discount applies without waiting');
+                const r = await who('PUT', `/api/v2/charges/${id}`, { __v: made.data.item.__v, listAmount: 800, discount: 200, discountReason: 'اتفاق', installments: [{ dueDate: '2027-01-05', amount: 400 }, { dueDate: '2027-02-05', amount: 200 }] });
+                assert.equal(r.status, 200, JSON.stringify(r.data));
+                assert.deepEqual([r.data.item.netAmount, r.data.item.installments.length], [600, 2]);
+                assert.equal((await who('POST', `/api/v2/charges/${id}/discount`, { amount: 300, reason: 'أكتر', now: true })).status, 201);
+                assert.equal((await chargeNow(id)).netAmount, 500);
+                assert.ok(await AuditLog.exists({ action: 'charge.corrected', resourceId: String(id) }), 'the change is kept in the audit log');
+                // a colleague the customer is not with
+                assert.equal((await other('PUT', `/api/v2/charges/${id}`, { __v: 0, listAmount: 1 })).status, 404);
+                assert.equal((await other('POST', `/api/v2/charges/${id}/discount`, { amount: 1, reason: 'x', now: true })).status, 404);
+                assert.equal((await who('POST', `/api/v2/charges/${id}/cancel`, { reason: 'x' })).status, 403, 'cancelling stays with the owner and the general manager');
+                assert.equal((await g('POST', `/api/v2/charges/${id}/cancel`, { reason: 'غلط' })).status, 200);
+                assert.equal((await chargeNow(id)).status, 'cancelled');
+            }
+            // what is paid still guards the charge
+            assert.equal((await g('POST', `/api/v2/charges/${charge._id}/cancel`, { reason: 'x' })).data.code, 'HAS_PAYMENTS');
+            assert.equal(await F.Approval.countDocuments({ customer: customer.id, type: 'discount', status: 'pending' }), 0);
         });
 
         await t.test('a payment still waiting is corrected without touching the account', async () => {
@@ -238,10 +262,10 @@ test('corrections in the customer file', { skip }, async (t) => {
             assert.deepEqual((await chargeNow(charge._id)).installments.map((i) => i.amount), [700, 2800]);
         });
 
-        await t.test('a discount request waiting is closed by the edit; a manager’s own discount applies at once', async () => {
+        await t.test('an old discount request still waiting is closed by the edit; a discount sent now applies at once', async () => {
             const c2 = (await e('POST', '/api/v2/charges', { customer: customer.id, description: 'كتب', currency: 'SAR', listAmount: 1000 })).data.item;
-            const asked = await e('POST', `/api/v2/charges/${c2._id}/discount`, { amount: 100, reason: 'طلب', now: true });
-            assert.equal((await chargeNow(c2._id)).netAmount, 1000, 'an employee’s discount still waits, whatever they send');
+            const asked = await e('POST', `/api/v2/charges/${c2._id}/discount`, { amount: 100, reason: 'طلب' });
+            assert.equal((await chargeNow(c2._id)).netAmount, 1000);
             let cur = await chargeNow(c2._id);
             assert.equal((await g('PUT', `/api/v2/charges/${c2._id}`, { __v: cur.__v, description: 'كتب ومراجع' })).status, 200);
             assert.equal((await F.Approval.findById(asked.data.approval._id)).status, 'pending', 'other edits leave the request waiting');

@@ -158,6 +158,7 @@ router.get('/employees', can('employees.view'), handle(hr.listEmployees));
 router.post('/employees', all('employees.create'), handle(hr.createEmployee));
 router.get('/employees/:id', validId(), can('employees.view'), handle(hr.getEmployee));
 router.put('/employees/:id', validId(), can('employees.update'), handle(hr.updateEmployee));
+router.post('/employees/:id/transfer', validId(), all('employees.manage'), handle(hr.transferEmployeeData));
 router.post('/employees/:id/offboard', validId(), all('employees.manage'), handle(hr.offboardEmployee));
 
 // ---- customers ----
@@ -176,6 +177,10 @@ router.put('/web-orders/:id', validId(), all('customers.update'), handle(webOrde
 // the advertisements: a link for each, and what it brought (the owner and the general manager)
 const managementOnly = (req, res, next) => (P.isManagement(req.user.role) ? next() : res.status(403).json({ message: 'ليس لديك صلاحية لهذا الإجراء. / You do not have permission for this action.', code: 'FORBIDDEN' }));
 const ads = require('../modules/crm/adsController');
+// (24 Dec 2026) deleting an employee for good: the owner and the general manager, by role and not by
+// a permission that could be given to someone else
+router.post('/employees/:id/delete', validId(), sensitive, managementOnly, all('employees.manage'), handle(hr.deleteEmployee));
+
 router.get('/ads', managementOnly, handle(ads.list));
 router.post('/ads', managementOnly, handle(ads.create));
 router.put('/ads/:id', validId(), managementOnly, handle(ads.update));
@@ -324,9 +329,11 @@ router.get('/my/finance', handle(money.myFinance));
 router.get('/customers/:id/finance', validId(), can('customer_financial.view'), handle(money.customerFinance));
 router.post('/charges', can('customer_financial.create'), handle(money.createCharge));
 router.post('/charges/:id/discount', validId(), can('customer_financial.update'), handle(money.requestDiscount));
+// cancelling a whole charge stays with the owner and the general manager
 router.post('/charges/:id/cancel', validId(), all('payments.approve'), handle(money.cancelCharge));
-// the owner and the general manager correct a customer's money (checked again in the controller)
-router.put('/charges/:id', validId(), all('payments.approve'), handle(correct.updateCharge));
+// (24 Dec 2026) what a customer owes is edited by everyone who works on that customer
+router.put('/charges/:id', validId(), can('customer_financial.update'), handle(correct.updateCharge));
+// payments: the owner and the general manager only (checked again in the controller)
 router.put('/payments/:id', validId(), all('payments.approve'), handle(correct.updatePayment));
 router.post('/payments/:id/email-receipt', validId(), all('payments.approve'), handle(correct.emailReceipt));
 router.get('/payments', can('payments.view'), handle(money.listPayments));

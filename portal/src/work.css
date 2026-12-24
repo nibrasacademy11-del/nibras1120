@@ -154,3 +154,6 @@
    a dot and 20,000 cannot be read. This small font draws those digits as 0-9, in these boxes only. */
 @font-face { font-family: 'Nibras Digits'; src: url('./fonts/nibras-digits.woff') format('woff'); unicode-range: U+0660-0669, U+066B-066C, U+06F0-06F9; }
 input[type="number"], input[type="date"], input[type="month"], input[type="time"], input[type="datetime-local"] { font-family: 'Nibras Digits', Cairo, Arial, sans-serif; }
+
+/* The buttons of one employee: a tidy block in the table, and a row that wraps on phones */
+.emp-actions { display: flex; flex-wrap: wrap; gap: 6px; min-width: 262px; }

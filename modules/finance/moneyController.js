@@ -15,9 +15,9 @@ const L = require('./ledger');
 const commissions = require('../commission/engine');
 
 // Customer charges and installments, payments and receipts, refunds, discounts, voids,
-// expenses, transfers and the approvals that guard them. Nothing financial is deleted, and employees
-// edit nothing: a correction is a new record with its own ledger movement. The owner and the general
-// manager may correct charges and payments from the customer file: see correctController.js.
+// expenses, transfers and the approvals that guard them. Nothing financial is deleted. Charges are
+// edited by whoever works on the customer, payments by the owner and the general manager only: see
+// correctController.js.
 
 const oid = (v) => (v && mongoose.Types.ObjectId.isValid(v) ? new mongoose.Types.ObjectId(String(v)) : null);
 const str = (v, max = 500) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -55,6 +55,9 @@ async function requestApproval(req, { type, target, customer, summary, amount, c
 // The owner and the general manager decide for themselves: with { now: true } their own discount or
 // void is applied at once instead of waiting on the approvals page. The approval is still recorded.
 const decidesNow = (req) => req.body.now === true && P.isManagement(req.user.role) && canApprove(req);
+// A discount is part of the charge, which everyone who works on the customer edits (24 Dec 2026):
+// the callers have already checked that this customer is theirs
+const discountsNow = (req) => req.body.now === true;
 async function decideNow(req, a) {
     try {
         await applyDecision(req, a, true, '');
@@ -120,8 +123,8 @@ exports.createCharge = async (req, res) => {
     await audit.record(req, { action: 'charge.created', resource: 'customer_financial', resourceId: charge._id, summary: `${charge.chargeNo} ${customer.customerNo} ${amount} ${currency}` });
 
     if (discount > 0) {
-        const a = await requestDiscount(req, charge, discount, str(req.body.discountReason) || 'Discount on enrollment', decidesNow(req));
-        if (decidesNow(req)) await decideNow(req, a);
+        const a = await requestDiscount(req, charge, discount, str(req.body.discountReason) || 'Discount on enrollment', discountsNow(req));
+        if (discountsNow(req)) await decideNow(req, a);
     }
     res.status(201).json({ item: await F.Charge.findById(charge._id) });
 };
@@ -155,8 +158,8 @@ exports.requestDiscount = async (req, res) => {
     await customerFor(req, charge.customer, { edit: true });
     const reason = str(req.body.reason);
     if (!reason) throw new HttpError(400, 'سبب الخصم مطلوب. / A reason is required.', 'REASON_REQUIRED');
-    const a = await requestDiscount(req, charge, req.body.amount, reason, decidesNow(req));
-    if (decidesNow(req)) await decideNow(req, a);
+    const a = await requestDiscount(req, charge, req.body.amount, reason, discountsNow(req));
+    if (discountsNow(req)) await decideNow(req, a);
     res.status(201).json({ approval: a });
 };
 

@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom';
 import { RoleDialog } from './SignInAccounts.jsx';
 import { AddExisting } from './MyTeam.jsx';
 import { api } from '../api.js';
-import { useAuth } from '../auth.jsx';
+import { useAuth, useManagement } from '../auth.jsx';
 import { useI18n } from '../i18n.jsx';
 import { ErrorBox, Field, Loading, Modal, Pill, StaffSelect, useAction, useLoad } from '../components/ui.jsx';
+import { Money } from '../pages/Finance.jsx';
 
 // The academy's staff roles (PLAN-V2): the owner is set from the server, not here
 const STAFF_ROLES = ['employee', 'team_leader', 'customer_service', 'assistant'];
@@ -102,6 +103,88 @@ function Offboard({ emp, onClose, onDone }) {
   );
 }
 
+// What moved, in words: shown after a transfer or a deletion
+const movedLine = (t, m) => t('em_moved').replace('{c}', m.customers).replace('{e}', m.enrollments).replace('{t}', m.tasks).replace('{p}', m.complaints);
+
+// Everything one employee holds goes to another; both keep working
+function TransferData({ emp, onClose }) {
+  const { t } = useI18n();
+  const [to, setTo] = useState('');
+  const [reason, setReason] = useState('');
+  const [moved, setMoved] = useState(null);
+  const work = useLoad(`/api/v2/employees/${emp._id}`);
+  const open = work.data?.open;
+  const { busy, error, run } = useAction();
+  const submit = (e) => {
+    e.preventDefault();
+    run(() => api(`/api/v2/employees/${emp._id}/transfer`, { method: 'POST', body: { transferTo: to, reason } })).then((d) => setMoved(d.moved)).catch(() => {});
+  };
+  return (
+    <Modal title={`${t('em_transfer')}: ${emp.nameAr}`} onClose={onClose}>
+      {moved ? (
+        <div className="stack">
+          <div className="alert alert--ok">{movedLine(t, moved)}</div>
+          <div><button type="button" className="btn btn--primary" onClick={onClose}>{t('done')}</button></div>
+        </div>
+      ) : (
+        <form className="stack" onSubmit={submit}>
+          <p className="muted">{t('em_transferHint')}</p>
+          {open && <p>{t('em_has').replace('{c}', open.customers).replace('{t}', open.tasks)}</p>}
+          <Field label={t('em_receiver')}><StaffSelect value={to} onChange={setTo} exclude={[emp.user?._id]} allowEmpty /></Field>
+          <Field label={`${t('statusReason')} (${t('optional')})`}><input value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+          <ErrorBox error={error} />
+          <div className="row"><button className="btn btn--primary" disabled={busy || !to}>{t('em_transfer')}</button><button type="button" className="btn btn--ghost" onClick={onClose}>{t('cancel')}</button></div>
+        </form>
+      )}
+    </Modal>
+  );
+}
+
+// For good, and only for the owner and the general manager. The employee's number is typed to confirm.
+function DeleteEmployee({ emp, onClose, onDone }) {
+  const { t } = useI18n();
+  const [to, setTo] = useState('');
+  const [reason, setReason] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [moved, setMoved] = useState(null);
+  const work = useLoad(`/api/v2/employees/${emp._id}`);
+  const open = work.data?.open;
+  const owed = work.data?.owed;
+  const { busy, error, run } = useAction();
+  const submit = (e) => {
+    e.preventDefault();
+    run(() => api(`/api/v2/employees/${emp._id}/delete`, { method: 'POST', body: { transferTo: to || undefined, reason, confirm } })).then((d) => setMoved(d.moved)).catch(() => {});
+  };
+  if (moved) {
+    return (
+      <Modal title={t('em_delete')} onClose={onDone}>
+        <div className="stack">
+          <div className="alert alert--ok">{t('em_deleted').replace('{n}', emp.nameAr)}{to && <> {movedLine(t, moved)}</>}</div>
+          <div><button type="button" className="btn btn--primary" onClick={onDone}>{t('done')}</button></div>
+        </div>
+      </Modal>
+    );
+  }
+  const typed = confirm.trim().toUpperCase() === emp.employeeNo.toUpperCase();
+  return (
+    <Modal title={`${t('em_delete')}: ${emp.nameAr}`} onClose={onClose}>
+      <form className="stack" onSubmit={submit}>
+        <div className="alert alert--warn">{t('em_deleteHint')}</div>
+        <p className="muted">{t('em_deleteKept')}</p>
+        {[['em_owedCommissions', owed?.commissions], ['em_owedAdvances', owed?.advances]].map(([k, list]) => list?.length > 0 && (
+          <div className="alert alert--warn" key={k}>{t(k)}: {list.map((x) => <Money key={x.currency} amount={x.amount} currency={x.currency} strong />)}</div>
+        ))}
+        {open && <p>{open.any ? t('em_has').replace('{c}', open.customers).replace('{t}', open.tasks) : t('offboardNothing')}</p>}
+        <Field label={open?.any ? t('transferToRequired') : `${t('em_receiver')} (${t('optional')})`}><StaffSelect value={to} onChange={setTo} exclude={[emp.user?._id]} allowEmpty /></Field>
+        <Field label={`${t('statusReason')} (${t('optional')})`}><input value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+        <Field label={<>{t('em_typeNo')} <strong dir="ltr">{emp.employeeNo}</strong></>}><input dir="ltr" autoComplete="off" value={confirm} onChange={(e) => setConfirm(e.target.value)} /></Field>
+        <ErrorBox error={error} />
+        <div className="row"><button className="btn btn--danger" disabled={busy || !open || !typed || (open.any && !to)}>{t('em_delete')}</button><button type="button" className="btn btn--ghost" onClick={onClose}>{t('cancel')}</button></div>
+      </form>
+    </Modal>
+  );
+}
+
 function History({ emp, onClose }) {
   const { t, label, fmtDay } = useI18n();
   const state = useLoad(`/api/v2/employees/${emp._id}`);
@@ -134,6 +217,7 @@ export default function Employees() {
   // the signed-in person (never edits their own extra permissions)
   const { t, en, label, fmtDate } = useI18n();
   const { can, me } = useAuth();
+  const manages = useManagement();
   const [status, setStatus] = useState('active');
   const [dialog, setDialog] = useState(null);
   const state = useLoad(`/api/v2/employees?status=${status}`);
@@ -152,24 +236,25 @@ export default function Employees() {
       <section className="card">
         <Loading state={state}>
           {(d) => (!d.items.length ? <p className="muted">{t('noData')}</p> : (
-            <div className="table-wrap">
+            <div className="table-wrap table-wrap--cards table-wrap--wide">
               <table className="table">
-                <thead><tr><th>{t('employeeNo')}</th><th>{t('name')}</th><th>{t('role')}</th><th>{t('jobTitle')}</th><th>{t('department')}</th><th>{t('team')}</th><th>{t('signedInAt')}</th><th /></tr></thead>
+                <thead><tr><th>{t('name')}</th><th>{t('role')}</th><th>{t('department')}</th><th>{t('signedInAt')}</th><th /></tr></thead>
                 <tbody>
                   {d.items.map((e) => (
                     <tr key={e._id}>
-                      <td dir="ltr">{e.employeeNo}</td>
-                      <td><strong>{label({ ar: e.nameAr, en: e.nameEn })}</strong><br /><small className="muted" dir="ltr">{e.user?.email}</small></td>
-                      <td>{en('role', e.user?.role)}</td>
-                      <td>{e.jobTitle || '—'}</td>
-                      <td>{e.department ? label({ ar: e.department.nameAr, en: e.department.nameEn }) : '—'}</td>
-                      <td>{e.team ? label({ ar: e.team.nameAr, en: e.team.nameEn }) : '—'}</td>
-                      <td className="nowrap">{e.user?.lastLoginAt ? fmtDate(e.user.lastLoginAt) : '—'}</td>
-                      <td className="nowrap">
-                        <button type="button" className="btn btn--small" onClick={() => setDialog({ kind: 'history', emp: e })}>{t('history')}</button>{' '}
-                        {e.status === 'active' && can('employees.update') && <button type="button" className="btn btn--small" onClick={() => setDialog({ kind: 'edit', emp: e })}>{t('edit')}</button>}{' '}
-                        {e.status === 'active' && can('users.manage', 'all') && e.user && <button type="button" className="btn btn--small btn--ghost" onClick={() => setDialog({ kind: 'role', emp: e })}>{t('sa_change')}</button>}{' '}
+                      <td data-label={t('name')} className="cell-first"><strong>{label({ ar: e.nameAr, en: e.nameEn })}</strong><br /><small className="muted" dir="ltr">{e.employeeNo} · {e.user?.email}</small></td>
+                      <td data-label={t('role')} className="cell-second">{en('role', e.user?.role)}{e.jobTitle && <div className="muted">{e.jobTitle}</div>}</td>
+                      <td data-label={t('department')}>{e.department ? label({ ar: e.department.nameAr, en: e.department.nameEn }) : '—'}{e.team && <div className="muted">{label({ ar: e.team.nameAr, en: e.team.nameEn })}</div>}</td>
+                      <td data-label={t('signedInAt')}>{e.user?.lastLoginAt ? fmtDate(e.user.lastLoginAt) : '—'}</td>
+                      <td className="cell-actions">
+                        <div className="emp-actions">
+                        <button type="button" className="btn btn--small" onClick={() => setDialog({ kind: 'history', emp: e })}>{t('history')}</button>
+                        {e.status === 'active' && can('employees.update') && <button type="button" className="btn btn--small" onClick={() => setDialog({ kind: 'edit', emp: e })}>{t('edit')}</button>}
+                        {e.status === 'active' && can('users.manage', 'all') && e.user && <button type="button" className="btn btn--small btn--ghost" onClick={() => setDialog({ kind: 'role', emp: e })}>{t('sa_change')}</button>}
                         {e.status === 'active' && can('employees.manage', 'all') && <button type="button" className="btn btn--small" onClick={() => setDialog({ kind: 'offboard', emp: e })}>{t('offboard')}</button>}
+                        {e.status === 'active' && can('employees.manage', 'all') && <button type="button" className="btn btn--small" onClick={() => setDialog({ kind: 'transfer', emp: e })}>{t('em_transfer')}</button>}
+                        {manages && e.user && e.user._id !== me?.user?.id && <button type="button" className="btn btn--small btn--danger" onClick={() => setDialog({ kind: 'delete', emp: e })}>{t('em_delete')}</button>}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -182,6 +267,8 @@ export default function Employees() {
       {dialog?.kind === 'role' && <RoleDialog user={{ _id: dialog.emp.user._id, name: dialog.emp.nameAr, role: dialog.emp.user.role }} onClose={close} onSaved={done} />}
       {dialog?.kind === 'edit' && <EmployeeForm emp={dialog.emp} onClose={close} onSaved={done} />}
       {dialog?.kind === 'offboard' && <Offboard emp={dialog.emp} onClose={close} onDone={done} />}
+      {dialog?.kind === 'transfer' && <TransferData emp={dialog.emp} onClose={close} />}
+      {dialog?.kind === 'delete' && <DeleteEmployee emp={dialog.emp} onClose={close} onDone={done} />}
       {dialog?.kind === 'history' && <History emp={dialog.emp} onClose={close} />}
     </>
   );

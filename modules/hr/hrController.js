@@ -134,8 +134,22 @@ async function loadInScope(req) {
 
 exports.getEmployee = async (req, res) => {
     const item = await loadInScope(req);
-    res.json({ item, open: await openWork(item.user._id || item.user) });
+    const user = item.user && (item.user._id || item.user);
+    res.json({ item, open: await openWork(user), ...(P.isManagement(req.user.role) ? { owed: await moneyOpen(user) } : {}) });
 };
+
+// Money still open with an employee: commissions not paid to them, and advances not repaid by them
+async function moneyOpen(userId) {
+    const { CommissionLine } = require('../../models/commission');
+    const { Advance } = require('../../models/payroll');
+    const M = require('../../lib/money');
+    const [lines, advances] = await Promise.all([
+        CommissionLine.aggregate([{ $match: { beneficiary: userId, status: { $in: ['due', 'approved'] } } }, { $group: { _id: '$currency', amount: { $sum: '$amount' } } }]),
+        Advance.aggregate([{ $match: { user: userId, status: 'active' } }, { $group: { _id: '$currency', amount: { $sum: { $subtract: ['$amount', '$repaid'] } } } }])
+    ]);
+    const list = (rows) => rows.map((r) => ({ currency: r._id, amount: M.round(r.amount, 3) })).filter((r) => r.amount);
+    return { commissions: list(lines), advances: list(advances) };
+}
 
 // What an employee still has in their hands: it needs someone to receive it before they leave
 async function openWork(userId) {
@@ -300,6 +314,112 @@ exports.updateEmployee = async (req, res) => {
     res.json({ item: await Employee.findById(emp._id).populate('user', 'email role status').populate('team', 'nameAr nameEn').populate('department', 'nameAr nameEn') });
 };
 
+// Who receives an employee's work: someone else of the staff who still works here
+async function receiver(id, from) {
+    const target = id && (await User.findById(id).select('name status role'));
+    if (!target || target.status === 'disabled' || !P.isStaffRole(target.role) || String(target._id) === String(from)) {
+        throw new HttpError(400, 'اختر موظفاً نشطاً لاستلام العملاء. / Choose an active employee to receive the customers.', 'BAD_RECEIVER');
+    }
+    return target;
+}
+
+const movedText = (m) => `${m.customers} customers, ${m.tasks} tasks, ${m.enrollments} enrollments, ${m.complaints} complaints and ${m.certificates} certificates`;
+
+// (24 Dec 2026) Everything an employee holds moves to another, and both keep working
+exports.transferEmployeeData = async (req, res) => {
+    const emp = await loadInScope(req);
+    const from = emp.user._id;
+    const target = await receiver(oid(req.body.transferTo), from);
+    const reason = str(req.body.reason, 500) || `Moved from ${emp.nameAr}`;
+    const moved = await transferAllFrom(req, { from, to: target._id, reason, summary: `Transferred from ${emp.nameAr} to ${target.name}` });
+    await audit.record(req, { action: 'employee.data_transferred', resource: 'employees', resourceId: emp._id, summary: `Employee ${emp.employeeNo} → ${target.name}: ${movedText(moved)}`, reason, meta: { from: String(from), to: String(target._id), ...moved } });
+    res.json({ moved });
+};
+
+// (24 Dec 2026, the owner's request) An employee is deleted for good: the sign-in account and
+// everything personal (email, phone, password, attendance, leave, reviews, targets). Their work moves
+// to someone else first. Receipts, commissions, salary sheets and the audit log are the academy's
+// accounts and are kept; for those the account record is emptied to a name only, which nobody can
+// sign in with and no list shows. The same email can be used again for a new employee.
+exports.deleteEmployee = async (req, res) => {
+    const emp = await loadInScope(req);
+    const user = emp.user && (await User.findById(emp.user._id));
+    if (!user) throw new HttpError(404, 'Not found.');
+    if (String(user._id) === String(req.user.id)) throw new HttpError(400, 'لا يمكنك حذف حسابك. / You cannot delete your own account.', 'SELF');
+    assertNotPrimaryOwner(user);
+    if (P.isAdminRole(user.role) && req.user.role !== 'super_admin') throw new HttpError(403, 'فقط المالك يمكنه حذف حساب مالك. / Only an owner deletes an owner account.', 'OWNER_ONLY');
+    if (str(req.body.confirm, 40).toUpperCase() !== emp.employeeNo.toUpperCase()) {
+        throw new HttpError(400, `اكتب رقم الموظف ${emp.employeeNo} للتأكيد. / Type the employee number ${emp.employeeNo} to confirm.`, 'CONFIRM_REQUIRED');
+    }
+    const id = user._id;
+    const to = oid(req.body.transferTo);
+    if (!to && (await openWork(id)).any) throw new HttpError(400, 'لسه معاه عملاء أو شغل مفتوح. اختار مين يستلمهم. / They still have customers or open work. Choose who receives them.', 'TRANSFER_REQUIRED');
+    const target = to ? await receiver(to, id) : null;
+    const reason = str(req.body.reason, 500);
+
+    // Signed out first, so nothing new is recorded in their name meanwhile
+    user.status = 'disabled';
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
+    await user.save();
+    await sessions.revokeAllSessions(id, { reason: 'employee_deleted' });
+
+    let moved = { customers: 0, tasks: 0, enrollments: 0, complaints: 0, certificates: 0 };
+    if (target) {
+        moved = await transferAllFrom(req, { from: id, to: target._id, reason: reason || `Employee deleted: ${emp.nameAr}`, summary: `Transferred from ${emp.nameAr} to ${target.name}` });
+        await handOverSplits(req, id, target._id);
+    }
+
+    const now = new Date();
+    const { AttendanceRecord, LeaveRequest } = require('../../models/attendance');
+    await Promise.all([
+        Team.updateMany({ leader: id, 'leaderHistory.0': { $exists: true } }, { $set: { leader: null, 'leaderHistory.$[h].to': now } }, { arrayFilters: [{ 'h.to': null }] }),
+        Department.updateMany({ manager: id }, { $set: { manager: null } }),
+        // the account may have started as a customer's: the customer's file stays, without a sign-in
+        require('../../models/Customer').updateMany({ user: id }, { $set: { user: null } }),
+        AttendanceRecord.deleteMany({ user: id }),
+        LeaveRequest.deleteMany({ user: id }),
+        require('../../models/PerformanceReview').deleteMany({ user: id }),
+        require('../../models/Target').deleteMany({ user: id }),
+        require('../../models/TeamJoinRequest').deleteMany({ user: id }),
+        require('../../models/TeamInvitation').deleteMany({ user: id }),
+        require('../../models/ProfileRequest').deleteMany({ user: id }),
+        require('../../models/AccessRequest').updateMany({ requester: id, status: 'pending' }, { $set: { status: 'cancelled' } }),
+        require('../../models/Notification').deleteMany({ user: id }),
+        require('../../models/LoginAttempt').deleteMany({ user: id }),
+        require('../../models/Session').deleteMany({ user: id })
+    ]);
+    await Team.updateMany({ leader: id }, { $set: { leader: null } });
+    const email = user.email;
+    await User.updateOne({ _id: id }, {
+        $set: {
+            name: emp.nameAr, email: `deleted-${id}@deleted.invalid`, phone: '', whatsapp: '', status: 'disabled', deletedAt: now, extraGrants: [], enrolledCourses: [], emailVerifiedAt: null,
+            password: await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10), tempPasswordEnc: '', mustChangePassword: false,
+            twoFactor: { enabled: false, secretEnc: '', pendingSecretEnc: '', lastStep: -1, recoveryCodes: [] }, mailbox: { address: '', mode: 'mailbox', passEnc: '', connectedAt: null }
+        },
+        $unset: { refCode: 1, resetPasswordToken: 1, resetPasswordExpire: 1, emailVerifyToken: 1, emailVerifyExpire: 1, lastLoginAt: 1 }
+    });
+    await Employee.deleteOne({ _id: emp._id });
+    await audit.record(req, { action: 'employee.deleted', resource: 'employees', resourceId: emp._id, summary: `Employee ${emp.employeeNo} ${emp.nameAr} (${email}) deleted for good${target ? `; to ${target.name}: ${movedText(moved)}` : ''}`, reason, meta: { user: String(id), to: target ? String(target._id) : null, ...moved } });
+    res.json({ moved });
+};
+
+// Payments still to come on an enrollment they had a share in: the share goes to whoever took over
+async function handOverSplits(req, from, to) {
+    const { CommissionSplit } = require('../../models/commission');
+    for (const s of await CommissionSplit.find({ 'beneficiaries.user': from })) {
+        const old = s.beneficiaries.map((b) => ({ user: b.user, share: b.share }));
+        const shares = new Map();
+        for (const b of old) {
+            const who = String(b.user) === String(from) ? String(to) : String(b.user);
+            shares.set(who, (shares.get(who) || 0) + b.share);
+        }
+        s.history.push({ beneficiaries: old, reason: s.reason, setBy: s.setBy, at: new Date() });
+        s.beneficiaries = [...shares].map(([user, share]) => ({ user, share }));
+        s.setBy = req.user.id;
+        await s.save();
+    }
+}
+
 // An employee leaves: the account is disabled and signed out, and their customers and open tasks
 // move to another employee. Nothing is deleted; history and ownership records stay.
 exports.offboardEmployee = async (req, res) => {
@@ -321,10 +441,7 @@ exports.offboardEmployee = async (req, res) => {
     }
     let moved = { customers: 0, tasks: 0, enrollments: 0, complaints: 0 };
     if (transferTo) {
-        const target = await User.findById(transferTo).select('status role');
-        if (!target || target.status === 'disabled' || !P.isStaffRole(target.role) || String(target._id) === String(user._id)) {
-            throw new HttpError(400, 'اختر موظفاً نشطاً لاستلام العملاء. / Choose an active employee to receive the customers.');
-        }
+        const target = await receiver(transferTo, user._id);
         moved = await transferAllFrom(req, { from: user._id, to: target._id, reason: `Employee left: ${reason}` });
     }
 

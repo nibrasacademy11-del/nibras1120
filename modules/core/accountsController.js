@@ -17,7 +17,7 @@ const isOwner = (req) => req.user.role === 'super_admin';
 
 exports.list = async (req, res) => {
     const { limit, page, skip } = paging(req.query, { defaultLimit: 50, maxLimit: 100 });
-    const filter = {};
+    const filter = { deletedAt: null };
     const q = String(req.query.q || '').trim().slice(0, 80);
     if (q) {
         const re = require('../../lib/looseMatch').looseRx(q);
@@ -42,7 +42,7 @@ exports.setRole = async (req, res) => {
     const role = String(req.body.role || '');
     if (!P.ROLES.includes(role)) throw new HttpError(400, 'دور غير معروف. / Unknown role.', 'BAD_ROLE');
     const user = await User.findById(req.params.id);
-    if (!user) throw new HttpError(404, 'الحساب غير موجود. / Account not found.', 'NOT_FOUND');
+    if (!user || user.deletedAt) throw new HttpError(404, 'الحساب غير موجود. / Account not found.', 'NOT_FOUND');
     if (String(user._id) === req.user.id) throw new HttpError(400, 'لا يمكنك تغيير دورك أنت. / You cannot change your own role.', 'SELF');
     const before = P.normalizeRole(user.role);
     if (before === role) return res.json({ role, unchanged: true });

@@ -10,7 +10,7 @@ const P = require('../../lib/permissions');
 
 exports.listRoles = async (req, res) => {
     const overrides = await policyStore.loadOverrides();
-    const counts = await User.aggregate([{ $group: { _id: '$role', n: { $sum: 1 } } }]);
+    const counts = await User.aggregate([{ $match: { deletedAt: null } }, { $group: { _id: '$role', n: { $sum: 1 } } }]);
     const userCount = {};
     for (const c of counts) {
         const r = P.normalizeRole(c._id);

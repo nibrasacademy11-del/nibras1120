@@ -10,6 +10,9 @@ const userSchema = new mongoose.Schema({
     role: { type: String, enum: [...ROLES, ...Object.keys(LEGACY_ROLES)], default: 'student' },
     // A disabled account cannot sign in, and its records stay for transfer to another employee
     status: { type: String, enum: ['active', 'disabled'], default: 'active', index: true },
+    // Set when an employee was deleted for good (24 Dec 2026): only the name is left, for old receipts and
+    // salary sheets. Never signs in and never appears in a list of accounts.
+    deletedAt: { type: Date, default: null },
     // The academy's primary owner (info@nibras-ac.com). Set only by tools/promote-super-admin.js
     // --primary on the server, never from the portal; nobody can demote, disable or delete it there.
     // The role decides permissions; this flag only adds protection (the email alone proves nothing).

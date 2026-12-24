@@ -65,7 +65,6 @@ export function ChargeForm({ customer, onClose, onSaved }) {
   const { t, label } = useI18n();
   const enrollments = useLoad(`/api/v2/customers/${customer.id}/enrollments`);
   const currencies = useLoad('/api/v2/finance/currencies');
-  const manages = useManagement();
   const [f, setF] = useState({ enrollment: '', description: '', currency: 'SAR', listAmount: '', discount: '', discountReason: '', count: 1, firstAmount: '', firstDue: today(), every: 1 });
   const { busy, error, run } = useAction();
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -92,7 +91,7 @@ export function ChargeForm({ customer, onClose, onSaved }) {
     e.preventDefault();
     run(() => api('/api/v2/charges', { method: 'POST', body: {
       customer: customer.id, enrollment: f.enrollment || undefined, description: f.description, currency: f.currency, listAmount: Number(f.listAmount),
-      discount: Number(f.discount) || 0, discountReason: f.discountReason, now: manages || undefined,
+      discount: Number(f.discount) || 0, discountReason: f.discountReason, now: true,
       installments: { count: Number(f.count), firstAmount: f.firstAmount === '' ? undefined : Number(f.firstAmount), firstDue: f.firstDue, everyMonths: Number(f.every) }
     } })).then(onSaved).catch(() => {});
   };
@@ -110,7 +109,7 @@ export function ChargeForm({ customer, onClose, onSaved }) {
           <select value={f.currency} onChange={set('currency')}>{(currencies.data?.items || []).filter((c) => c.active !== false).map((c) => <option key={c.code} value={c.code}>{c.code} · {label({ ar: c.nameAr, en: c.nameEn })}</option>)}</select>
         </Field>
         <Field label={t('amount')} hint={pdf > 0 ? `${t('wsPdfPrice')}: ${pdf} ${f.currency}` : undefined}><input type="number" step="0.001" min="0" required value={f.listAmount} onChange={set('listAmount')} dir="ltr" /></Field>
-        <Field label={`${t('discount')} (${t('optional')})`} hint={manages ? t('discountNow') : t('requestDiscount')}><input type="number" step="0.001" min="0" value={f.discount} onChange={set('discount')} dir="ltr" /></Field>
+        <Field label={`${t('discount')} (${t('optional')})`} hint={t('discountNow')}><input type="number" step="0.001" min="0" value={f.discount} onChange={set('discount')} dir="ltr" /></Field>
         {Number(f.discount) > 0 && <Field label={t('reason')}><input required value={f.discountReason} onChange={set('discountReason')} /></Field>}
         <Field label={`${t('firstAmount')} (${t('optional')})`} hint={t('firstAmountHint')}><input type="number" step="0.001" min="0" value={f.firstAmount} onChange={set('firstAmount')} dir="ltr" /></Field>
         <Field label={t('installmentsCount')}><input type="number" min="1" max="60" value={f.count} onChange={set('count')} /></Field>
@@ -130,7 +129,7 @@ const shareOut = (total, n, dec) => {
   return Array.from({ length: n }, (_, i) => String(i === n - 1 ? roundTo(total - part * (n - 1), dec) : part));
 };
 
-// The owner and the general manager correct a charge: its text, amount, discount and every installment
+// Whoever works on the customer corrects a charge: its text, amount, discount and every installment
 function EditChargeForm({ customer, charge: ch, onClose, onSaved }) {
   const { t, label } = useI18n();
   const enrollments = useLoad(`/api/v2/customers/${customer.id}/enrollments`);
@@ -329,8 +328,8 @@ export function CustomerFinance({ c }) {
                   </div>
                   <div className="row">
                     <Pill tone={TONE[ch.status]}>{t(ch.status)}</Pill>
-                    {canEdit && ch.status === 'active' && ch.discount?.status !== 'pending' && <button type="button" className="btn btn--small" onClick={() => setDialog({ kind: 'discount', charge: ch })}>{manages ? t('addDiscount') : t('requestDiscount')}</button>}
-                    {manages && ch.status === 'active' && <button type="button" className="btn btn--small btn--primary" onClick={() => setDialog({ kind: 'editCharge', charge: ch })}>{t('edit')}</button>}
+                    {canEdit && ch.status === 'active' && ch.discount?.status !== 'pending' && <button type="button" className="btn btn--small" onClick={() => setDialog({ kind: 'discount', charge: ch })}>{t('addDiscount')}</button>}
+                    {canEdit && ch.status === 'active' && <button type="button" className="btn btn--small btn--primary" onClick={() => setDialog({ kind: 'editCharge', charge: ch })}>{t('edit')}</button>}
                     {manages && ch.status === 'active' && <button type="button" className="btn btn--small" onClick={() => setDialog({ kind: 'cancelCharge', charge: ch })}>{t('cancelCharge')}</button>}
                   </div>
                 </div>
@@ -389,10 +388,9 @@ function VoidPaymentDialog({ p, onClose, onDone }) {
 
 function DiscountDialog({ charge, onClose, onDone }) {
   const { t } = useI18n();
-  const manages = useManagement();
   const [amount, setAmount] = useState('');
   return (
-    <ReasonPrompt title={`${manages ? t('addDiscount') : t('requestDiscount')}: ${charge.chargeNo}`} onClose={onClose} onSubmit={(reason) => api(`/api/v2/charges/${charge._id}/discount`, { method: 'POST', body: { amount: Number(amount), reason, now: manages || undefined } }).then(onDone)}>
+    <ReasonPrompt title={`${t('addDiscount')}: ${charge.chargeNo}`} onClose={onClose} onSubmit={(reason) => api(`/api/v2/charges/${charge._id}/discount`, { method: 'POST', body: { amount: Number(amount), reason, now: true } }).then(onDone)}>
       <Field label={`${t('discount')} (${charge.currency})`}><input type="number" step="0.001" min="0" required dir="ltr" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
     </ReasonPrompt>
   );

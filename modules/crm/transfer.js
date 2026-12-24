@@ -1,4 +1,5 @@
 const Customer = require('../../models/Customer');
+const CustomerEvent = require('../../models/CustomerEvent');
 const Task = require('../../models/Task');
 const User = require('../../models/User');
 const audit = require('../../lib/audit');
@@ -46,37 +47,49 @@ async function transferCustomer(req, customer, toUserId, reason) {
     });
 }
 
-// Every customer and open task of one employee to another (used when an employee leaves)
-async function transferAllFrom(req, { from, to, reason }) {
-    const toTeam = await teamOf(to);
-    const customers = await Customer.find({ owner: from, status: { $ne: 'merged' } });
-    for (const c of customers) {
-        closeAndOpen(c, to, toTeam, req.user.id, reason);
-        await c.save();
-        await addEvent(req, c._id, 'transferred', 'Transferred with the files of a departing employee', { meta: { from: String(from), to: String(to), reason } });
-    }
-    const tasks = await Task.updateMany({ assignee: from, status: 'open' }, { $set: { assignee: to, team: toTeam } });
+// Everything one employee holds, to another: customers, enrollments (finished ones too, so the whole
+// file is with one person), certificates, open tasks and complaints, and requests waiting for them.
+// Used when they leave, when they are deleted, and on its own while both keep working (24 Dec 2026).
+// Money already collected, commissions, attendance and pay stay with whoever earned them.
+async function transferAllFrom(req, { from, to, reason, summary = 'Transferred with the files of a departing employee' }) {
     const Enrollment = require('../../models/Enrollment');
     const Complaint = require('../../models/Complaint');
-    const enrollments = await Enrollment.find({ owner: from, status: { $in: ['active', 'on_hold'] } });
-    for (const e of enrollments) {
-        const open = e.ownerHistory.find((h) => !h.to);
-        if (open) open.to = new Date();
-        e.ownerHistory.push({ owner: to, team: toTeam, from: new Date(), by: req.user.id, reason });
-        e.owner = to;
-        e.team = toTeam;
-        await e.save();
+    const Certificate = require('../../models/Certificate');
+    const AccessRequest = require('../../models/AccessRequest');
+    const toTeam = await teamOf(to);
+    const now = new Date();
+    const set = { owner: to, team: toTeam };
+    // In bulk, so hundreds of files move in one go: the open entry of the history is closed, then
+    // the new one is added with the new owner. Repeating it after a failure moves only what is left.
+    const move = async (Model, filter) => {
+        await Model.updateMany({ ...filter, 'ownerHistory.0': { $exists: true } }, { $set: { 'ownerHistory.$[h].to': now } }, { arrayFilters: [{ 'h.to': null }] });
+        await Model.updateMany(filter, { $set: set, $push: { ownerHistory: { ...set, from: now, by: req.user.id, reason } }, $inc: { __v: 1 } });
+    };
+
+    const ids = (await Customer.find({ owner: from, status: { $ne: 'merged' } }).select('_id').lean()).map((x) => x._id);
+    if (ids.length) {
+        await move(Customer, { _id: { $in: ids }, owner: from });
+        await CustomerEvent.insertMany(ids.map((customer) => ({
+            customer, type: 'transferred', summary, actor: req.user.id, actorName: req.user.name, section: 'general', meta: { from: String(from), to: String(to), reason }
+        })), { ordered: false }).catch((err) => console.error('Timeline write failed: transferred', err.message));
     }
-    const complaints = await Complaint.updateMany({ assignee: from, status: { $in: ['open', 'in_progress'] } }, { $set: { assignee: to, team: toTeam } });
-    if (customers.length || tasks.modifiedCount || enrollments.length || complaints.modifiedCount) {
+    const enrollments = await Enrollment.countDocuments({ owner: from });
+    if (enrollments) await move(Enrollment, { owner: from });
+    const [certificates, tasks, complaints] = await Promise.all([
+        Certificate.updateMany({ owner: from }, { $set: set }),
+        Task.updateMany({ assignee: from, status: 'open' }, { $set: { assignee: to, team: toTeam } }),
+        Complaint.updateMany({ assignee: from, status: { $in: ['open', 'in_progress'] } }, { $set: { assignee: to, team: toTeam } }),
+        AccessRequest.updateMany({ approver: from, status: 'pending' }, { $set: { approver: to } })
+    ]);
+    if (ids.length || tasks.modifiedCount || enrollments || complaints.modifiedCount) {
         await notify(to, {
             type: 'customer_assigned',
-            titleAr: `تم إسناد ${customers.length} عميل و${tasks.modifiedCount} مهمة إليك`,
-            titleEn: `${customers.length} customers and ${tasks.modifiedCount} tasks were assigned to you`,
+            titleAr: `تم إسناد ${ids.length} عميل و${tasks.modifiedCount} مهمة إليك`,
+            titleEn: `${ids.length} customers and ${tasks.modifiedCount} tasks were assigned to you`,
             link: '/customers?mine=1'
         });
     }
-    return { customers: customers.length, tasks: tasks.modifiedCount, enrollments: enrollments.length, complaints: complaints.modifiedCount };
+    return { customers: ids.length, tasks: tasks.modifiedCount, enrollments, complaints: complaints.modifiedCount, certificates: certificates.modifiedCount };
 }
 
 module.exports = { transferCustomer, transferAllFrom };

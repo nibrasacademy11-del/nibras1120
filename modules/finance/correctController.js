@@ -13,8 +13,9 @@ const L = require('./ledger');
 const commissions = require('../commission/engine');
 const { customerFor, amountFor, coverOf, installmentNoFrom, PAY_POP } = require('./moneyController')._shared;
 
-// (23 Dec 2026) The owner and the general manager correct a customer's money from the profile:
-// charges, discounts, installments and payments. Nobody else can. Nothing disappears: the audit log
+// (23 Dec 2026) A customer's money is corrected from the profile. Payments: the owner and the general
+// manager only. Charges, with their discount and installments: since 24 Dec 2026 everyone who works on
+// that customer (customer_financial.update within their scope). Nothing disappears: the audit log
 // keeps every value before and after, the account statement shows the old entry, its reversal and the
 // new entry, and commissions follow the corrected payment.
 
@@ -62,7 +63,6 @@ const chargeView = (c) => ({
 });
 
 exports.updateCharge = async (req, res) => {
-    requireManagement(req);
     const b = req.body;
     const first = await F.Charge.findById(req.params.id).select('customer');
     if (!first) throw new HttpError(404, 'Not found.');

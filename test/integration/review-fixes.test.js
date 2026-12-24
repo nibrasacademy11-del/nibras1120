@@ -98,6 +98,7 @@ test('review fixes', { skip }, async (t) => {
         });
 
         await t.test('no certificate by itself when no amount was ever recorded; the employee is told', async () => {
+            await Notification.init();   // "told once" rests on a unique index, still building on a fresh database
             const auto = require('../../modules/learning/autoCertificates');
             const c = await customer(emp._id);
             const x = await enroll(c);

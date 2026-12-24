@@ -323,7 +323,7 @@ exports.getMe = async (req, res) => {
 
 exports.getAllUsers = async (req, res) => {
     try {
-        const users = await User.find().select(PRIVATE_FIELDS).sort({ createdAt: -1 });
+        const users = await User.find({ deletedAt: null }).select(PRIVATE_FIELDS).sort({ createdAt: -1 });
         res.json({ users });
     } catch (error) {
         res.status(500).json({ message: 'Server error fetching users.' });
@@ -468,7 +468,7 @@ const ADMIN_ROLES = ['super_admin'];
 exports.updateUser = async (req, res) => {
     try {
         const { name, email, phone, role, enrolledCourses } = req.body;
-        const user = await User.findById(req.params.id);
+        const user = await User.findOne({ _id: req.params.id, deletedAt: null });
         if (!user) return res.status(404).json({ message: 'User not found.' });
         const snapshot = () => ({
             name: user.name,
@@ -560,8 +560,8 @@ exports.deleteUser = async (req, res) => {
         if (String(req.params.id) === String(req.user.id)) {
             return res.status(400).json({ message: 'لا يمكنك حذف حسابك الحالي.' });
         }
-        const target = await User.findById(req.params.id).select('name email role isPrimaryOwner');
-        if (!target) return res.status(404).json({ message: 'User not found.' });
+        const target = await User.findById(req.params.id).select('name email role isPrimaryOwner deletedAt');
+        if (!target || target.deletedAt) return res.status(404).json({ message: 'User not found.' });
         if (owner.isPrimaryOwner(target)) {
             await audit.record(req, { action: 'security.primary_owner_change_refused', resource: 'users', resourceId: target._id, summary: 'Refused deleting the primary owner account' });
             return res.status(403).json({ message: owner.MESSAGE, code: 'PRIMARY_OWNER' });
@@ -573,7 +573,7 @@ exports.deleteUser = async (req, res) => {
         const Employee = require('../models/Employee');
         const Customer = require('../models/Customer');
         if (await Employee.exists({ user: target._id })) {
-            return res.status(400).json({ message: 'هذا الحساب لموظف. استخدم نظام الإدارة ← الموظفون ← إنهاء الخدمة (يحفظ السجل وينقل العملاء).' });
+            return res.status(400).json({ message: 'هذا الحساب لموظف. احذفه من نظام الإدارة ← الموظفون ← حذف نهائي (بينقل عملاءه الأول).' });
         }
         const file = await Customer.findOne({ user: target._id }).select('_id customerNo');
         if (file) {
