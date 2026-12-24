@@ -9,7 +9,6 @@ const fs = require('fs');
 const SITE = (process.env.NIBRAS_URL || readConfig().siteUrl || 'https://www.nibras-ac.com').replace(/\/$/, '');
 const ORIGIN = new URL(SITE).origin;
 const START = `${SITE}/portal/`;
-const STAFF_ROLES = ['super_admin', 'admin', 'hr_manager', 'finance_manager', 'team_leader', 'employee', 'accountant', 'customer_support'];
 
 function readConfig() {
     try {
@@ -83,7 +82,7 @@ function createWindow() {
         if (!url.startsWith(`${SITE}/portal`)) return;
         try {
             const me = await win.webContents.executeJavaScript("fetch('/api/v2/me',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).catch(()=>null)");
-            if (me && me.user && !STAFF_ROLES.includes(me.user.role)) {
+            if (me && me.user && me.user.isStaff === false) {
                 await dialog.showMessageBox(win, { type: 'info', message: 'هذا التطبيق مخصص لإدارة وموظفي الأكاديمية. يمكنك متابعة حسابك من الموقع.', detail: 'This app is for academy staff. Please use the website portal.' });
                 await win.webContents.executeJavaScript("fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'})");
                 win.loadURL(START);

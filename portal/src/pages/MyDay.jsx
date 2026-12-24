@@ -115,12 +115,12 @@ export const Bars = ({ x }) => {
 
 function MyTarget({ target }) {
   const { t, label } = useI18n();
-  if (!target.me && !target.team && !target.members.length) return null;
+  if (!target.me && !target.teams.length && !target.members.length) return null;
   return (
     <section className="card">
       <h2>{t('tg_mine')}</h2>
       {target.me && <Bars x={target.me} />}
-      {target.team && <><h3>{label({ ar: target.team.name, en: target.team.nameEn })}</h3><Bars x={target.team} /></>}
+      {target.teams.map((x) => <div key={x.id}><h3>{label({ ar: x.name, en: x.nameEn })}</h3><Bars x={x} /></div>)}
       {target.members.length > 0 && <div className="tg-members">{target.members.map((m) => <div key={m.id}><strong>{m.name}</strong><Bars x={m} /></div>)}</div>}
     </section>
   );

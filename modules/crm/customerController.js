@@ -218,7 +218,7 @@ async function assertAssignable(req, scope, ownerId) {
 
 // A customer number typed by the owner or the assistant: the rules, and nobody else's (now or before)
 async function freeCustomerNo(req, raw, exceptId = null) {
-    if (P.roleLevel(req.user.role) !== 'owner') throw new HttpError(403, 'رقم العميل بيكتبه المالك أو المدير العام بس. / Only the owner or the general manager types a customer number.', 'FORBIDDEN');
+    if (P.roleLevel(req.user.role) !== 'owner') throw new HttpError(403, 'رقم العميل بيكتبه رئيس مجلس الإدارة أو المدير التنفيذي بس. / Only the chairman or the CEO types a customer number.', 'FORBIDDEN');
     const no = require('../../lib/inputCheck').clean('customerNo', String(raw));
     if (!no) throw new HttpError(400, 'اكتب رقم العميل. / Write the customer number.', 'INVALID_INPUT');
     const taken = await Customer.findOne({ $or: [{ customerNo: no }, { previousNumbers: no }], ...(exceptId ? { _id: { $ne: exceptId } } : {}) }).select('customerNo').lean();
@@ -332,7 +332,7 @@ exports.update = async (req, res) => {
     const namesChanging = (input.nameAr && input.nameAr !== customer.nameAr) || (input.nameEn !== undefined && input.nameEn !== (customer.nameEn || ''));
     if (namesChanging && !P.isManagement(req.user.role)
         && await require('../../models/Certificate').exists({ customer: customer._id, status: { $in: ['Valid', 'Suspended'] } })) {
-        throw new HttpError(403, 'الاسم مكتوب على شهادات صادرة: يعدّله المالك أو المدير العام، أو يطلبه العميل من صفحته. / The name is on issued certificates: the owner changes it, or the customer asks from their profile.', 'NAME_LOCKED');
+        throw new HttpError(403, 'الاسم مكتوب على شهادات صادرة: يعدّله رئيس مجلس الإدارة أو المدير التنفيذي، أو يطلبه العميل من صفحته. / The name is on issued certificates: the chairman changes it, or the customer asks from their profile.', 'NAME_LOCKED');
     }
 
     const keys = data.duplicateKeys({

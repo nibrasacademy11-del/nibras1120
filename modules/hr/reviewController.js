@@ -72,12 +72,16 @@ async function loadInScope(req, action = 'view') {
     return r;
 }
 
+// The managers over this person's teams: a leader does not review the one above them
+const managersOf = async (user) => (await require('../../models/Team').find({ _id: { $in: user.teamIds || [] }, manager: { $nin: [null, user.id] } }).distinct('manager')).map(String);
+
 // Reviewers see the people they may review this month and where each review stands
 exports.board = async (req, res) => {
     const month = monthOf(req.query.month) || new Date().toISOString().slice(0, 7);
     const scope = P.scopeFor(req.user.grants, 'reviews.create');
+    const above = scope === 'all' ? [] : await managersOf(req.user);
     const emps = await Employee.find({ status: 'active', ...P.scopeFilter(scope, req.user, FIELDS) }).select('user employeeNo nameAr jobTitle team').populate('team', 'nameAr').sort({ employeeNo: 1 }).lean();
-    const people = emps.filter((e) => String(e.user) !== String(req.user.id));
+    const people = emps.filter((e) => String(e.user) !== String(req.user.id) && !above.includes(String(e.user)));
     const reviews = await Review.find({ month, user: { $in: people.map((e) => e.user) } }).select('user status average').lean();
     const byUser = Object.fromEntries(reviews.map((r) => [String(r.user), r]));
     res.json({
@@ -107,6 +111,7 @@ exports.create = async (req, res) => {
     const emp = await Employee.findOne({ user, status: 'active' }).select('user employeeNo nameAr team').lean();
     if (!emp) throw new HttpError(400, 'الموظف مش موجود. / Employee not found.');
     if (!P.recordInScope(req.scope, req.user, { user: emp.user, team: emp.team }, FIELDS)) throw new HttpError(403, 'Forbidden.');
+    if (req.scope !== 'all' && (await managersOf(req.user)).includes(String(user))) throw new HttpError(403, 'مينفعش تقيّم مديرك. / You cannot review your own manager.');
     if (await Review.exists({ user, month })) throw new HttpError(409, 'تقييم الشهر ده موجود. / This month already has a review.', 'DUPLICATE');
     const crit = await criteria();
     const r = await Review.create({

@@ -71,6 +71,15 @@ export const MENUS = {
     { to: '/attendance', key: 'navMyAttendance', icon: '◷', tabs: [T('/attendance', 'navMyAttendance'), T('/leaves', 'navMyLeaves')] },
     mine([T('/my-payslips', 'myPayslipsNav'), T('/my-performance', 'nv_myReview')])
   ],
+  // The teams manager (24 Dec 2026): the leader's menu, over all their teams
+  team_manager: [
+    { to: '/', key: 'navMyDay', icon: '⌂', end: true },
+    { to: '/customers', key: 'navMyCustomers', icon: '◉', tabs: [T('/customers', 'navMyCustomers'), T('/lookup', 'nv_lookup'), T('/access-requests', 'nv_access')] },
+    { to: '/my-team', key: 'mt_teams', icon: '⚑', tabs: [T('/my-team', 'mt_teams'), T('/performance', 'reviewsNav')] },
+    { to: '/tasks', key: 'tasks', icon: '✓' },
+    { to: '/attendance', key: 'navMyAttendance', icon: '◷', tabs: [T('/attendance', 'navMyAttendance'), T('/leaves', 'navMyLeaves')] },
+    mine([T('/my-payslips', 'myPayslipsNav'), T('/my-performance', 'nv_myReview')])
+  ],
   // An employee: their own customers and work
   employee: [
     { to: '/', key: 'navMyDay', icon: '⌂', end: true },

@@ -94,7 +94,7 @@ function manualDoc(req, p, number, batchNo = '') {
 }
 
 exports.issueManual = async (req, res) => {
-    if (!['owner', 'service'].includes(P.roleLevel(req.user.role))) throw new HttpError(403, 'المالك والمدير العام وخدمة العملاء فقط. / The owner, the general manager and customer service only.', 'FORBIDDEN');
+    if (!['owner', 'service'].includes(P.roleLevel(req.user.role))) throw new HttpError(403, 'رئيس مجلس الإدارة والمدير التنفيذي ومسؤول شؤون المتدربين فقط. / The chairman, the CEO and the trainee affairs officer only.', 'FORBIDDEN');
     const b = req.body || {};
     const p = await prepareManual(b);
     const { name, program, linkTo } = p;
@@ -123,7 +123,7 @@ function numbersFrom(start, count) {
 }
 
 exports.issueBundle = async (req, res) => {
-    if (!['owner', 'service'].includes(P.roleLevel(req.user.role))) throw new HttpError(403, 'المالك والمدير العام وخدمة العملاء فقط. / The owner, the general manager and customer service only.', 'FORBIDDEN');
+    if (!['owner', 'service'].includes(P.roleLevel(req.user.role))) throw new HttpError(403, 'رئيس مجلس الإدارة والمدير التنفيذي ومسؤول شؤون المتدربين فقط. / The chairman, the CEO and the trainee affairs officer only.', 'FORBIDDEN');
     const b = req.body || {};
     const shared = { date: b.date };
     let forms;
@@ -181,7 +181,7 @@ exports.issueBundle = async (req, res) => {
 
 // A bundle again: its certificates, to download them together later
 exports.bundle = async (req, res) => {
-    if (!['owner', 'service'].includes(P.roleLevel(req.user.role))) throw new HttpError(403, 'المالك والمدير العام وخدمة العملاء فقط. / The owner, the general manager and customer service only.', 'FORBIDDEN');
+    if (!['owner', 'service'].includes(P.roleLevel(req.user.role))) throw new HttpError(403, 'رئيس مجلس الإدارة والمدير التنفيذي ومسؤول شؤون المتدربين فقط. / The chairman, the CEO and the trainee affairs officer only.', 'FORBIDDEN');
     const no = str(req.params.no, 20).toUpperCase();
     const items = await Certificate.find({ batchNo: no }).select('-pdf_data').sort({ cert_num: 1 }).lean();
     if (!items.length) throw new HttpError(404, 'Not found.');
@@ -198,7 +198,7 @@ const linkFields = (c) => ({ customer: c ? c._id : null, userId: c ? c.user || n
 
 // Later: link a hand-written certificate to a customer's profile, or unlink it (the owner and the assistant)
 exports.linkManual = async (req, res) => {
-    if (!['owner', 'service'].includes(P.roleLevel(req.user.role))) throw new HttpError(403, 'المالك والمدير العام وخدمة العملاء فقط. / The owner, the general manager and customer service only.', 'FORBIDDEN');
+    if (!['owner', 'service'].includes(P.roleLevel(req.user.role))) throw new HttpError(403, 'رئيس مجلس الإدارة والمدير التنفيذي ومسؤول شؤون المتدربين فقط. / The chairman, the CEO and the trainee affairs officer only.', 'FORBIDDEN');
     const cert = await Certificate.findById(req.params.id);
     if (!cert) throw new HttpError(404, 'Not found.');
     if (cert.kind !== 'manual') throw new HttpError(400, 'الربط متاح للشهادات اليدوية فقط. / Only hand-written certificates are linked here.', 'NOT_MANUAL');
@@ -625,7 +625,7 @@ exports._emailCertificate = emailCertificate;
 // kept on the certificate (edits) and in the audit log; a delete keeps a copy in the audit log.
 
 const ownerOnly = (req) => {
-    if (!['owner', 'service'].includes(P.roleLevel(req.user.role))) throw new HttpError(403, 'المالك والمدير العام وخدمة العملاء فقط. / The owner, the general manager and customer service only.', 'FORBIDDEN');
+    if (!['owner', 'service'].includes(P.roleLevel(req.user.role))) throw new HttpError(403, 'رئيس مجلس الإدارة والمدير التنفيذي ومسؤول شؤون المتدربين فقط. / The chairman, the CEO and the trainee affairs officer only.', 'FORBIDDEN');
 };
 const EDIT_KEYS = ['cert_num', 'trainee_name', 'nameEn', 'program_name', 'programNameEn', 'program_type', 'docType', 'hours', 'issue_date', 'design'];
 const plain = (v) => JSON.parse(JSON.stringify(v === undefined ? null : v));

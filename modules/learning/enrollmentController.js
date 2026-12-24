@@ -287,7 +287,7 @@ exports.update = async (req, res) => {
                     throw new HttpError(409, `لسه على العميل ${t} من البرنامج ده. اختار: يفضل عليه ولا يتشال؟ / The customer still owes ${t} on this program. Choose whether it stays owed or is dropped.`, 'REMAINING_CHOICE');
                 }
                 if (req.body.remaining === 'drop') {
-                    if (P.scopeFor(req.user.grants, 'payments.approve') !== 'all') throw new HttpError(403, 'شيل المتبقي للمالك والمدير العام. اختار «يفضل عليه» واطلبه منهم. / Only the owner and the general manager drop money owed. Keep it and ask them.', 'FORBIDDEN');
+                    if (P.scopeFor(req.user.grants, 'payments.approve') !== 'all') throw new HttpError(403, 'شيل المتبقي لرئيس مجلس الإدارة والمدير التنفيذي. اختار «يفضل عليه» واطلبه منهم. / Only the chairman and the CEO drop money owed. Keep it and ask them.', 'FORBIDDEN');
                     await remaining.assertCanDrop(owed);
                     drop = owed;
                 }
@@ -324,7 +324,7 @@ exports.update = async (req, res) => {
     }
     if (req.body.enrolledAt !== undefined) {
         const at = parseDate(req.body.enrolledAt);
-        if (!P.isManagement(req.user.role)) throw new HttpError(403, 'تاريخ التسجيل يعدّله المالك أو المدير العام. / Only the owner and the general manager change the enrollment date.');
+        if (!P.isManagement(req.user.role)) throw new HttpError(403, 'تاريخ التسجيل يعدّله رئيس مجلس الإدارة أو المدير التنفيذي. / Only the chairman and the CEO change the enrollment date.');
         if (!at || at > new Date()) throw new HttpError(400, 'تاريخ التسجيل غير صالح. / Invalid enrollment date.');
         if (+at !== +e.enrolledAt) {
             changes.enrolledAt = { from: e.enrolledAt, to: at };

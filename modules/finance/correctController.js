@@ -37,7 +37,7 @@ const editedLine = (no, changes) => {
 };
 
 const requireManagement = (req) => {
-    if (!P.isManagement(req.user.role)) throw new HttpError(403, 'التعديل للمالك والمدير العام فقط. / Only the owner and the general manager can edit this.', 'FORBIDDEN');
+    if (!P.isManagement(req.user.role)) throw new HttpError(403, 'التعديل لرئيس مجلس الإدارة والمدير التنفيذي فقط. / Only the chairman and the CEO can edit this.', 'FORBIDDEN');
 };
 
 // ---- a charge: description, program, amount, discount, installments ----

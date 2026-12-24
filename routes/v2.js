@@ -154,6 +154,7 @@ router.put('/departments/:id', validId(), all('teams.update'), handle(hr.saveDep
 router.get('/teams', can('teams.view'), handle(hr.listTeams));
 router.post('/teams', all('teams.create'), handle(hr.saveTeam));
 router.put('/teams/:id', validId(), all('teams.update'), handle(hr.saveTeam));
+router.put('/team-managers/:id', validId(), all('teams.update'), handle(hr.setManagedTeams));
 router.get('/employees', can('employees.view'), handle(hr.listEmployees));
 router.post('/employees', all('employees.create'), handle(hr.createEmployee));
 router.get('/employees/:id', validId(), can('employees.view'), handle(hr.getEmployee));

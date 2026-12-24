@@ -16,7 +16,7 @@ const PAYMENT = {
   account: { nameAr: 'بنك مصر - الحساب الجاري', nameEn: 'Banque Misr' },
   charge: { chargeNo: 'CH-000044', description: 'القسط الأول - ماجستير إدارة الأعمال التنفيذي' },
   enrollment: { enrollmentNo: 'EN-000044', programTitleAr: 'ماجستير إدارة الأعمال التنفيذي' },
-  collectedBy: { name: 'أحمد سمير' }, recordedBy: { name: 'أحمد سمير' }, confirmedBy: { name: 'مدير النظام' }
+  collectedBy: { name: 'أحمد سمير' }, recordedBy: { name: 'أحمد سمير' }, confirmedBy: { name: 'رئيس مجلس الإدارة' }
 };
 
 const CERT = (kind) => ({

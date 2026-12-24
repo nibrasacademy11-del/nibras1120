@@ -1377,6 +1377,8 @@ body {
 /* choosing a role (sign-in accounts) */
 .role-pick { display: grid; gap: 8px; margin-bottom: 10px; }
 .role-pick__opt { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px; cursor: pointer; }
+.team-picks { display: grid; gap: 6px; }
+.team-picks .check { padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px; cursor: pointer; }
 .role-pick__opt input { grid-row: span 2; accent-color: var(--primary); }
 .role-pick__opt small { grid-column: 2; }
 .role-pick__opt.on { border-color: var(--primary); background: rgba(112, 26, 43, 0.05); }

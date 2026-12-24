@@ -17,7 +17,7 @@ const { customerAccess } = require('../../lib/customerAccess');
 const { HttpError } = require('../../lib/http');
 const { addEvent, contacted } = require('./service');
 
-const MAIL_ROLES = ['super_admin', 'assistant', 'team_leader'];
+const MAIL_ROLES = ['super_admin', 'assistant', 'team_manager', 'team_leader'];
 const canMailbox = (user) => MAIL_ROLES.includes(user && user.role);
 const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const production = () => process.env.NODE_ENV === 'production';
@@ -129,7 +129,7 @@ function emailHtml(text, sender) {
         + `</div></div>`;
 }
 
-const ROLE_AR = { super_admin: 'الإدارة', assistant: 'المدير العام', team_leader: 'قائد فريق' };
+const ROLE_AR = { super_admin: 'الإدارة', assistant: 'المدير التنفيذي', team_manager: 'مدير الفرق', team_leader: 'قائد فريق' };
 
 // POST /customers/:id/email { subject, text }
 exports.emailCustomer = async (req, res) => {

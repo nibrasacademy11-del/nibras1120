@@ -171,7 +171,7 @@ exports.setPeriod = async (req, res) => {
     if (!reason) throw new HttpError(400, 'السبب مطلوب. / A reason is required.', 'REASON_REQUIRED');
     if (status === 'closed' && key >= M.periodKey(new Date())) throw new HttpError(400, 'لا يمكن إقفال الشهر الحالي أو شهر قادم. / The current or a future month cannot be closed.');
     // Reopening a closed month is rare and sensitive: the owner and the general manager only
-    if (status === 'open' && !P.isManagement(req.user.role)) throw new HttpError(403, 'إعادة فتح فترة مقفلة للمالك والمدير العام فقط. / Only the owner or the general manager can reopen a closed period.');
+    if (status === 'open' && !P.isManagement(req.user.role)) throw new HttpError(403, 'إعادة فتح فترة مقفلة لرئيس مجلس الإدارة والمدير التنفيذي فقط. / Only the chairman or the CEO can reopen a closed period.');
     if (status === 'closed') {
         const pending = await F.Payment.countDocuments({ period: key, status: 'pending' });
         if (pending) throw new HttpError(409, `يوجد ${pending} دفعة بانتظار التأكيد في هذا الشهر. / ${pending} payments in this month are still waiting for confirmation.`, 'PENDING_PAYMENTS');

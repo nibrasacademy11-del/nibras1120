@@ -60,15 +60,15 @@ test('customer service role, payment statements and price quotes', { skip }, asy
     const login = async (email) => (await call('POST', '/api/auth/app/login', { body: { email, password: pw } })).data.token;
 
     try {
-        assert.equal(P.ROLE_LABELS.assistant.ar, 'المدير العام');
-        assert.equal(P.ROLE_LABELS.customer_service.ar, 'خدمة العملاء');
+        assert.equal(P.ROLE_LABELS.assistant.ar, 'المدير التنفيذي');
+        assert.equal(P.ROLE_LABELS.customer_service.ar, 'مسؤول شؤون المتدربين');
         const tc = await login(cs.email);
         const te = await login(emp.email);
         const to = await login(owner.email);
 
         // the role: every customer file, but no money figures, staff or website
         const me = await call('GET', '/api/v2/me', { token: tc });
-        assert.equal(me.data.user.roleLabel.ar, 'خدمة العملاء');
+        assert.equal(me.data.user.roleLabel.ar, 'مسؤول شؤون المتدربين');
         assert.equal(me.data.grants['customers.view'], 'all');
         assert.equal(me.data.grants['certificates.create'], 'all');
         assert.ok(!me.data.grants['accounts.view'] && !me.data.grants['employees.update'] && !me.data.grants['website.manage']);

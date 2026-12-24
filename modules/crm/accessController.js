@@ -19,14 +19,15 @@ const isAdminApprover = (req) => P.scopeFor(req.user.grants, 'access_requests.ap
 const isTeamApprover = (req, customer) => P.scopeFor(req.user.grants, 'access_requests.approve') === 'team'
     && !!customer && customer.team != null && (req.user.teamIds || []).map(String).includes(String(customer.team));
 
-// Who hears of a new request: the employee responsible, the leaders of the file's team, the owner
+// Who hears of a new request: the employee responsible, the leader and the manager of the file's team, the owner
 // and the assistant (each person once; never the one asking)
 async function deciders(customer, requesterId) {
     const ids = new Set();
     if (customer.owner) ids.add(String(customer.owner));
     if (customer.team) {
-        const team = await require('../../models/Team').findById(customer.team).select('leader').lean();
+        const team = await require('../../models/Team').findById(customer.team).select('leader manager').lean();
         if (team?.leader) ids.add(String(team.leader));
+        if (team?.manager) ids.add(String(team.manager));
     }
     const admins = await User.find({ role: { $in: ['super_admin', 'assistant', 'customer_support'] }, status: 'active' }).select('_id').lean();
     for (const a of admins) ids.add(String(a._id));

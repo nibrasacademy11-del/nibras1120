@@ -12,7 +12,7 @@ const TONE = { pending: 'gold', accepted: 'info', active: 'ok', rejected: 'muted
 
 export default function MyTeam() {
   const { t } = useI18n();
-  const { can } = useAuth();
+  const { can, me } = useAuth();
   const team = useLoad(can('teams.view', 'team') ? '/api/v2/my-team' : null);
   const invites = useLoad(can('teams.invite', 'team') ? '/api/v2/team-invitations' : null);
   const [inviting, setInviting] = useState(false);
@@ -22,7 +22,7 @@ export default function MyTeam() {
   return (
     <>
       <div className="page-head">
-        <h1 className="page-title">{t('mt_title')}</h1>
+        <h1 className="page-title">{t(me.user.role === 'team_manager' ? 'mt_teams' : 'mt_title')}</h1>
         {can('teams.invite', 'team') && (
           <div className="row">
             <button type="button" className="btn btn--primary" onClick={() => setAdding(true)}>+ {t('jr_add')}</button>
@@ -36,12 +36,12 @@ export default function MyTeam() {
             <>
               {d.teams.length === 0 && (can('teams.view', 'all')
                 ? <p className="card empty">{t('mt_allTeamsHint')} <Link to="/teams">{t('teams')}</Link></p>
-                : <p className="card empty">{t('mt_noTeam')}</p>)}
+                : <p className="card empty">{t(me.user.role === 'team_manager' ? 'mt_noTeams' : 'mt_noTeam')}</p>)}
               {d.teams.map((tm) => (
                 <section key={tm._id} className="card">
                   <div className="card-head">
                     <h2>{tm.nameAr}</h2>
-                    <span className="muted">{tm.department && `${tm.department} · `}{t('mt_leader')}: <strong>{tm.leader || '—'}</strong></span>
+                    <span className="muted">{tm.department && `${tm.department} · `}{t('mt_leader')}: <strong>{tm.leader || '—'}</strong>{tm.manager && <> · {t('tmg_manager')}: <strong>{tm.manager}</strong></>}</span>
                   </div>
                   <div className="table-wrap">
                     <table className="table">

@@ -12,7 +12,7 @@ const pages = (items) => [...new Set(items.flatMap((i) => [i.to, ...(i.tabs || [
 test('every role has a short menu', async () => {
     const { menuItems } = await load();
     // the owner got «حسابي» (9 Dec 2026), customer service has its own menu
-    for (const [role, max] of [['super_admin', 8], ['assistant', 8], ['team_leader', 6], ['customer_service', 6], ['employee', 5], ['customer', 6]]) {
+    for (const [role, max] of [['super_admin', 8], ['assistant', 8], ['team_manager', 6], ['team_leader', 6], ['customer_service', 6], ['employee', 5], ['customer', 6]]) {
         const n = menuItems({ role }).length;
         assert.ok(n <= max, `${role}: ${n}`);
     }
@@ -27,9 +27,11 @@ test('an employee sees their own work, never money, settings, the website or oth
 
 test('a team leader adds their team, nothing administrative', async () => {
     const { menuItems } = await load();
-    const p = pages(menuItems({ role: 'team_leader' }));
-    for (const shown of ['/my-team', '/performance', '/access-requests']) assert.ok(p.includes(shown), shown);
-    for (const hidden of ['/finance', '/payroll', '/settings', '/employees', '/audit']) assert.ok(!p.includes(hidden), hidden);
+    for (const role of ['team_leader', 'team_manager']) {
+        const p = pages(menuItems({ role }));
+        for (const shown of ['/my-team', '/performance', '/access-requests']) assert.ok(p.includes(shown), shown);
+        for (const hidden of ['/finance', '/payroll', '/settings', '/employees', '/audit']) assert.ok(!p.includes(hidden), hidden);
+    }
 });
 
 test('the general manager reaches every page of the owner (12 Dec 2026)', async () => {

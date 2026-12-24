@@ -82,7 +82,7 @@ const contactLine = (x) => `${x.channel}${x.outcome ? ` · ${x.outcome}` : ''}: 
 // (23 Dec 2026) The owner and the general manager correct or delete a logged contact. The earlier
 // values stay in its edit history and in the audit log.
 exports.updateCommunication = async (req, res) => {
-    if (!P.isManagement(req.user.role)) throw new HttpError(403, 'التعديل للمالك والمدير العام فقط. / Only the owner and the general manager can edit this.', 'FORBIDDEN');
+    if (!P.isManagement(req.user.role)) throw new HttpError(403, 'التعديل لرئيس مجلس الإدارة والمدير التنفيذي فقط. / Only the chairman and the CEO can edit this.', 'FORBIDDEN');
     const item = await Communication.findById(req.params.commId);
     if (!item || item.archived) throw new HttpError(404, 'Not found.');
     await loadCustomer(req, item.customer, { minLevel: 'file' });

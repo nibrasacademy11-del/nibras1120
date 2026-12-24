@@ -108,7 +108,7 @@ export default function StaffContactCard() {
   );
 }
 
-const MAIL_ROLES = ['super_admin', 'assistant', 'team_leader'];
+const MAIL_ROLES = ['super_admin', 'assistant', 'team_manager', 'team_leader'];
 
 // "Email" on the customer file: team leaders and above, when the customer has an email
 export function EmailButton({ c }) {

@@ -23,7 +23,7 @@ test('super admin holds every permission, whatever is saved for it', () => {
 });
 
 test('four staff accounts and the customer; old roles read as their replacement (16 Nov 2026)', () => {
-    assert.deepEqual(P.ROLES, ['super_admin', 'assistant', 'team_leader', 'customer_service', 'employee', 'customer']);
+    assert.deepEqual(P.ROLES, ['super_admin', 'assistant', 'team_manager', 'team_leader', 'customer_service', 'employee', 'customer']);
     for (const old of ['admin', 'hr_manager', 'finance_manager', 'accountant', 'cms_manager']) {
         assert.equal(P.normalizeRole(old), 'employee', old);
         assert.equal(P.isAdminRole(old), false, old);

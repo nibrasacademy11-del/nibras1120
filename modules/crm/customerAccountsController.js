@@ -130,7 +130,7 @@ exports.createForCustomer = async (req, res) => {
     if (c.user) throw new HttpError(409, 'العميل ده عنده حساب بالفعل. / This customer already has an account.', 'HAS_ACCOUNT');
     const email = String(req.body.email || (c.contact && c.contact.email) || '').trim().toLowerCase();
     if (!EMAIL_PATTERN.test(email) || email.length > 200) throw new HttpError(400, 'اكتب إيميل صحيح للعميل. / Enter a valid email for the customer.', 'INVALID_EMAIL');
-    if (await User.exists({ email })) throw new HttpError(409, 'الإيميل ده عليه حساب تاني. لو هو نفس العميل، اطلب من خدمة العملاء تربطه. / This email already has an account.', 'EMAIL_TAKEN');
+    if (await User.exists({ email })) throw new HttpError(409, 'الإيميل ده عليه حساب تاني. لو هو نفس العميل، اطلب من مسؤول شؤون المتدربين يربطه. / This email already has an account.', 'EMAIL_TAKEN');
     let password = typeof req.body.password === 'string' ? req.body.password.trim() : '';
     if (password && (password.length < 8 || password.length > 64)) throw new HttpError(400, 'كلمة المرور من 8 لـ 64 حرف. / The password must be 8 to 64 characters.', 'WEAK_PASSWORD');
     if (!password) password = temporaryPassword();

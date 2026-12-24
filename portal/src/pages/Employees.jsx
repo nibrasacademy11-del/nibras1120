@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { RoleDialog } from './SignInAccounts.jsx';
+import { ManagedTeams, RoleDialog } from './SignInAccounts.jsx';
 import { AddExisting } from './MyTeam.jsx';
 import { api } from '../api.js';
 import { useAuth, useManagement } from '../auth.jsx';
@@ -9,7 +9,7 @@ import { ErrorBox, Field, Loading, Modal, Pill, StaffSelect, useAction, useLoad 
 import { Money } from '../pages/Finance.jsx';
 
 // The academy's staff roles (PLAN-V2): the owner is set from the server, not here
-const STAFF_ROLES = ['employee', 'team_leader', 'customer_service', 'assistant'];
+const STAFF_ROLES = ['employee', 'team_leader', 'team_manager', 'customer_service', 'assistant'];
 
 function useOrg() {
   const teams = useLoad('/api/v2/teams');
@@ -279,6 +279,8 @@ export function Teams() {
   const { can } = useAuth();
   const teams = useLoad('/api/v2/teams');
   const departments = useLoad('/api/v2/departments');
+  const staff = useLoad('/api/v2/staff');
+  const managers = (staff.data?.items || []).filter((x) => x.role === 'team_manager');
   const [dialog, setDialog] = useState(null);
   const canEdit = can('teams.update', 'all');
   const canMove = can('teams.assign', 'all');
@@ -301,13 +303,14 @@ export function Teams() {
           {(d) => (!d.items.length ? <p className="muted">{t('noData')}</p> : (
             <div className="table-wrap">
               <table className="table">
-                <thead><tr><th>{t('name')}</th><th>{t('department')}</th><th>{t('leader')}</th><th>{t('members')}</th><th /></tr></thead>
+                <thead><tr><th>{t('name')}</th><th>{t('department')}</th><th>{t('leader')}</th><th>{t('tmg_manager')}</th><th>{t('members')}</th><th /></tr></thead>
                 <tbody>
                   {d.items.map((x) => (
                     <tr key={x._id} className={x.active ? '' : 'muted'}>
                       <td><strong>{label({ ar: x.nameAr, en: x.nameEn })}</strong></td>
                       <td>{x.department ? label({ ar: x.department.nameAr, en: x.department.nameEn }) : '—'}</td>
-                      <td>{x.leader ? x.leader.name : '—'}</td>
+                      <td>{x.leader ? x.leader.name : '—'}{canEdit && x.leaderOutside && <div className="muted"><small>{t('tmg_leaderOutside')}</small></div>}</td>
+                      <td>{x.manager ? x.manager.name : '—'}</td>
                       <td>{x.members}</td>
                       <td className="actions">
                         {canMove && <button type="button" className="btn btn--small btn--primary" onClick={() => setDialog({ kind: 'members', item: x })}>{t('tm_members')}</button>}
@@ -321,6 +324,25 @@ export function Teams() {
           ))}
         </Loading>
       </section>
+      {canEdit && (
+        <section className="card">
+          <h2>{t('tmg_managers')}</h2>
+          <p className="muted">{t('tmg_hint')}</p>
+          {!managers.length ? <p className="empty">{t('tmg_none')} <Link to="/user-accounts">{t('tmg_goAccounts')}</Link></p> : (
+            <ul className="pick-list">
+              {managers.map((m) => {
+                const his = (teams.data?.items || []).filter((x) => x.manager && String(x.manager._id) === m.id);
+                return (
+                  <li key={m.id}>
+                    <span><strong>{m.name}</strong><br /><small className="muted">{his.length ? his.map((x) => label({ ar: x.nameAr, en: x.nameEn })).join(' · ') : t('mt_noTeams')}</small></span>
+                    <button type="button" className="btn btn--small btn--primary" onClick={() => setDialog({ kind: 'managed', user: { _id: m.id, name: m.name } })}>{t('tmg_choose')}</button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      )}
       <section className="card">
         <h2>{t('departments')}</h2>
         <Loading state={departments}>
@@ -334,7 +356,8 @@ export function Teams() {
         </Loading>
       </section>
       {dialog && dialog.kind === 'members' && <TeamMembers team={dialog.item} teams={teams.data?.items || []} onClose={() => setDialog(null)} onChanged={teams.reload} />}
-      {dialog && dialog.kind !== 'members' && <OrgForm kind={dialog.kind} item={dialog.item} departments={departments.data?.items || []} onClose={() => setDialog(null)} onSaved={done} />}
+      {dialog && dialog.kind === 'managed' && <ManagedTeams user={dialog.user} onClose={() => setDialog(null)} onSaved={done} />}
+      {dialog && !['members', 'managed'].includes(dialog.kind) && <OrgForm kind={dialog.kind} item={dialog.item} departments={departments.data?.items || []} onClose={() => setDialog(null)} onSaved={done} />}
     </>
   );
 }

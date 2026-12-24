@@ -491,7 +491,7 @@ exports.updateUser = async (req, res) => {
             }
         }
         if (normalizeRole(user.role) === 'super_admin' && !actorIsSuper) {
-            return res.status(403).json({ message: 'فقط مدير النظام يمكنه تعديل حساب مدير النظام.' });
+            return res.status(403).json({ message: 'فقط رئيس مجلس الإدارة يمكنه تعديل حساب رئيس مجلس الإدارة.' });
         }
 
         const roleChanging = role !== undefined && role !== user.role;
@@ -513,7 +513,7 @@ exports.updateUser = async (req, res) => {
             }
             // Only the super admin hands out or takes away the two admin roles
             if (!actorIsSuper && (ADMIN_ROLES.includes(role) || ADMIN_ROLES.includes(normalizeRole(user.role)))) {
-                return res.status(403).json({ message: 'فقط مدير النظام يمكنه منح أو سحب صلاحية المدير.' });
+                return res.status(403).json({ message: 'فقط رئيس مجلس الإدارة يمكنه منح أو سحب صلاحية المدير.' });
             }
         }
 
@@ -567,7 +567,7 @@ exports.deleteUser = async (req, res) => {
             return res.status(403).json({ message: owner.MESSAGE, code: 'PRIMARY_OWNER' });
         }
         if (ADMIN_ROLES.includes(normalizeRole(target.role)) && req.user.role !== 'super_admin') {
-            return res.status(403).json({ message: 'فقط مدير النظام يمكنه حذف حساب مدير.' });
+            return res.status(403).json({ message: 'فقط رئيس مجلس الإدارة يمكنه حذف حساب مدير.' });
         }
         // Accounts with history in the management system are never deleted (their records point to them)
         const Employee = require('../models/Employee');

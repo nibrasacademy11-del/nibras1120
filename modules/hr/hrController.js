@@ -51,10 +51,13 @@ exports.saveDepartment = async (req, res) => {
 
 exports.listTeams = async (req, res) => {
     const filter = req.scope === 'all' ? {} : { _id: { $in: req.user.teamIds } };
-    const teams = await Team.find(filter).populate('leader', 'name email').populate('department', 'nameAr nameEn').sort({ active: -1, nameAr: 1 }).lean();
+    const teams = await Team.find(filter).populate('leader', 'name email').populate('manager', 'name').populate('department', 'nameAr nameEn').sort({ active: -1, nameAr: 1 }).lean();
     const counts = await Employee.aggregate([{ $match: { status: 'active', team: { $in: teams.map((t) => t._id) } } }, { $group: { _id: '$team', n: { $sum: 1 } } }]);
     const byTeam = Object.fromEntries(counts.map((c) => [String(c._id), c.n]));
-    res.json({ items: teams.map((t) => ({ ...t, members: byTeam[String(t._id)] || 0 })) });
+    // a leader who is not a member of the team keeps their own customers outside it: the page says so
+    const leaders = await Employee.find({ user: { $in: teams.map((t) => t.leader?._id).filter(Boolean) } }).select('user team').lean();
+    const teamOfLeader = Object.fromEntries(leaders.map((e) => [String(e.user), String(e.team || '')]));
+    res.json({ items: teams.map((t) => ({ ...t, members: byTeam[String(t._id)] || 0, leaderOutside: !!t.leader && teamOfLeader[String(t.leader._id)] !== String(t._id) })) });
 };
 
 exports.saveTeam = async (req, res) => {
@@ -86,6 +89,26 @@ exports.saveTeam = async (req, res) => {
         await audit.record(req, { action: 'team.created', resource: 'teams', resourceId: doc._id, summary: `Team ${doc.nameAr}` });
     }
     res.json({ item: doc });
+};
+
+// The teams one manager runs (role team_manager), chosen together. A team has one manager, so a team
+// taken here leaves the manager it had. Its leader and members stay as they are.
+exports.setManagedTeams = async (req, res) => {
+    const user = await User.findById(req.params.id).select('name role status');
+    if (!user || user.status === 'disabled' || P.normalizeRole(user.role) !== 'team_manager') throw new HttpError(400, 'اختر شخص دوره «مدير الفرق». / Choose someone whose role is teams manager.', 'NOT_A_MANAGER');
+    if (!Array.isArray(req.body.teams) || req.body.teams.length > 200 || !req.body.teams.every(oid)) throw new HttpError(400, 'اختر الفرق. / Choose the teams.');
+    const ids = [...new Set(req.body.teams.map(String))];
+    const chosen = await Team.find({ _id: { $in: ids } }).select('nameAr manager').lean();
+    if (chosen.length !== ids.length) throw new HttpError(400, 'فيه فريق مش موجود. / A team was not found.');
+    const before = await Team.find({ manager: user._id }).select('nameAr').lean();
+    await Team.updateMany({ manager: user._id, _id: { $nin: ids } }, { $set: { manager: null } });
+    await Team.updateMany({ _id: { $in: ids } }, { $set: { manager: user._id } });
+    const names = (list) => list.map((x) => x.nameAr).sort().join('، ');
+    if (names(before) !== names(chosen)) {
+        await audit.record(req, { action: 'team.manager_set', resource: 'teams', resourceId: user._id, summary: `Teams of ${user.name}`, changes: { teams: { from: names(before), to: names(chosen) } } });
+        if (chosen.length) await require('../crm/service').notify(user._id, { type: 'team.manager', titleAr: `بقيت مدير: ${names(chosen)}`, titleEn: `You now manage: ${names(chosen)}`, link: '/my-team' });
+    }
+    res.json({ teams: chosen.map((x) => ({ _id: x._id, nameAr: x.nameAr })) });
 };
 
 // ---- employees ----
@@ -170,7 +193,7 @@ function checkRoleAssignment(req, role, currentRole) {
     if (!P.ROLES.includes(role) || role === 'customer') throw new HttpError(400, 'دور غير صالح لموظف. / Not a staff role.');
     const touchesAdmin = ADMIN_ROLES.includes(role) || (currentRole && ADMIN_ROLES.includes(P.normalizeRole(currentRole)));
     if (touchesAdmin && req.user.role !== 'super_admin') {
-        throw new HttpError(403, 'فقط مدير النظام يمكنه منح أو سحب صلاحية المدير. / Only the super admin hands out admin roles.');
+        throw new HttpError(403, 'فقط رئيس مجلس الإدارة يمكنه منح أو سحب صلاحية رئيس مجلس الإدارة. / Only the chairman hands out the chairman role.');
     }
 }
 
@@ -263,7 +286,7 @@ exports.updateEmployee = async (req, res) => {
         const scope = P.scopeFor(req.user.grants, 'teams.assign');
         const deptTeams = (req.user.departmentTeamIds || []).map(String);
         const inDept = scope === 'department' && (!before.team || deptTeams.includes(before.team)) && (!next.team || deptTeams.includes(String(next.team)));
-        if (scope !== 'all' && !inDept) throw new HttpError(403, 'نقل الموظفين بين الفرق للمالك والموارد البشرية. / Only the owner and HR move employees between teams.', 'FORBIDDEN');
+        if (scope !== 'all' && !inDept) throw new HttpError(403, 'نقل الموظفين بين الفرق لرئيس مجلس الإدارة والمدير التنفيذي. / Only the chairman and the CEO move employees between teams.', 'FORBIDDEN');
         if (String(emp.user._id || emp.user) === String(req.user.id) && !P.isManagement(req.user.role)) throw new HttpError(403, 'لا يمكنك نقل نفسك. / You cannot move yourself.', 'SELF_APPROVAL');
         if (next.team) {
             const target = await Team.findById(next.team).select('active department');
@@ -293,6 +316,7 @@ exports.updateEmployee = async (req, res) => {
             user.role = req.body.role;
             user.tokenVersion = (user.tokenVersion || 0) + 1;
             await user.save();
+            await require('../../lib/teams').releaseTeams(user._id, P.normalizeRole(from), P.normalizeRole(user.role));
             await sessions.revokeAllSessions(user._id, { reason: 'role_changed' });
             await audit.record(req, { action: 'user.role_changed', resource: 'users', resourceId: user._id, summary: `Role of ${user.email}`, changes: { role: { from, to: user.role } } });
         }
@@ -347,7 +371,7 @@ exports.deleteEmployee = async (req, res) => {
     if (!user) throw new HttpError(404, 'Not found.');
     if (String(user._id) === String(req.user.id)) throw new HttpError(400, 'لا يمكنك حذف حسابك. / You cannot delete your own account.', 'SELF');
     assertNotPrimaryOwner(user);
-    if (P.isAdminRole(user.role) && req.user.role !== 'super_admin') throw new HttpError(403, 'فقط المالك يمكنه حذف حساب مالك. / Only an owner deletes an owner account.', 'OWNER_ONLY');
+    if (P.isAdminRole(user.role) && req.user.role !== 'super_admin') throw new HttpError(403, 'فقط رئيس مجلس الإدارة يمكنه حذف حساب رئيس مجلس إدارة. / Only a chairman deletes a chairman account.', 'OWNER_ONLY');
     if (str(req.body.confirm, 40).toUpperCase() !== emp.employeeNo.toUpperCase()) {
         throw new HttpError(400, `اكتب رقم الموظف ${emp.employeeNo} للتأكيد. / Type the employee number ${emp.employeeNo} to confirm.`, 'CONFIRM_REQUIRED');
     }
@@ -389,6 +413,7 @@ exports.deleteEmployee = async (req, res) => {
         require('../../models/Session').deleteMany({ user: id })
     ]);
     await Team.updateMany({ leader: id }, { $set: { leader: null } });
+    await Team.updateMany({ manager: id }, { $set: { manager: null } });
     const email = user.email;
     await User.updateOne({ _id: id }, {
         $set: {
@@ -457,6 +482,7 @@ exports.offboardEmployee = async (req, res) => {
     await user.save();
     await sessions.revokeAllSessions(user._id, { reason: 'employee_left' });
     await Team.updateMany({ leader: user._id }, { $set: { leader: null } });
+    await Team.updateMany({ manager: user._id }, { $set: { manager: null } });
 
     await audit.record(req, { action: 'employee.left', resource: 'employees', resourceId: emp._id, summary: `Employee ${emp.employeeNo} left; moved ${moved.customers} customers, ${moved.tasks} tasks, ${moved.enrollments} enrollments and ${moved.complaints} complaints`, reason, meta: { transferTo: transferTo && String(transferTo), ...moved } });
     res.json({ message: 'تم.', moved });

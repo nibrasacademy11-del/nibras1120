@@ -134,9 +134,9 @@ test('my day and the monthly targets', { skip }, async (t) => {
             assert.deepEqual([r.data.item.collected, r.data.item.amountPercent, r.data.item.reachedCustomers, r.data.item.customersPercent, r.data.item.others], [800, 50, 2, 50, [{ currency: 'EGP', amount: 50 }]]);
             assert.equal((await o('PUT', '/api/v2/targets', { month, team: String(team._id), amount: 400, currency: 'SAR' })).data.item.amountPercent, 200);
             const mine = (await e('GET', '/api/v2/my-day')).data.target;
-            assert.deepEqual([mine.me.amountPercent, mine.team, mine.members.length], [50, null, 0]);
+            assert.deepEqual([mine.me.amountPercent, mine.teams.length, mine.members.length], [50, 0, 0]);
             const lead1 = (await l('GET', '/api/v2/my-day')).data.target;
-            assert.deepEqual([lead1.me, lead1.team.amountPercent, lead1.members.map((x) => String(x.id))], [null, 200, [String(emp._id)]]);
+            assert.deepEqual([lead1.me, lead1.teams[0].amountPercent, lead1.members.map((x) => String(x.id))], [null, 200, [String(emp._id)]]);
             assert.equal((await e2('GET', '/api/v2/my-day')).data.target.me, null);
         });
 

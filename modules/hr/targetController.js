@@ -72,7 +72,7 @@ async function rows(month, { users = [], teams = [] }) {
     };
 }
 
-const SELLERS = ['employee', 'team_leader', 'customer_service'];
+const SELLERS = ['employee', 'team_leader', 'team_manager', 'customer_service'];
 async function everyone() {
     const [active, teams] = await Promise.all([
         Employee.find({ status: 'active' }).distinct('user'),
@@ -121,22 +121,22 @@ exports.copy = async (req, res) => {
     res.json({ copied: add.length });
 };
 
-// My own target, and for a team leader the team's with its members (never money without a target:
+// My own target, and for whoever runs teams (a leader, or a manager over several) the teams' with its members (never money without a target:
 // a leader sees how far each one is, as they do in the monthly review)
 exports.forHome = async (user) => {
     const month = monthKey();
     const mine = await Target.exists({ month, user: oid(user.id) });
-    const out = { month, me: null, team: null, members: [] };
+    const out = { month, me: null, teams: [], members: [] };
     if (mine) out.me = (await rows(month, { users: [{ _id: oid(user.id), name: user.name, role: user.role }] })).people[0];
-    if (P.normalizeRole(user.role) === 'team_leader') {
-        const teams = await Team.find({ leader: user.id, active: { $ne: false } }).select('nameAr nameEn').lean();
+    if (['team_leader', 'team_manager'].includes(P.normalizeRole(user.role))) {
+        const teams = await Team.find(require('../../lib/teams').runBy(user.id)).select('nameAr nameEn').lean();
         const memberIds = await Employee.find({ team: { $in: teams.map((x) => x._id) }, status: 'active', user: { $ne: user.id } }).distinct('user');
         const set = await Target.find({ month, $or: [{ team: { $in: teams.map((x) => x._id) } }, { user: { $in: memberIds } }] }).lean();
         if (set.length) {
             const withTarget = new Set(set.map((x) => String(x.user || x.team)));
             const users = await User.find({ _id: { $in: memberIds.filter((x) => withTarget.has(String(x))) } }).select('name role').lean();
             const r = await rows(month, { users, teams: teams.filter((x) => withTarget.has(String(x._id))) });
-            out.team = r.teams[0] || null;
+            out.teams = r.teams;
             out.members = r.people;
         }
     }

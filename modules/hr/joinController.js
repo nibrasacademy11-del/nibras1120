@@ -7,6 +7,7 @@
 const mongoose = require('mongoose');
 const JoinRequest = require('../../models/TeamJoinRequest');
 const Team = require('../../models/Team');
+const { runBy } = require('../../lib/teams');
 const Employee = require('../../models/Employee');
 const P = require('../../lib/permissions');
 const audit = require('../../lib/audit');
@@ -23,7 +24,7 @@ async function addableTeams(req) {
     const scope = P.scopeFor(req.user.grants, 'teams.invite');
     if (scope === 'all') return Team.find({ active: true }).select('nameAr leader department').lean();
     if (scope === 'department') return Team.find({ active: true, _id: { $in: (req.user.departmentTeamIds || []).map(oid) } }).select('nameAr leader department').lean();
-    if (scope === 'team') return Team.find({ active: true, leader: oid(req.user.id) }).select('nameAr leader department').lean();
+    if (scope === 'team') return Team.find(runBy(oid(req.user.id))).select('nameAr leader department').lean();
     return [];
 }
 
@@ -54,7 +55,7 @@ exports.expireOld = expireOld;
 async function candidates(req) {
     const filter = { status: 'active', ...(movesDirectly(req) ? {} : { team: null }) };
     const emps = await Employee.find(filter).select('user employeeNo nameAr nameEn jobTitle phone team').populate('user', 'role status').populate('team', 'nameAr').lean();
-    return emps.filter((e) => e.user && e.user.status === 'active' && P.isStaffRole(e.user.role) && e.user.role !== 'super_admin' && String(e.user._id) !== String(req.user.id));
+    return emps.filter((e) => e.user && e.user.status === 'active' && P.isStaffRole(e.user.role) && e.user.role !== 'super_admin' && (movesDirectly(req) || e.user.role !== 'team_manager') && String(e.user._id) !== String(req.user.id));
 }
 
 // Search while typing: two letters or digits and up; by name (Arabic or English, any order, the
@@ -114,7 +115,7 @@ exports.create = async (req, res) => {
         if (team.leader && String(team.leader) !== String(emp.user._id)) await notify(team.leader, { type: 'team.member_added', titleAr: `${emp.nameAr} انضم لفريقك`, titleEn: `${emp.nameAr} joined your team`, link: '/my-team', dedupeKey: `moved-in:${emp._id}:${Date.now()}` });
         return res.status(201).json({ moved: true, employee: emp._id, team: team._id });
     }
-    if (emp.team) throw new HttpError(409, 'الموظف ده في فريق بالفعل. نقله بين الفرق بيكون من المالك أو الموارد البشرية. / This employee is already in a team.', 'IN_A_TEAM');
+    if (emp.team) throw new HttpError(409, 'الموظف ده في فريق بالفعل. نقله بين الفرق بيكون من رئيس مجلس الإدارة أو المدير التنفيذي. / This employee is already in a team.', 'IN_A_TEAM');
     await expireOld();
     const open = await JoinRequest.findOne({ employee: emp._id, status: 'pending' }).populate('team', 'nameAr').lean();
     if (open) throw new HttpError(409, `فيه طلب مفتوح للموظف ده بالفعل (${open.team ? open.team.nameAr : ''}). / There is already an open request for this employee.`, 'DUPLICATE');
