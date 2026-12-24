@@ -20,6 +20,7 @@ const groups = require('./groups');
 const progress = require('./progress');
 const CohortMember = require('../../models/CohortMember');
 const remaining = require('../finance/remaining');
+const F = require('../../models/finance');
 
 // Enrollments: a customer in a program, with each module progressing on its own
 
@@ -80,6 +81,7 @@ async function view(req, enrollment) {
         permissions: ctx ? {
             canUpdate: ctx.roles.worker,
             canManage: inScope(req, 'enrollments.manage', enrollment),
+            canChangeProgram: Enrollment.OPEN_STATUSES.includes(e.status) && P.hasScope(P.scopeFor(req.user.grants, 'enrollments.update'), 'team') && ctx.roles.worker,
             needsTeamLeader: ctx.needsTeamLeader
         } : {}
     };
@@ -365,6 +367,92 @@ exports.update = async (req, res) => {
         await audit.record(req, { action: 'enrollment.updated', resource: 'enrollments', resourceId: e._id, summary: e.enrollmentNo, reason, changes });
     }
     res.json({ item: await view(req, await Enrollment.findById(e._id).populate(POP)) });
+};
+
+// (24 Dec 2026) Enrolled in the wrong program by mistake: the team leader (their team), the general
+// manager and the owner put it right without cancelling and enrolling again. The number, employee,
+// date, money and commissions stay; the modules, the group and the text of its charges follow the new
+// program. The amount is never changed here: whoever does it sees what is recorded.
+exports.changeProgram = async (req, res) => {
+    const e = await load(req, req.params.id, 'enrollments.update');
+    assertVersion(e, req.body.__v);
+    if (!Enrollment.OPEN_STATUSES.includes(e.status)) throw new HttpError(409, 'التسجيل ده منتهي، فتخصصه متغيرش. / This enrollment is closed, so its program cannot change.', 'NOT_OPEN');
+    const program = await Course.findById(oid(req.body.program)).select('titleAr titleEn modulesRequired');
+    if (!program) throw new HttpError(400, 'اختر البرنامج. / Choose the program.');
+    if (String(program._id) === String(e.program)) throw new HttpError(400, 'ده نفس التخصص المسجل. / This is already the enrolled program.', 'SAME_PROGRAM');
+    const customer = await Customer.findById(e.customer._id);
+    if (await Enrollment.exists({ _id: { $ne: e._id }, customer: customer._id, program: program._id, status: { $in: Enrollment.OPEN_STATUSES } })) {
+        throw new HttpError(409, 'العميل مسجل في هذا البرنامج بالفعل. / The customer is already enrolled in this program.', 'ALREADY_ENROLLED');
+    }
+    if (await Certificate.exists({ enrollment: e._id, status: { $in: ['Valid', 'Suspended'] } })) {
+        throw new HttpError(409, 'طلعت شهادة على التخصص الحالي. لازم تتلغي الأول. / A certificate was issued for the current program; it has to be cancelled first.', 'HAS_CERTIFICATE');
+    }
+    if (e.modules.some((m) => m.status !== 'not_started') && req.body.resetProgress !== true) {
+        throw new HttpError(409, 'فيه محاور اتسجل فيها تقدم على التخصص الحالي، وهتبدأ من الأول في التخصص الجديد. / Some modules already have progress, which starts over in the new program.', 'HAS_PROGRESS');
+    }
+
+    let cohort = null;
+    if (req.body.cohort) {
+        cohort = await Cohort.findOne({ _id: oid(req.body.cohort), program: program._id });
+        if (!cohort) throw new HttpError(400, 'المجموعة لا تتبع هذا البرنامج. / The group is not part of this program.');
+        if (cohort.capacity > 0 && (await groups.activeCount(cohort._id)) >= cohort.capacity) throw new HttpError(409, 'المجموعة مكتملة. / The group is full.', 'COHORT_FULL');
+    } else {
+        cohort = await groups.nearestOpenGroup(program._id);
+    }
+    let modules = await ProgramModule.find({ program: program._id, active: true }).sort({ order: 1 }).lean();
+    if (!modules.length) modules = [await singleModule(program)];
+
+    const reason = str(req.body.reason, 500);
+    const old = { titleAr: e.programTitleAr, titleEn: e.programTitleEn, cohort: e.cohort };
+    const changes = {
+        program: { from: old.titleAr, to: program.titleAr },
+        cohort: { from: old.cohort ? old.cohort.nameAr : null, to: cohort ? cohort.nameAr : null },
+        // what the old modules had reached stays readable in the audit log
+        modules: { from: e.modules.map((m) => `${m.titleAr}: ${m.status}`), to: modules.map((m) => m.titleAr) }
+    };
+    e.program = program._id;
+    e.programTitleAr = program.titleAr;
+    e.programTitleEn = program.titleEn || '';
+    e.modules = modules.map(snapshot);
+    e.modulesRequired = program.modulesRequired || 0;
+    e.eligibleForFinalCertificate = false;
+    e.cohort = cohort ? cohort._id : null;
+    e.waitingSince = cohort ? null : new Date();
+    e.certificateDelivery = await certificateChoice(customer._id, program._id);
+    if (e.certificateDelivery && ['delivery', 'pdf'].includes(req.body.certificateDelivery)) e.certificateDelivery = req.body.certificateDelivery;
+    try {
+        await e.save();
+    } catch (err) {
+        if (err.code === 11000) throw new HttpError(409, 'العميل مسجل في هذا البرنامج بالفعل. / The customer is already enrolled in this program.', 'ALREADY_ENROLLED');
+        throw err;
+    }
+
+    await CohortMember.updateMany(
+        { customer: customer._id, status: 'active', $or: [{ enrollment: e._id }, ...(old.cohort ? [{ cohort: old.cohort._id }] : [])] },
+        { $set: { status: 'removed', removedAt: new Date(), removedBy: req.user.id, removeReason: 'اتغيّر التخصص' } }
+    );
+    if (cohort) await groups.addMember({ cohort, customer, enrollment: e._id, by: req.user.id, via: 'enrollment' });
+    const charges = await F.Charge.find({ enrollment: e._id, status: 'active' });
+    for (const ch of charges) {
+        if (!old.titleAr || !ch.description.includes(old.titleAr)) continue;
+        ch.$locals.correcting = true;
+        ch.description = ch.description.split(old.titleAr).join(program.titleAr).slice(0, 300);
+        await ch.save();
+    }
+
+    await addEvent(req, customer._id, 'enrollment_updated', `${e.enrollmentNo}: ${old.titleAr} ← ${program.titleAr}`, { meta: changes });
+    await audit.record(req, { action: 'enrollment.program_changed', resource: 'enrollments', resourceId: e._id, summary: `${e.enrollmentNo} ${customer.customerNo}: ${old.titleAr} → ${program.titleAr}`, reason, changes });
+    const owner = e.owner && (e.owner._id || e.owner);
+    if (owner && String(owner) !== String(req.user.id)) {
+        await notify(owner, {
+            type: 'enrollment_program_changed', link: `/enrollments/${e._id}`,
+            titleAr: `اتغيّر تخصص ${customer.nameAr} إلى: ${program.titleAr}`, titleEn: `${customer.nameAr}'s program is now: ${program.titleEn || program.titleAr}`
+        });
+    }
+    res.json({
+        item: await view(req, await Enrollment.findById(e._id).populate(POP)),
+        charges: charges.map((ch) => ({ chargeNo: ch.chargeNo, amount: ch.netAmount, currency: ch.currency }))
+    });
 };
 
 // Adds program modules created after the customer enrolled

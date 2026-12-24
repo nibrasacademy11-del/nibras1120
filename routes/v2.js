@@ -302,6 +302,8 @@ router.get('/enrollments', can('enrollments.view'), handle(enrollments.list));
 router.post('/enrollments', can('enrollments.create'), handle(enrollments.create));
 router.get('/enrollments/:id', validId(), can('enrollments.view'), handle(enrollments.get));
 router.put('/enrollments/:id', validId(), can('enrollments.update'), handle(enrollments.update));
+// (24 Dec 2026) a wrong program is put right by the team leader and above, not by the employee
+router.post('/enrollments/:id/program', validId(), can('enrollments.update', 'team'), handle(enrollments.changeProgram));
 router.post('/enrollments/:id/sync-modules', validId(), can('enrollments.update'), handle(enrollments.syncModules));
 router.post('/enrollments/:id/modules/:moduleId', validId(), validId('moduleId'), can('enrollments.view'), handle(enrollments.transition));
 router.get('/customers/:id/enrollments', validId(), can('enrollments.view'), handle(enrollments.forCustomer));

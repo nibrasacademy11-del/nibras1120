@@ -7,6 +7,7 @@ import { ErrorBox, Field, Loading, Modal, Pager, Pill, StaffSelect, useAction, u
 import { SplitEditor } from './Commissions.jsx';
 import { PrintButton, PrintHeader } from '../components/Print.jsx';
 import { RateDialog } from './Complaints.jsx';
+import { Money } from './Finance.jsx';
 
 const ENROLLMENT_STATUSES = ['active', 'on_hold', 'completed', 'withdrawn', 'cancelled'];
 const MODULE_STATUSES = ['not_started', 'in_progress', 'ready_for_review', 'approved', 'rejected', 'certificate_issued'];
@@ -180,12 +181,73 @@ function EditEnrollment({ e, onClose, onSaved }) {
   );
 }
 
+// Enrolled in the wrong program: the team leader and above choose the right one
+function ChangeProgram({ e, onClose, onSaved }) {
+  const { t, label } = useI18n();
+  const programs = useLoad('/api/v2/programs?limit=500');
+  const [f, setF] = useState({ program: '', cohort: '', certificateDelivery: '', reason: '', reset: false });
+  const [saved, setSaved] = useState(null);
+  const cohorts = useLoad(f.program ? `/api/v2/cohorts?program=${f.program}&open=1` : null, [f.program]);
+  const twoPrices = (programs.data?.items || []).some((p) => p._id === f.program && p.pdfPrice > 0);
+  const started = e.modules.filter((m) => m.status !== 'not_started').length;
+  const { busy, error, run } = useAction();
+  const set = (k) => (ev) => setF({ ...f, [k]: ev.target.value, ...(k === 'program' ? { cohort: '', certificateDelivery: '' } : {}) });
+  const submit = (ev) => {
+    ev.preventDefault();
+    run(() => api(`/api/v2/enrollments/${e._id}/program`, { method: 'POST', body: { __v: e.__v, program: f.program, cohort: f.cohort || undefined, certificateDelivery: f.certificateDelivery || undefined, reason: f.reason, resetProgress: f.reset } }))
+      .then(setSaved).catch(() => {});
+  };
+  const name = label({ ar: e.programTitleAr, en: e.programTitleEn });
+  if (saved) {
+    return (
+      <Modal title={t('cp_title')} onClose={onSaved}>
+        <div className="stack">
+          <div className="alert alert--ok">{t('cp_done').replace('{p}', label({ ar: saved.item.programTitleAr, en: saved.item.programTitleEn }))}</div>
+          {saved.charges.length > 0 && <p>{t('cp_money')} <strong>{saved.charges.map((ch, i) => <span key={ch.chargeNo}>{i > 0 && ' + '}<Money amount={ch.amount} currency={ch.currency} /></span>)}</strong>. {t('cp_moneyHint')}</p>}
+          <div className="row"><button type="button" className="btn btn--primary" onClick={onSaved}>{t('done')}</button></div>
+        </div>
+      </Modal>
+    );
+  }
+  return (
+    <Modal title={t('cp_title')} onClose={onClose}>
+      <form className="stack" onSubmit={submit}>
+        <p>{t('cp_now')} <strong>{name}</strong></p>
+        <Field label={t('cp_right')}>
+          <select required value={f.program} onChange={set('program')}>
+            <option value="">—</option>
+            {(programs.data?.items || []).filter((p) => p._id !== String(e.program)).map((p) => <option key={p._id} value={p._id}>{label({ ar: p.titleAr, en: p.titleEn })}</option>)}
+          </select>
+        </Field>
+        {f.program && (
+          <Field label={t('cohort')}>
+            <select value={f.cohort} onChange={set('cohort')}>
+              <option value="">{t('cp_autoGroup')}</option>
+              {(cohorts.data?.items || []).map((c) => <option key={c._id} value={c._id}>{label({ ar: c.nameAr, en: c.nameEn })}</option>)}
+            </select>
+          </Field>
+        )}
+        {twoPrices && (
+          <Field label={t('ce_paper')}>
+            <select value={f.certificateDelivery} onChange={set('certificateDelivery')}><option value="">{t('ce_auto')}</option><option value="delivery">{t('ce_delivery')}</option><option value="pdf">{t('ce_pdf')}</option></select>
+          </Field>
+        )}
+        <Field label={t('statusReason')}><input value={f.reason} maxLength={500} onChange={set('reason')} /></Field>
+        {started > 0 && <label className="check alert alert--warn"><input type="checkbox" required checked={f.reset} onChange={(ev) => setF({ ...f, reset: ev.target.checked })} /> {t('cp_reset').replace('{n}', started)}</label>}
+        <ErrorBox error={error} />
+        <div className="row"><button className="btn btn--primary" disabled={busy || !f.program}>{t('cp_title')}</button><button type="button" className="btn btn--ghost" onClick={onClose}>{t('cancel')}</button></div>
+      </form>
+    </Modal>
+  );
+}
+
 export function EnrollmentDetail() {
   const { id } = useParams();
   const { t, en, label, fmtDay } = useI18n();
   const { can } = useAuth();
   const state = useLoad(`/api/v2/enrollments/${id}`, [id]);
   const [editing, setEditing] = useState(false);
+  const [changing, setChanging] = useState(false);
   const sync = () => api(`/api/v2/enrollments/${id}/sync-modules`, { method: 'POST', body: {} }).then(state.reload);
   return (
     <Loading state={state}>
@@ -204,6 +266,7 @@ export function EnrollmentDetail() {
             <div className="row">
               <PrintButton what={`enrollment:${e.enrollmentNo}`} title={e.enrollmentNo} />
               {e.permissions?.canUpdate && <button type="button" className="btn btn--primary" onClick={() => setEditing(true)}>{t('edit')}</button>}
+              {e.permissions?.canChangeProgram && <button type="button" className="btn" onClick={() => setChanging(true)}>{t('cp_title')}</button>}
               {e.permissions?.canUpdate && <button type="button" className="btn btn--ghost" onClick={sync}>{t('syncModules')}</button>}
             </div>
           </div>
@@ -229,6 +292,7 @@ export function EnrollmentDetail() {
           </section>
           {can('commissions.view', 'all') && <SplitEditor enrollmentId={e._id} />}
           {editing && <EditEnrollment e={e} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); state.reload(); }} />}
+          {changing && <ChangeProgram e={e} onClose={() => setChanging(false)} onSaved={() => { setChanging(false); state.reload(); }} />}
         </>
       )}
     </Loading>
@@ -358,6 +422,7 @@ export function CustomerPrograms({ c }) {
   const state = useLoad(`/api/v2/customers/${c.id}/enrollments`);
   const [enrolling, setEnrolling] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [changing, setChanging] = useState(null);
   return (
     <section className="card">
       {can('enrollments.create') && <div className="card-head"><span /><button type="button" className="btn btn--primary" onClick={() => setEnrolling(true)}>+ {t('enroll')}</button></div>}
@@ -369,13 +434,14 @@ export function CustomerPrograms({ c }) {
                 <Link to={`/enrollments/${e._id}`}><strong>{label({ ar: e.programTitleAr, en: e.programTitleEn })}</strong></Link> <small className="muted" dir="ltr">{e.enrollmentNo}</small>
                 <div className="module-meta">{fmtDay(e.enrolledAt)}{e.cohort ? ` · ${label({ ar: e.cohort.nameAr, en: e.cohort.nameEn })}` : ''}{e.owner ? ` · ${e.owner.name}` : ''}</div>
               </div>
-              <div className="row"><ProgressBar progress={e.progress} /><Pill tone={e.status === 'completed' ? 'ok' : 'info'}>{en('enrollmentStatus', e.status)}</Pill>{e.permissions?.canUpdate && <button type="button" className="btn btn--small" onClick={() => setEditing(e)}>{t('edit')}</button>}</div>
+              <div className="row"><ProgressBar progress={e.progress} /><Pill tone={e.status === 'completed' ? 'ok' : 'info'}>{en('enrollmentStatus', e.status)}</Pill>{e.permissions?.canChangeProgram && <button type="button" className="btn btn--small" onClick={() => setChanging(e)}>{t('cp_title')}</button>}{e.permissions?.canUpdate && <button type="button" className="btn btn--small" onClick={() => setEditing(e)}>{t('edit')}</button>}</div>
             </div>
             <div className="mini-modules">{e.modules.map((m) => <span key={m.module} title={en('moduleStatus', m.status)}><ModuleStatus status={m.status} /> {label({ ar: m.titleAr, en: m.titleEn })}</span>)}</div>
           </div>
         )))}
       </Loading>
       {editing && <EditEnrollment e={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); state.reload(); }} />}
+      {changing && <ChangeProgram e={changing} onClose={() => setChanging(null)} onSaved={() => { setChanging(null); state.reload(); }} />}
       {enrolling && <EnrollForm customer={c} onClose={() => setEnrolling(false)} onSaved={(e) => navigate(`/enrollments/${e._id}`)} />}
     </section>
   );
