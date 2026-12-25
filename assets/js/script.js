@@ -1527,6 +1527,35 @@ async function initCheckout(isEN) {
     }
     let sent = false;
 
+    // Opened from the phone app (25 Dec 2026): the programs chosen there are in the address
+    // (?cart=<id>,<id>~pdf&from=app) and take the place of this browser's cart. The address is then
+    // cleaned, so a refresh keeps what the customer changed here.
+    const asked = new URLSearchParams(window.location.search);
+    const fromApp = asked.get('from') === 'app' || (() => { try { return sessionStorage.getItem('nibras_from_app') === '1'; } catch (e) { return false; } })();
+    if (fromApp) { try { sessionStorage.setItem('nibras_from_app', '1'); } catch (e) {} }
+    if (asked.has('cart')) {
+        const wanted = new Map(asked.get('cart').split(',').slice(0, 20).map((x) => x.split('~')).filter(([id]) => /^[a-f\d]{24}$/i.test(id)).map(([id, kind]) => [id, kind === 'pdf']));
+        window.history.replaceState(null, '', window.location.pathname);
+        if (wanted.size) {
+            try {
+                const d = await apiFetch(`/api/courses?status=available&limit=50&ids=${[...wanted.keys()].join(',')}`);
+                saveCart((d.courses || []).map((c) => cartItem(c, wanted.get(c._id))));
+                updateCartBadge();
+            } catch (e) { /* the cart stays as it was, and the program can be picked here */ }
+        }
+    }
+
+    // A signed-in customer finds their details written, and only confirms
+    (async () => {
+        let mine;
+        try { mine = await apiFetch('/api/v2/my/checkout'); } catch (e) { return; }
+        const fill = (id, v) => { const el = document.getElementById(id); if (el && v && !el.value.trim()) el.value = v; };
+        fill('chkName', (isEN && mine.nameEn) || mine.nameAr);
+        fill('chkEmail', mine.email);
+        fill('chkPhone', mine.phone);
+        fill('chkCountry', mine.country);
+    })();
+
     // Nothing chosen yet: the program is picked right here, so nobody meets an empty cart
     let programs = null;
     async function showPicker() {
@@ -1585,6 +1614,12 @@ async function initCheckout(isEN) {
             const place = document.createElement('div');
             box.querySelector('.checkout-bank .bank-send').before(place);
             receiptBox(place, { send: (body) => { body.append('token', data.receiptToken); return apiFetch('/api/inquiries/receipt', { method: 'POST', body }); } });
+        }
+        if (fromApp) {
+            const back = document.createElement('p');
+            back.className = 'checkout-app';
+            back.innerHTML = `<a class="btn-primary" href="nibras://orders?sent=1">${isEN ? 'Back to the app' : 'العودة إلى التطبيق'}</a>`;
+            box.append(back);
         }
         layout.classList.add('is-sent');
         window.scrollTo({ top: window.scrollY + layout.getBoundingClientRect().top - 110, behavior: 'smooth' });

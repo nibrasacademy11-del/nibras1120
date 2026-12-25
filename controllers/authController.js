@@ -114,7 +114,9 @@ exports.register = async (req, res) => {
             await require('../models/Customer').updateOne({ _id: filed.customer._id }, { $set: { nameEn } });
         }
         // came through an employee's personal link: the file is theirs
-        if (filed && filed.customer) await intake.safely(() => require('../lib/referral').apply(req, filed.customer), 'referral');
+        const viaLink = filed && filed.customer ? await intake.safely(() => require('../lib/referral').apply(req, filed.customer), 'referral') : null;
+        // (25 Dec 2026) otherwise the team hears of the new account: the customer's employee, or those who hand customers out
+        if (filed && filed.customer && !viaLink) await intake.safely(() => intake.announceAccount(filed.customer), 'account alert');
 
         await sessions.startSession(req, res, user);
         const sent = await sendVerification(req, user, req.body.lang).catch(() => null);
@@ -259,13 +261,15 @@ exports.mobileLogin = async (req, res) => {
 // through the website (a certificate's PDF, a receipt): the app asks for a link, which works once,
 // within a minute, for a customer account, and only for a path on this site. Opening it starts an
 // ordinary website session in that browser and goes to the page.
+// The payment page is opened this way too, with the app's cart in its address (up to 20 programs).
 const HANDOFF_SECONDS = 60;
+const HANDOFF_PATH_MAX = 900;
 const usedHandoffs = new Map();
 exports.appHandoff = async (req, res) => {
     const { getJwtSecret } = require('../middleware/auth');
     const jwt = require('jsonwebtoken');
     if (!req.user || req.user.isStaff) return res.status(403).json({ message: 'Forbidden.' });
-    const to = require('../lib/referral').safeTarget(req.body && req.body.to);
+    const to = require('../lib/referral').safeTarget(req.body && req.body.to, HANDOFF_PATH_MAX);
     const token = jwt.sign({ id: req.user.id, purpose: 'handoff', to, jti: crypto.randomBytes(9).toString('hex') }, getJwtSecret(), { expiresIn: HANDOFF_SECONDS });
     res.json({ url: `${siteUrl(req)}/api/auth/app/open/${token}` });
 };
@@ -282,7 +286,7 @@ exports.appOpen = async (req, res) => {
     const user = await User.findById(p.id);
     if (!user || user.status === 'disabled' || isStaffRole(user.role)) return res.redirect(302, '/pages/ar/login.html');
     await sessions.startSession(req, res, user, { zone: 'site' });
-    res.redirect(302, require('../lib/referral').safeTarget(p.to));
+    res.redirect(302, require('../lib/referral').safeTarget(p.to, HANDOFF_PATH_MAX));
 };
 
 // What the phone app needs before signing in: the oldest version still allowed and the store links
@@ -292,7 +296,9 @@ exports.appConfig = async (req, res) => {
         minVersion: process.env.APP_MIN_VERSION || '1.0.0',
         latestVersion: process.env.APP_LATEST_VERSION || '1.0.0',
         stores: { ios: process.env.APP_STORE_URL || '', android: process.env.PLAY_STORE_URL || '' },
-        support: { whatsapp: '201112220796', email: 'info@nibras-ac.com' }
+        support: { whatsapp: '201112220796', email: 'info@nibras-ac.com' },
+        // the parts an app may show: an older server says nothing here, and the app hides them
+        features: { alerts: true, checkout: true, groups: true, push: require('../lib/push').ready() }
     });
 };
 

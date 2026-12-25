@@ -148,4 +148,24 @@ async function safely(fn, label) {
     }
 }
 
-module.exports = { ingestUser, ingestInquiry, findExisting, safely };
+// Someone opened an account on the website or in the app (25 Dec 2026). When the phone or email is
+// already in another file that has an employee, that employee is told; otherwise the owner, the
+// general manager and customer service, who hand customers out.
+async function announceAccount(customer) {
+    const phone = customer.contact && customer.contact.phone, email = customer.contact && customer.contact.email;
+    const same = customer.owner ? customer : await findExisting({ phone, email });
+    const owner = same && same.owner;
+    const people = owner ? [owner] : (await require('../../models/User').find({ role: { $in: ['super_admin', 'assistant', 'customer_support', 'customer_service'] }, status: 'active' }).select('_id').lean()).map((u) => u._id);
+    const other = owner && String(same._id) !== String(customer._id);
+    await Promise.all(people.map((id) => notify(id, {
+        type: 'new_account',
+        titleAr: `${owner ? 'عميلك فتح حساب' : 'حساب جديد من غير موظف'}: ${customer.nameAr}`.slice(0, 200),
+        titleEn: `${owner ? 'Your customer opened an account' : 'A new account with no employee'}: ${customer.nameEn || customer.nameAr}`.slice(0, 200),
+        bodyAr: [customer.customerNo, phone, other ? `ملفه عندك ${same.customerNo}` : ''].filter(Boolean).join(' · '),
+        bodyEn: [customer.customerNo, phone, other ? `your file ${same.customerNo}` : ''].filter(Boolean).join(' · '),
+        link: `/customers/${(other ? same : customer)._id}`, dedupeKey: `account:${customer._id}:${id}`
+    })));
+    return people.length;
+}
+
+module.exports = { ingestUser, ingestInquiry, findExisting, announceAccount, safely };

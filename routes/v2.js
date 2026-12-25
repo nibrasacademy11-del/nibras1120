@@ -40,6 +40,8 @@ const customerAccounts = require('../modules/crm/customerAccountsController');
 const accounts = require('../modules/core/accountsController');
 const referrals = require('../modules/crm/referralController');
 const feedback = require('../modules/learning/feedbackController');
+const phone = require('../modules/app/appController');
+const chat = require('../modules/learning/chatController');
 
 // Management system API. Every route checks the signed-in user's permissions on the server.
 
@@ -105,6 +107,22 @@ router.get('/me/sessions', handle(security.listSessions));
 router.post('/me/sessions/revoke-others', handle(security.revokeOtherSessions));
 router.delete('/me/sessions/:id', validId(), handle(security.revokeSession));
 router.get('/me/login-history', handle(security.loginHistory));
+// ---- the phone app (25 Dec 2026): its phones, a customer's alerts, and the groups' conversations ----
+router.post('/me/devices', rateLimit({ windowMs: 60 * 60 * 1000, max: 60, message: tooMany, keyBy: 'user' }), handle(phone.addDevice));
+router.delete('/me/devices', handle(phone.removeDevice));
+router.get('/me/notifications', handle(phone.notifications));
+router.post('/me/notifications/read', handle(phone.markRead));
+const chatLimit = rateLimit({ windowMs: 60 * 1000, max: 30, message: tooMany, keyBy: 'user' });
+router.get('/my/groups', handle(chat.list));
+router.get('/my/groups/:id', validId(), handle(chat.info));
+router.get('/my/groups/:id/messages', validId(), handle(chat.messages));
+router.post('/my/groups/:id/messages', validId(), chatLimit, uploadFile, handle(chat.send));
+router.post('/my/groups/:id/mute', validId(), handle(chat.mute));
+router.get('/my/messages/:id/file', validId(), handle(chat.file));
+router.post('/my/messages/:id/like', validId(), chatLimit, handle(chat.like));
+router.post('/my/messages/:id/vote', validId(), chatLimit, handle(chat.vote));
+router.post('/my/messages/:id/report', validId(), chatLimit, handle(chat.report));
+router.delete('/my/messages/:id', validId(), handle(chat.remove));
 // my personal sign-up link (every staff member)
 router.get('/me/referral', staffOnly, handle(referrals.mine));
 // my WhatsApp number (every staff member) and my own mailbox (team leaders and above), 9 Dec 2026
@@ -280,6 +298,7 @@ router.get('/my/lectures', handle(groupsApi.mine));
 // ---- the customer's personal data (website profile) and the requests to change it ----
 const profileLimit = rateLimit({ windowMs: 60 * 60 * 1000, max: 20, message: tooMany, keyBy: 'user' });
 router.get('/my/profile', handle(profiles.mine));
+router.get('/my/checkout', handle(profiles.checkout));
 router.post('/my/profile', profileLimit, handle(profiles.complete));
 router.post('/my/profile/requests', profileLimit, handle(profiles.request));
 router.post('/my/profile/requests/:id/cancel', validId(), handle(profiles.cancel));

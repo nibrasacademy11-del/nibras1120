@@ -27,7 +27,9 @@ async function addEvent(req, customerId, type, summary, { section = 'general', m
 async function notify(userId, { type, titleAr, titleEn = '', bodyAr = '', bodyEn = '', link = '', dedupeKey }) {
     if (!userId) return;
     try {
-        await Notification.create({ user: userId, type, titleAr, titleEn, bodyAr, bodyEn, link, dedupeKey });
+        const n = await Notification.create({ user: userId, type, titleAr, titleEn, bodyAr, bodyEn, link, dedupeKey });
+        // and to their phone, without anyone waiting for it
+        require('../../lib/push').send(n).catch((e) => console.error('Push failed:', type, e.message));
     } catch (err) {
         if (err.code !== 11000) console.error('Notification failed:', type, err.message);
     }

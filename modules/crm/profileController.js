@@ -158,6 +158,19 @@ exports.mine = async (req, res) => {
     });
 };
 
+// The payment page, filled in for a signed-in customer (25 Dec 2026): the phone app sends its customers
+// there to pay, so nothing is typed again. The country is one of the page's own list, or empty.
+exports.checkout = async (req, res) => {
+    const { user, customer } = await myFile(req);
+    const { LIST, countryName, countryOfPhone } = require('../../lib/countries');
+    const v = currentValues(customer, user);
+    const country = countryName(v.country);
+    res.json({
+        nameAr: v.nameAr || user.name || '', nameEn: v.nameEn, email: v.email, phone: v.phone,
+        country: LIST.some(([ar]) => ar === country) ? country : countryOfPhone(v.phone)
+    });
+};
+
 // Fills empty fields only; a field that has a value answers LOCKED
 exports.complete = async (req, res) => {
     const { user, customer } = await myFile(req);
