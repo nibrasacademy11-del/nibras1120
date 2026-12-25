@@ -482,7 +482,7 @@ exports.attendance = async (req, res) => {
     ]);
     const bySeat = Object.fromEntries(seats.map((s) => [String(s.customer), s]));
     res.json({
-        lecture: { _id: l._id, titleAr: l.titleAr, titleEn: l.titleEn, startsAt: l.startsAt, durationMin: l.durationMin, managed: l.zoom.managed, syncedAt: l.attendanceSyncedAt },
+        lecture: { _id: l._id, titleAr: l.titleAr, titleEn: l.titleEn, startsAt: l.startsAt, durationMin: l.durationMin, managed: l.zoom.managed, syncedAt: l.attendanceSyncedAt, status: l.status, __v: l.__v, cohort: l.cohort, program: l.program, joinUrl: l.zoom.joinUrl || '', passcode: l.zoom.passcode || '', materials: l.materials },
         items: members.filter((m) => m.customer).map((m) => {
             const s = bySeat[String(m.customer._id)] || {};
             const access = customerAccess({ actor: req.user, grants: req.user.grants, customer: m.customer });

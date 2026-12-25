@@ -1,8 +1,7 @@
 // The look, the language and the security rows: the same in a customer's settings and the team's
 import { useState } from 'react';
-import { Platform } from 'react-native';
-import { ActivityIndicator, View } from 'react-native';
-import { Btn, Row, Seg, Sheet, T, Tag, Toggle, ask, toast, useTheme } from '@/kit';
+import { ActivityIndicator, Platform, View } from 'react-native';
+import { Btn, Row, Seg, Sheet, Tag, Toggle, ask, toast, useTheme } from '@/kit';
 import { api, errorText } from '@/lib/api';
 import { syncDevice } from '@/lib/alerts';
 import { ago } from '@/lib/format';

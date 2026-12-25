@@ -12,7 +12,7 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Asker, ThemeProvider, Toaster, useTheme } from '@/kit';
 import { onAlertTap } from '@/lib/alerts';
@@ -32,8 +32,10 @@ function Gate({ fonts }: { fonts: boolean }) {
   useEffect(() => { if (ready) SplashScreen.hideAsync().catch(() => {}); }, [ready]);
   useEffect(() => (ready && me ? onAlertTap((link) => openLink(link, !!me.user.isStaff)) : undefined), [ready, me]);
   if (!ready) return null;
+  // the browser build is told its side by name; the phone takes it from the app's own setting
+  const side = Platform.OS === 'web' ? { dir: rtl ? 'rtl' : 'ltr' } : {};
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg, direction: rtl ? undefined : 'ltr' }}>
+    <View {...side} style={{ flex: 1, backgroundColor: c.bg, direction: rtl ? undefined : 'ltr' }}>
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }}>
         <Stack.Screen name="index" options={{ animation: 'none' }} />
         <Stack.Protected guard={!me}>

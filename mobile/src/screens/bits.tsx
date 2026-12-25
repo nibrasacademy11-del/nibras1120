@@ -1,7 +1,8 @@
 // Pieces the academy's screens share
 import { router } from 'expo-router';
 import { useEffect, type ReactNode } from 'react';
-import { Animated, Easing, Image, useAnimatedValue, View } from 'react-native';
+import { Animated, Easing, Image, View } from 'react-native';
+import { useAnimatedValue } from '@/kit/anim';
 import { Btn, CoverBig, Edge, F1, Glyph, Icon, OX, PARTNERS, PHOTO, Pic, PriceOf, Rw, Shade, T, Tap, WEB, openProgram, specName, useTheme, type IconName, type PhotoName } from '@/kit';
 import { mediaUrl } from '@/lib/api';
 import { seePrograms } from '@/lib/browse';

@@ -119,5 +119,6 @@ export function NavIcon({ k, on, s = 25 }: { k: string; on: boolean; s?: number 
 }
 
 export function Pic({ src, style, pos, ...p }: { src: ImageProps['source']; pos?: string; style?: ImageProps['style'] } & Omit<ImageProps, 'source' | 'style'>) {
-  return <Image source={src} contentFit="cover" contentPosition={pos as any} transition={120} style={style} {...p} />;
+  const at = pos?.split(' ');
+  return <Image source={src} contentFit="cover" contentPosition={at ? { left: at[0] as any, top: at[1] as any } : undefined} transition={120} style={style} {...p} />;
 }

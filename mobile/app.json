@@ -4,7 +4,7 @@
     "slug": "nibras",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/nibras-logo.png",
+    "icon": "./assets/images/app-icon.png",
     "scheme": "nibras",
     "userInterfaceStyle": "automatic",
     "ios": {
@@ -21,7 +21,8 @@
       "package": "com.nibrasac.app",
       "adaptiveIcon": {
         "backgroundColor": "#ffffff",
-        "foregroundImage": "./assets/images/nibras-logo.png"
+        "foregroundImage": "./assets/images/app-icon-front.png",
+        "monochromeImage": "./assets/images/app-icon-mono.png"
       },
       "predictiveBackGestureEnabled": false
     },
@@ -60,6 +61,37 @@
             "en"
           ],
           "forcesRTL": true
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "نبراس محتاج الكاميرا عشان تصوّر الإيصالات والمستندات وتمسح رمز الحضور.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "نبراس محتاج الكاميرا عشان تصوّر الإيصالات والمستندات وتمسح رمز الحضور.",
+          "photosPermission": "نبراس محتاج الصور عشان تختار صورة الإيصال أو المستند.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/alert-icon.png",
+          "color": "#5a020e",
+          "defaultChannel": "work"
+        }
+      ],
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "نبراس محتاج التقويم عشان يضيف مواعيد محاضراتك.",
+          "remindersPermission": false
         }
       ],
       "expo-font",

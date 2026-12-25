@@ -7,6 +7,7 @@ import type { Alert } from '@/lib/alerts';
 import { ago, dayKey, todayKey } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { openLink } from '@/lib/links';
+import { tidy } from '@/lib/timeline';
 import type { useQuery } from '@/lib/query';
 import { Lab } from './bits';
 
@@ -52,7 +53,7 @@ export function AlertsList({ q, staff }: { q: Answer; staff: boolean }) {
             return (
               <Tap key={a._id} scale={0.99} onPress={() => { read([a._id]); if (a.link) openLink(a.link, staff); }} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 14, paddingVertical: 12 }}>
                 <Sqi n={ic} k={k} />
-                <View style={{ flex: 1, minWidth: 0 }}><T f={a.readAt ? 's' : 'b'} size={15.5} lh={24}>{t(a.titleAr, a.titleEn || a.titleAr)}</T>{body ? <T size={13.5} lh={21.5} c="ink2">{body}</T> : null}<T v="xs" c="ink3">{ago(a.createdAt, lang, staff)}</T></View>
+                <View style={{ flex: 1, minWidth: 0 }}><T f={a.readAt ? 's' : 'b'} size={15.5} lh={24}>{t(tidy(a.titleAr), a.titleEn || a.titleAr)}</T>{body ? <T size={13.5} lh={21.5} c="ink2" lines={3}>{body.split('\n')[0]}</T> : null}<T v="xs" c="ink3">{ago(a.createdAt, lang, staff)}</T></View>
                 {a.readAt ? null : <View style={{ width: 11, height: 11, marginTop: 8, backgroundColor: c.gold }} />}
               </Tap>
             );

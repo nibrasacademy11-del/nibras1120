@@ -1,5 +1,6 @@
+import { router } from 'expo-router';
 import { View } from 'react-native';
-import { Btn, CoverBig, Page, PriceOf, T, openProgram, useTheme } from '@/kit';
+import { Btn, CoverBig, Empty, Page, PriceOf, T, openProgram, useTheme } from '@/kit';
 import { useBrowse } from '@/lib/browse';
 import { LV, useCatalog, type Program } from '@/lib/catalog';
 import { count } from '@/lib/format';
@@ -12,6 +13,7 @@ export default function Compare() {
   const { byId } = useCatalog();
   const { compare } = useBrowse();
   const list = (compare || []).map((id) => byId.get(id)).filter((p): p is Program => !!p);
+  if (!list.length) return <Page t={t('مقارنة البرامج', 'Compare programs')}><Empty icon="git-compare" t={t('اختر برنامجين للمقارنة', 'Choose two programs')} s={t('من صفحة البرامج اضغط «قارن»، ثم اختر البرامج.', 'On the Programs page press “Compare”, then choose the programs.')} btn={t('إلى البرامج', 'Go to programs')} onPress={() => router.replace('/programs')} /></Page>;
   const line = (title: string, f: (p: Program) => ReactNode) => (
     <View key={title}>
       <T f="b" size={13.5} c="ink3" style={{ marginTop: 18, marginBottom: 6, paddingTop: 14, borderTopWidth: 1, borderColor: c.line }}>{title}</T>

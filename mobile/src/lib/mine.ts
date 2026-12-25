@@ -16,7 +16,7 @@ export type MyModule = { module: string; titleAr: string; titleEn?: string; stat
 export type MyGroupLectures = { _id: string; nameAr: string; nameEn?: string; instructor?: string; schedule?: string; startDate?: string; endDate?: string; program?: { titleAr: string; titleEn?: string }; lectures: MyLecture[] };
 export type LecturesAnswer = { now: string; programs: { enrollment: string; program: string; titleAr: string; titleEn?: string; modules: MyModule[] }[]; groups: MyGroupLectures[] };
 export type Enrollment = {
-  _id: string; enrollmentNo: string; program: string; programTitleAr: string; programTitleEn?: string; cohort?: { _id?: string; nameAr: string; startDate?: string; schedule?: string } | null; status: string; enrolledAt: string; completedAt?: string | null;
+  _id: string; enrollmentNo: string; program: string; programTitleAr: string; programTitleEn?: string; cohort?: { _id?: string; nameAr: string; nameEn?: string; startDate?: string; schedule?: string } | null; status: string; enrolledAt: string; completedAt?: string | null;
   modules: { module: string; titleAr: string; titleEn?: string; status: string; order: number }[]; progress: { done: number; target: number; total: number; percent: number; complete: boolean };
   path?: { percent: number; lectures: { total: number; entered: number } };
 };

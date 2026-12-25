@@ -1,9 +1,9 @@
 // Everything a person fills in: text, phones, choices, days, times, pictures.
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, TextInput, View, type KeyboardTypeOptions, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Pressable, TextInput, View, type KeyboardTypeOptions, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 import type { Picked } from '@/lib/api';
 import { COUNTRIES, joinPhone, splitPhone } from '@/lib/countries';
-import { addDays, date as dateText, dayKey, ltr, moment, monthName, norm, parts, todayKey } from '@/lib/format';
+import { addDays, date as dateText, ltr, moment, monthName, norm, parts, todayKey } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { pick, type PickFrom } from '@/lib/pick';
 import { Icon, Pic, type IconName } from './brand';
@@ -50,7 +50,7 @@ export function Field({ label, hint, need, value, onChange, ltr: left, secure, l
           ]}
           {...p}
         />
-        {secure ? <Ib n="eye" s={21} c={eye ? 'brt' : 'ink3'} label={eye ? t('إخفاء كلمة المرور', 'Hide the password') : t('إظهار كلمة المرور', 'Show the password')} onPress={() => setEye(!eye)} style={{ marginEnd: 4 }} /> : suffix}
+        {secure ? <Ib n="eye" s={21} c={eye ? 'brt' : 'ink3'} label={eye ? t('إخفاء كلمة المرور', 'Hide the password') : t('إظهار كلمة المرور', 'Show the password')} onPress={() => setEye(!eye)} style={{ marginEnd: 4 }} /> : typeof suffix === 'string' ? <T f="b" size={14.5} c="ink2" style={{ marginEnd: 14 }}>{suffix}</T> : suffix}
       </View>
       <Err t={error} />
     </View>
@@ -136,13 +136,13 @@ function PhoneBox({ value, onChange, error, label }: { value: string; onChange: 
   );
 }
 
-export function Find({ value, onChange, placeholder, style, autoFocus, onSubmit, white }: { value: string; onChange: (v: string) => void; placeholder: string; style?: StyleProp<ViewStyle>; autoFocus?: boolean; onSubmit?: () => void; white?: boolean }) {
+export function Find({ value, onChange, placeholder, style, autoFocus, onSubmit, white, icon = 'search' }: { icon?: IconName; value: string; onChange: (v: string) => void; placeholder: string; style?: StyleProp<ViewStyle>; autoFocus?: boolean; onSubmit?: () => void; white?: boolean }) {
   const { c } = useTheme();
   const { t, rtl } = useI18n();
   return (
     <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingStart: 16, paddingEnd: 6, borderRadius: 16, backgroundColor: white ? '#fff' : c.fld }, style]}>
-      <Icon n="search" s={21} c={white ? '#5a020e' : 'brt'} />
-      <TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={white ? '#6d5d60' : c.ink3} accessibilityLabel={placeholder} autoFocus={autoFocus} returnKeyType="search" onSubmitEditing={onSubmit} autoCorrect={false} selectionColor={c.gold} maxFontSizeMultiplier={1.3}
+      <Icon n={icon} s={21} c={white ? '#5a020e' : 'brt'} />
+      <TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={white ? '#6d5d60' : c.ink3} accessibilityLabel={placeholder} autoFocus={autoFocus} returnKeyType={icon === 'search' ? 'search' : 'send'} onSubmitEditing={onSubmit} autoCorrect={false} selectionColor={c.gold} maxFontSizeMultiplier={1.3}
         style={[{ flex: 1, minWidth: 0, minHeight: 50, padding: 0, fontFamily: value ? F.s : F.m, fontSize: 16, color: white ? '#1c1013' : c.ink }, WEB ? ({ outlineStyle: 'none', textAlign: rtl ? 'right' : 'left' } as object) : { includeFontPadding: false }]} />
       {value ? <Ib n="x" s={19} label={t('مسح', 'Clear')} onPress={() => onChange('')} c="ink3" /> : <View style={{ width: 6 }} />}
     </View>
@@ -188,13 +188,13 @@ export function Month({ value, onPick, min, max, marks }: { value?: string | nul
     </View>
   );
 }
-export function DateField({ value, onChange, min, max, title, clear, ...p }: { label?: string; hint?: string; need?: boolean; value: string; onChange: (day: string) => void; min?: string; max?: string; placeholder?: string; title?: string; clear?: boolean; error?: string | null; style?: StyleProp<ViewStyle> }) {
+export function DateField({ value, onChange, min, max, title, clear, short, ...p }: { short?: boolean; label?: string; hint?: string; need?: boolean; value: string; onChange: (day: string) => void; min?: string; max?: string; placeholder?: string; title?: string; clear?: boolean; error?: string | null; style?: StyleProp<ViewStyle> }) {
   const { t, lang } = useI18n();
   const [open, set] = useState(false);
   const quick = [[todayKey(), t('اليوم', 'Today')], [addDays(todayKey(), 1), t('غداً', 'Tomorrow')], [addDays(todayKey(), 7), t('بعد أسبوع', 'In a week')]].filter(([k]) => (!min || k >= min) && (!max || k <= max));
   return (
     <>
-      <Opener {...p} icon="calendar" value={value ? dateText(moment(value), lang, { day: true }) : ''} placeholder={p.placeholder || t('اختر اليوم', 'Choose a day')} onPress={() => set(true)} />
+      <Opener {...p} icon="calendar" value={value ? dateText(moment(value), lang, { day: !short }) : ''} placeholder={p.placeholder || t('اختر اليوم', 'Choose a day')} onPress={() => set(true)} />
       <Sheet open={open} onClose={() => set(false)} t={title || p.label || t('اختر اليوم', 'Choose a day')}>
         {quick.length > 1 ? <Rw g={8} style={{ marginBottom: 12 }}>{quick.map(([k, l]) => <Btn key={k} t={l} sm k={value === k ? 'p' : 's'} style={{ flex: 1, paddingHorizontal: 6 }} onPress={() => { onChange(k); set(false); }} />)}</Rw> : null}
         <Month value={value} min={min} max={max} onPick={(k) => { onChange(k); set(false); }} />

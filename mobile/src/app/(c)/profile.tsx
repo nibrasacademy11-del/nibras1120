@@ -56,7 +56,7 @@ export default function Profile() {
         {(f) => (
           <>
             <View style={{ alignItems: 'center', gap: 6, paddingTop: 6, paddingBottom: 20 }}><Avatar name={me.user.name} s={92} /><T v="h2" center>{me.user.name}</T><N size={15} c="ink3">{f.customerNo}</N></View>
-            {f.pending ? <Rw g={12} style={{ padding: 14, borderRadius: 16, marginBottom: 18, backgroundColor: c.gs }}><Icon n="clock" s={21} c="gk" /><F1><T f="b" size={15}>{t('طلب تعديل قيد المراجعة', 'A change request is in review')}</T>{f.pending.createdAt ? <T v="xs" c="ink2">{date(f.pending.createdAt, lang)}</T> : null}</F1>{f.pending._id || f.pending.id ? <Btn sm k="t" t={t('إلغاء', 'Cancel')} onPress={() => cancel(String(f.pending!._id || f.pending!.id))} /> : null}</Rw> : null}
+            {f.pending ? <Rw g={12} style={{ padding: 14, borderRadius: 16, marginBottom: 18, backgroundColor: c.gs }}><Icon n="clock" s={21} c="gk" /><F1><T f="b" size={15}>{t('طلب تعديل قيد المراجعة', 'A change request is in review')}</T>{f.pending.createdAt ? <T v="xs" c="ink2">{date(f.pending.createdAt, lang)}</T> : null}</F1>{f.pending._id || f.pending.id ? <Btn sm k="t" t={t('إلغاء', 'Cancel')} onPress={() => cancel(String(f.pending?._id || f.pending?.id))} /> : null}</Rw> : null}
             <Cl g={18}>
               {f.fields.filter((x) => x.locked || (x.field !== 'email' && !(f.idGiven && (x.field === 'nationalId' || x.field === 'passport')))).map((x) => (x.locked ? (
                 <View key={x.field}>

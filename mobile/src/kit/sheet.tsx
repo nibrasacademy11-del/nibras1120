@@ -2,7 +2,8 @@
 // thing was done, and the question asked before something that cannot be taken back.
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Animated, Easing, KeyboardAvoidingView, Modal, Pressable, ScrollView, useAnimatedValue, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, KeyboardAvoidingView, Modal, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { useAnimatedValue } from './anim';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useI18n } from '@/lib/i18n';
 import { Btn, Cl, F1, Ib, Rw, T, WEB } from './ui';
@@ -17,18 +18,19 @@ export const buzz = (kind: 'ok' | 'bad' | 'tap' = 'tap') => {
 export function Sheet({ open, onClose, t, s, children, foot, full }: { open: boolean; onClose: () => void; t?: string; s?: string; children?: ReactNode; foot?: ReactNode; full?: boolean }) {
   const { c } = useTheme();
   const { rtl, t: w } = useI18n();
-  const [mounted, setMounted] = useState(open);
-  const [shown, setShown] = useState(open);
+  // It stays on the screen until its way down is over. Never set while drawing: React then drops the change
+  const [gone, setGone] = useState(!open);
+  const mounted = open || !gone;
   const y = useAnimatedValue(0);
   const { height } = useWindowDimensions();
   const b = useSafeAreaInsets().bottom;
-  if (open !== shown) { setShown(open); if (open) setMounted(true); }
 
   useEffect(() => {
+    if (!open && gone) return undefined;
     const a = Animated.timing(y, { toValue: open ? 1 : 0, duration: open ? 280 : 190, easing: open ? Easing.out(Easing.cubic) : Easing.in(Easing.quad), useNativeDriver: !WEB });
-    a.start(({ finished }) => { if (finished && !open) setMounted(false); });
+    a.start(({ finished }) => { if (open) setGone(false); else if (finished) setGone(true); });
     return () => a.stop();
-  }, [open, y]);
+  }, [open, gone, y]);
 
   return (
     <Modal visible={mounted} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>

@@ -27,7 +27,7 @@ export default function Complaint() {
     const c = CATS.find(([k]) => k === cat);
     if (!c) return;
     setBusy(true);
-    try { await api('/api/v2/complaints', { method: 'POST', body: { subject: c[1], description: text.trim(), category: c[0], priority: 'medium' } }); setText(''); setCat(''); setDone(true); q.reload(); } catch (e) { toast(errorText(e, lang), true); }
+    try { await api('/api/v2/complaints', { method: 'POST', body: { subject: c[1], description: text.trim(), category: c[0], priority: 'normal' } }); setText(''); setCat(''); setDone(true); q.reload(); } catch (e) { toast(errorText(e, lang), true); }
     setBusy(false);
   };
   const list = q.data?.items || [];

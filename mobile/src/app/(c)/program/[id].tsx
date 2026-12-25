@@ -17,6 +17,7 @@ import { useTalk } from '@/screens/talk';
 
 // Names of certificates that belong to other bodies: the page says what this course gives
 const OWNED = /\b(PMP|CAPM|SHRM|CMA|FMAA|CCXP|MOS|PHRi|CISA|CIA)\b/i;
+const H = ({ x }: { x: string }) => <T v="h2" style={{ marginBottom: 8 }}>{x}</T>;
 export default function ProgramPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { lang, t } = useI18n();
@@ -40,7 +41,6 @@ function Show({ p, same }: { p: Program; same: Program[] }) {
   const [added, setAdded] = useState(false);
   const [bg, shape] = COVER[p.level], dark = p.level === 'master' || p.level === 'phd', course = p.level === 'course' && p.pdf > 0;
   const price = course && pdf ? p.pdf : p.price;
-  const H = ({ x }: { x: string }) => <T v="h2" style={{ marginBottom: 8 }}>{x}</T>;
   const faq: [string, string][] = [
     [t('ما مدة البرنامج؟', 'How long is it?'), t(`مدة البرنامج ${p.duration}.`, `The program takes ${p.duration}.`)],
     [t('كيف تتم الدراسة؟', 'How do I study?'), t('عن بُعد، بمحاضرات مباشرة ومسجلة، مع حساب خاص تتابع منه تقدّمك.', 'Online, with live and recorded lectures, and your own account to follow your progress.')],

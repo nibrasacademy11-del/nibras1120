@@ -6,7 +6,7 @@ import { ActivityIndicator, FlatList, KeyboardAvoidingView, Pressable, TextInput
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn, Cl, Clock, Empty, F1, Fail, Field, Ib, Icon, Loading, N, Page, Pic, Q, Row, Rw, Sheet, Sqi, Switch, T, Tag, Tap, ask, goBack, toast, useAlign, useTheme } from '@/kit';
 import { API_URL, api, authHeader, errorText, upload, type Picked } from '@/lib/api';
-import { count, dayKey, near, time } from '@/lib/format';
+import { count, dayKey, near, time, todayKey } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import type { Group } from '@/lib/mine';
 import { pick, type PickFrom } from '@/lib/pick';
@@ -91,7 +91,7 @@ export function ChatScreen({ id, info, home }: { id: string; info: string; home:
     try { put([await api<Msg>(`${base}/messages`, { method: 'POST', body: { poll: { question, options } } })]); setPoll(null); } catch (e) { toast(errorText(e, lang), true); }
     setSending(false);
   };
-  const open = async (m: Msg) => { try { toast(t('يُحمّل الملف', 'Downloading')); await openFile(`/api/v2/my/messages/${m._id}/file`, m.file!.name, m.file!.mimetype); } catch (e) { toast(errorText(e, lang), true); } };
+  const open = async (m: Msg) => { try { toast(t('يُحمّل الملف', 'Downloading')); await openFile(`/api/v2/my/messages/${m._id}/file`, m.file?.name || '', m.file?.mimetype); } catch (e) { toast(errorText(e, lang), true); } };
   const g = head?.group, name = g ? t(g.nameAr, g.nameEn || g.nameAr) : '';
 
   const bubble = ({ item: m, index: i }: { item: Msg; index: number }) => {
@@ -106,7 +106,7 @@ export function ChatScreen({ id, info, home }: { id: string; info: string; home:
             <Pressable onPress={() => setOn(m)} onLongPress={() => setOn(m)} accessibilityRole="button" accessibilityLabel={`${m.name}: ${m.text || m.poll?.question || m.file?.name || ''}`} style={{ flexShrink: 1, flexGrow: m.poll || (m.file && !img) ? 1 : 0, minWidth: 0, paddingTop: 9, paddingBottom: 7, paddingHorizontal: 14, borderRadius: 18, borderBottomEndRadius: m.mine ? 4 : 18, borderBottomStartRadius: m.mine ? 18 : 4, backgroundColor: m.mine ? c.br : c.bub }}>
               {m.mine ? null : <Rw g={8} style={{ marginBottom: 1 }}><T f="b" size={13.5} lh={21} c="brt">{m.name}</T>{m.staff ? <Tag k="gb" t={t('الأكاديمية', 'Academy')} style={{ minHeight: 21, paddingHorizontal: 7 }} /> : null}</Rw>}
               {m.replyTo ? <View style={{ paddingVertical: 6, paddingHorizontal: 11, marginBottom: 6, borderRadius: 10, backgroundColor: m.mine ? 'rgba(255,255,255,.14)' : c.fld2 }}><T f="b" size={13.5} lh={21} c={fg}>{m.replyTo.name}</T><T size={13.5} lh={21} c={fg} lines={1}>{m.replyTo.text}</T></View> : null}
-              {img ? <Tap onPress={() => open(m)} accessibilityLabel={m.file!.name}><Pic src={{ uri: `${API_URL}/api/v2/my/messages/${m._id}/file`, headers: authHeader() }} style={{ width: 210, height: 210, borderRadius: 12, marginVertical: 4, backgroundColor: c.fld2 }} /></Tap> : null}
+              {img ? <Tap onPress={() => open(m)} accessibilityLabel={m.file?.name}><Pic src={{ uri: `${API_URL}/api/v2/my/messages/${m._id}/file`, headers: authHeader() }} style={{ width: 210, height: 210, borderRadius: 12, marginVertical: 4, backgroundColor: c.fld2 }} /></Tap> : null}
               {m.text ? <T size={15.5} lh={26} c={fg} selectable>{m.text}</T> : null}
               {m.file && !img ? (
                 <Tap onPress={() => open(m)} style={{ flexDirection: 'row', alignItems: 'center', gap: 11, marginTop: 6, padding: 9, borderRadius: 12, backgroundColor: m.mine ? 'rgba(255,255,255,.14)' : c.bg }}>
@@ -117,7 +117,7 @@ export function ChatScreen({ id, info, home }: { id: string; info: string; home:
               {m.poll ? (
                 <Cl g={7} style={{ marginTop: 2 }}>
                   <T v="h3" c={fg}>{m.poll.question}</T>
-                  {m.poll.options.map((x, k) => { const pc = m.poll!.total ? Math.round((x.n / m.poll!.total) * 100) : 0, my = m.poll!.mine === k; return (
+                  {m.poll.options.map((x, k) => { const pc = m.poll?.total ? Math.round((x.n / m.poll?.total) * 100) : 0, my = m.poll?.mine === k; return (
                     <Tap key={k} onPress={() => act(`/api/v2/my/messages/${m._id}/vote`, { option: k })} accessibilityState={{ selected: my }} style={{ overflow: 'hidden', flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 46, paddingHorizontal: 13, borderRadius: 11, backgroundColor: c.bg, borderWidth: 2, borderColor: my ? (m.mine ? '#eac784' : c.brt) : 'transparent' }}>
                       <View style={{ position: 'absolute', top: 0, bottom: 0, start: 0, width: `${pc}%`, backgroundColor: isDark ? '#5b4318' : '#f1dba8' }} />
                       <F1><T f="b" size={14.5} lh={22}>{x.text}</T></F1>{my ? <Icon n="check" s={17} /> : null}<N size={14}>{`${pc}%`}</N>
@@ -156,7 +156,7 @@ export function ChatScreen({ id, info, home }: { id: string; info: string; home:
           {reply ? <Rw g={9} style={{ marginBottom: 8, paddingStart: 12, borderRadius: 12, backgroundColor: c.fld }}><Icon n="reply" s={18} c="brt" /><F1><T size={14} lh={22} lines={1}><T f="b" size={14}>{reply.name} </T>{reply.text || reply.poll?.question || reply.file?.name}</T></F1><Ib n="x" s={18} label={t('إلغاء الرد', 'Cancel the reply')} onPress={() => setReply(null)} /></Rw> : null}
           <Rw g={8} style={{ alignItems: 'flex-end' }}>
             <Ib n="plus" s={23} kind="f" box={46} label={t('إرفاق', 'Attach')} onPress={() => setClip(true)} />
-            <TextInput value={text} onChangeText={setText} multiline maxLength={2000} placeholder={t('اكتب رسالة', 'Write a message')} placeholderTextColor={c.ink3} accessibilityLabel={t('اكتب رسالة', 'Write a message')} selectionColor={c.gold} style={[{ flex: 1, minWidth: 0, minHeight: 46, maxHeight: 130, paddingHorizontal: 15, paddingVertical: 11, borderRadius: 15, backgroundColor: c.fld, color: c.ink, fontSize: 16, fontFamily: 'Cairo_500Medium', outlineWidth: 0 } as any, align as any]} />
+            <TextInput value={text} onChangeText={setText} multiline maxLength={2000} placeholder={t('اكتب رسالة', 'Write a message')} placeholderTextColor={c.ink3} accessibilityLabel={t('اكتب رسالة', 'Write a message')} selectionColor={c.gold} style={[{ flex: 1, minWidth: 0, minHeight: 46, maxHeight: 130, paddingHorizontal: 15, paddingVertical: 11, borderRadius: 15, backgroundColor: c.fld, color: c.ink, fontSize: 16, fontFamily: 'Cairo_500Medium', outlineWidth: 0, textAlign: align } as any]} />
             <Tap onPress={() => send()} disabled={sending || !text.trim()} accessibilityLabel={t('إرسال', 'Send')} style={{ width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: c.br, opacity: sending || !text.trim() ? 0.45 : 1 }}>{sending ? <ActivityIndicator color="#fff" /> : <View style={{ transform: [{ scaleX: lang === 'ar' ? -1 : 1 }] }}><Icon n="send-horizontal" s={21} c="#fff" /></View>}</Tap>
           </Rw>
         </View>
@@ -228,7 +228,7 @@ export function GroupRows({ items, to }: { items: Group[]; to: string }) {
             <Rw g={6}><T f="b" size={15.5} lh={24} lines={1} style={{ flexShrink: 1 }}>{t(g.nameAr, g.nameEn || g.nameAr)}</T>{g.muted ? <Icon n="bell-off" s={15} c="ink3" /> : null}</Rw>
             <T size={13.5} lh={21.5} f={g.unread ? 'b' : 'm'} c={g.unread ? 'ink' : 'ink3'} lines={1}>{g.last ? `${g.last.mine ? t('أنت', 'You') : g.last.name}: ${g.last.text}` : people(g.members, t)}</T>
           </F1>
-          <View style={{ alignItems: 'flex-end', gap: 5 }}>{g.last ? <T size={13} lh={19} c="ink3">{dayKey(g.last.at) === dayKey(Date.now()) ? time(g.last.at, lang) : near(g.last.at, lang)}</T> : null}{g.unread ? <View style={{ minWidth: 22, height: 22, paddingHorizontal: 5, borderRadius: 7, alignItems: 'center', justifyContent: 'center', backgroundColor: c.gold }}><T f="d" size={12.5} lh={20} c="#2c030a">{g.unread > 98 ? '99+' : g.unread}</T></View> : null}</View>
+          <View style={{ alignItems: 'flex-end', gap: 5 }}>{g.last ? <T size={13} lh={19} c="ink3">{dayKey(g.last.at) === todayKey() ? time(g.last.at, lang) : near(g.last.at, lang)}</T> : null}{g.unread ? <View style={{ minWidth: 22, height: 22, paddingHorizontal: 5, borderRadius: 7, alignItems: 'center', justifyContent: 'center', backgroundColor: c.gold }}><T f="d" size={12.5} lh={20} c="#2c030a">{g.unread > 98 ? '99+' : g.unread}</T></View> : null}</View>
         </Tap>
       ))}
     </>

@@ -109,7 +109,7 @@ export function HomeTrainee() {
               <Tap onPress={() => router.push(`/course/${at._id}` as any)} style={{ padding: 16, borderRadius: 18, backgroundColor: c.fld }}>
                 <Rw g={14}>
                   <Cover p={prog || { level: 'course', key: 'professional', image: '' }} size={64} />
-                  <F1><T v="h3" lines={2}>{prog?.name || t(at.programTitleAr, at.programTitleEn || at.programTitleAr)}</T><T v="sm" c="ink3" lines={1}>{at.cohort?.nameAr || at.enrollmentNo}</T></F1>
+                  <F1><T v="h3" lines={2}>{prog?.name || t(at.programTitleAr, at.programTitleEn || at.programTitleAr)}</T><T v="sm" c="ink3" lines={1}>{at.cohort ? t(at.cohort.nameAr, at.cohort.nameEn || at.cohort.nameAr) : at.enrollmentNo}</T></F1>
                   <Sqi n="play" k="br" s={20} />
                 </Rw>
                 {total ? <Rw g={12} style={{ marginTop: 14 }}><F1><Sq n={total} done={done} big /></F1><N size={13}>{`${done}/${total}`}</N></Rw> : null}

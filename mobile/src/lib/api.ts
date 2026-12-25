@@ -29,12 +29,15 @@ export class ApiError extends Error {
 
 // Server messages come as "عربي / English": the part for the app's language
 export function pickMessage(message: string, lang: 'ar' | 'en' = 'ar'): string {
+  // "field / field: reason / reason": the field and its reason, in one language
+  const f = String(message || '').match(/^([^:]+?) \/ ([^:]+?): (.+?) \/ (.+)$/s);
+  if (f) return lang === 'ar' ? `${f[1]}: ${f[3]}` : `${f[2]}: ${f[4]}`;
   const parts = String(message || '').split(' / ');
   if (parts.length < 2) return message;
   return lang === 'ar' ? parts[0] : parts.slice(1).join(' / ');
 }
 export const errorText = (e: unknown, lang: 'ar' | 'en' = 'ar') =>
-  pickMessage((e as Error)?.message || (lang === 'ar' ? 'حصلت مشكلة، حاول تاني.' : 'Something went wrong. Try again.'), lang);
+  lang === 'ar' && (e as Error)?.message === 'Not found.' ? 'مش موجودة، أو مش متاحة لحسابك.' : pickMessage((e as Error)?.message || (lang === 'ar' ? 'حصلت مشكلة، حاول تاني.' : 'Something went wrong. Try again.'), lang);
 
 type Options = { method?: 'GET' | 'POST' | 'PUT' | 'DELETE'; body?: unknown; signal?: AbortSignal; auth?: boolean };
 

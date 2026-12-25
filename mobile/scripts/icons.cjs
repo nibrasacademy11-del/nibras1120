@@ -5,10 +5,13 @@ const from = path.join(__dirname, '..', '..', 'docs', 'app-design', 'source', 's
 const icons = { ...JSON.parse(fs.readFileSync(path.join(from, 'lucide.json'), 'utf8')), ...JSON.parse(fs.readFileSync(path.join(from, 'extra-icons.json'), 'utf8')) };
 const at = (s) => Object.fromEntries([...s.matchAll(/([a-z0-9]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]));
 const n = (x) => +(+x).toFixed(3);
+// Joined into one path, a shape may not begin with a relative move: it would start from the end of the one before it
+const NUM = '-?(?:\\d+\\.?\\d*|\\.\\d+)', FIRST = new RegExp(`^m\\s*(${NUM})[\\s,]*(${NUM})([^]*)$`);
+const start = (d) => { const m = d.match(FIRST); return m ? `M${m[1]} ${m[2]}${/^\s*[-.\d]/.test(m[3]) ? 'l' : ''}${m[3].trimStart()}` : d; };
 function one(markup) {
   return [...markup.matchAll(/<(\w+)([^>]*?)\/?>/g)].map(([, tag, raw]) => {
     const a = at(raw);
-    if (tag === 'path') return a.d;
+    if (tag === 'path') return start(a.d);
     if (tag === 'circle') return `M${n(a.cx - a.r)} ${a.cy}a${a.r} ${a.r} 0 1 0 ${n(2 * a.r)} 0a${a.r} ${a.r} 0 1 0 ${n(-2 * a.r)} 0`;
     if (tag === 'line') return `M${a.x1} ${a.y1}L${a.x2} ${a.y2}`;
     if (tag === 'rect') {

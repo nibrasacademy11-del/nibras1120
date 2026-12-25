@@ -30,8 +30,8 @@ export function time(d: string | number | Date, lang: Lang = 'ar', long = false)
   const { h, min } = parts(d);
   const pm = h >= 12;
   const t = `${h % 12 || 12}:${String(min).padStart(2, '0')}`;
-  if (lang === 'en') return `${t} ${pm ? 'PM' : 'AM'}`;
-  return `${t} ${long ? (pm ? 'مساءً' : 'صباحاً') : pm ? 'م' : 'ص'}`;
+  if (lang === 'en') return `${t}\u00a0${pm ? 'PM' : 'AM'}`;
+  return `${t}\u00a0${long ? (pm ? 'مساءً' : 'صباحاً') : pm ? 'م' : 'ص'}`;
 }
 export function date(d: string | number | Date, lang: Lang = 'ar', { year = 'auto', day = false }: { year?: 'auto' | boolean; day?: boolean } = {}) {
   const p = parts(d);

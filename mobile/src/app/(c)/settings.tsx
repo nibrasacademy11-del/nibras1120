@@ -25,7 +25,7 @@ export default function Settings() {
   const wipe = async () => { if (await ask({ t: t('مسح بيانات هذا الجهاز؟', 'Wipe this phone’s data?'), s: t('تُحذف المفضلة والسلة والملاحظات من هذا الجهاز، ولا يمكن استرجاعها.', 'Favourites, cart and notes on this phone are deleted and cannot be brought back.'), yes: t('امسح', 'Wipe'), bad: true })) { forgetSaved(); toast(t('مُسحت بيانات الجهاز', 'This phone is wiped')); } };
   const leave = async () => {
     if (!await ask({ t: t('طلب حذف الحساب؟', 'Ask to delete your account?'), s: t('يراجع الفريق الطلب ويتواصل معك. بعد الحذف لا يمكن استرجاع الحساب.', 'The team reviews it and contacts you. A deleted account cannot be brought back.'), yes: t('أرسل الطلب', 'Send the request'), bad: true })) return;
-    try { await api('/api/v2/complaints', { method: 'POST', body: { subject: 'طلب حذف الحساب', description: 'أرغب في حذف حسابي وبياناتي من أكاديمية نبراس. أُرسل الطلب من تطبيق الموبايل.', category: 'other', priority: 'medium' } }); toast(t('وصل طلبك، وسيتواصل معك الفريق', 'Your request arrived; the team will contact you')); } catch (e) { toast(errorText(e, lang), true); }
+    try { await api('/api/v2/complaints', { method: 'POST', body: { subject: 'طلب حذف الحساب', description: 'أرغب في حذف حسابي وبياناتي من أكاديمية نبراس. أُرسل الطلب من تطبيق الموبايل.', category: 'other', priority: 'normal' } }); toast(t('وصل طلبك، وسيتواصل معك الفريق', 'Your request arrived; the team will contact you')); } catch (e) { toast(errorText(e, lang), true); }
   };
   return (
     <Page t={t('الإعدادات', 'Settings')}>

@@ -1,10 +1,10 @@
-import qrcode from 'qrcode-generator';
+import makeQr from 'qrcode-generator';
 import { useMemo } from 'react';
 import Svg, { Path } from 'react-native-svg';
 
 export function Qr({ text, s = 150, c = '#2c030a' }: { text: string; s?: number; c?: string }) {
   const [n, d] = useMemo(() => {
-    const q = qrcode(0, 'M');
+    const q = makeQr(0, 'M');
     q.addData(text); q.make();
     const k = q.getModuleCount();
     let path = '';

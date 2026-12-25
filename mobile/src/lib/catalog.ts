@@ -38,6 +38,9 @@ const shortAr = (t: string) => t.replace(/^(الماجستير المهني|ما
 const shortEn = (t: string) => t.replace(/^Professional (Master's|Doctorate|Diploma) in\s+/i, '').replace(/^(\S+(?: \S+)?) Course:\s*/i, '$1 – ').replace(/\s+Diploma$/i, '').trim();
 const list = (ar: unknown, en: unknown, lang: Lang): string[] => { const a = Array.isArray(ar) ? ar : [], e = Array.isArray(en) ? en : []; return (lang === 'en' && e.length ? e : a).map((x) => String(x || '').trim()).filter(Boolean); };
 
+// "6 أسابيع" in English, when the program was entered in Arabic only
+const enTime = (v: any) => { const m = /^(\d+)\s*(يوم|أيام|أسبوع|أسابيع|شهر|شهور|أشهر|سنة|سنين|سنوات|ساعة|ساعات)$/.exec(String(v || '').trim()); if (!m) return ''; const w = /^(يوم|أيام)/.test(m[2]) ? 'day' : m[2].startsWith('أس') ? 'week' : /^(شه|أشه)/.test(m[2]) ? 'month' : m[2].startsWith('س') && !m[2].startsWith('سا') ? 'year' : 'hour'; return `${m[1]} ${w}${m[1] === '1' ? '' : 's'}`; };
+
 export function toProgram(c: any, lang: Lang): Program {
   const level: Level = (LEVELS as readonly string[]).includes(c.type) ? c.type : 'course';
   const two = (ar: any, en: any) => String((lang === 'en' ? en || ar : ar || en) || '').trim();
@@ -47,7 +50,7 @@ export function toProgram(c: any, lang: Lang): Program {
     id: String(c._id || c.id), slug: c.slug || String(c._id || c.id), level, key: c.specialtyKey && SPEC[c.specialtyKey] ? c.specialtyKey : 'professional',
     title, name: (lang === 'en' && c.titleEn ? shortEn(c.titleEn) : shortAr(own)) || title,
     about: two(c.descriptionAr || c.description, c.descriptionEn), topics: list(c.topicsAr, c.topicsEn, lang), who: list(c.audienceAr, c.audienceEn, lang), outcomes: list(c.outcomesAr, c.outcomesEn, lang), goals: list(c.objectivesAr, c.objectivesEn, lang),
-    duration: two(c.duration, c.durationEn) || LV[level].dur[lang], delivery: two(c.deliveryMethod, c.deliveryMethodEn) || (lang === 'ar' ? 'عن بُعد (محاضرات مباشرة ومسجلة)' : 'Online (live and recorded)'), cert: two(c.certificateType, c.certificateTypeEn) || LV[level].cert[lang], image: c.image || '',
+    duration: two(c.duration, c.durationEn || enTime(c.duration)) || LV[level].dur[lang], delivery: two(c.deliveryMethod, c.deliveryMethodEn) || (lang === 'ar' ? 'عن بُعد (محاضرات مباشرة ومسجلة)' : 'Online (live and recorded)'), cert: two(c.certificateType, c.certificateTypeEn) || LV[level].cert[lang], image: c.image || '',
     price: Number(c.finalPrice ?? c.price ?? 0), full: Number(c.price ?? c.finalPrice ?? 0), pdf: level === 'course' ? Number(c.finalPdfPrice ?? c.pdfPrice ?? 0) : 0, pdfFull: Number(c.pdfPrice ?? 0), off: Number(c.discountPercent || 0), currency: c.currency || 'SAR', priceNote: two(c.priceNoteAr, c.priceNoteEn),
     modules: Number(c.modulesRequired || 0), featured: !!c.featured,
     find: norm([own, c.titleEn, c.specialty, SPEC[c.specialtyKey]?.ar, SPEC[c.specialtyKey]?.en, LV[level].one.ar, LV[level].all.ar, LV[level].one.en].filter(Boolean).join(' ')),

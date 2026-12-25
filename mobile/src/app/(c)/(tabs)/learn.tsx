@@ -67,7 +67,7 @@ function Mine() {
           const gold = done, fg = gold ? '#2c030a' : '#fff';
           return (
             <PhotoCard key={e._id} photo={gold ? 'team' : 'desk'} pos={gold ? '50% 30%' : '50% 24%'} h={gold ? 150 : 162} bg={gold ? '#c8973e' : OX}>
-              <T v="sm" f="b" c={gold ? '#2c030a' : '#eac784'} lines={1}>{[STATUS[e.status]?.[lang], e.cohort ? t(e.cohort.nameAr, (e.cohort as any).nameEn || e.cohort.nameAr) : ''].filter(Boolean).join(' · ')}</T>
+              <T v="sm" f="b" c={gold ? '#2c030a' : '#eac784'} lines={1}>{[STATUS[e.status]?.[lang], e.cohort ? t(e.cohort.nameAr, e.cohort.nameEn || e.cohort.nameAr) : ''].filter(Boolean).join(' · ')}</T>
               <T v="h2" c={fg} lines={2}>{name}</T>
               {b ? <Rw g={12} style={{ marginTop: 12, marginBottom: 16 }}><F1><Sq n={b} done={a} big light={!gold} /></F1><N size={14} c={fg}>{`${a}/${b}`}</N></Rw> : <View style={{ height: 14 }} />}
               <Rw g={10}>
@@ -109,7 +109,7 @@ function Week() {
   const busy = useMemo(() => new Set(sessions.map((x) => dayKey(x.startsAt))), [sessions]);
   const day = learn.day || todayKey(), start = weekStart(day), end = addDays(start, 6);
   const today = sessions.filter((x) => dayKey(x.startsAt) === day), rest = sessions.filter((x) => { const k = dayKey(x.startsAt); return k >= start && k <= end && k !== day; });
-  const later = sessions.find((x) => dayKey(x.startsAt) > end && x.state !== 'cancelled');
+  const later = sessions.find((x) => dayKey(x.startsAt) > day && x.state !== 'cancelled');
   const go = (n: number) => setLearn({ day: addDays(start, n * 7) });
   const m = parts(moment(day));
   return (

@@ -11,7 +11,7 @@ import { useTalk } from '@/screens/talk';
 
 const HOT: [string, string][] = [['الموارد البشرية', 'Human resources'], ['PMP', 'PMP'], ['MBA', 'MBA'], ['الذكاء الاصطناعي', 'AI'], ['المحاسبة', 'Accounting'], ['الأمن السيبراني', 'Cybersecurity'], ['نظام العمل السعودي', 'Saudi labor law']];
 export default function Search() {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const { c } = useTheme();
   const top = useSafeAreaInsets().top;
   const talk = useTalk();

@@ -2,7 +2,7 @@
 // Positions are written as start/end (never left/right), so one screen serves Arabic and English.
 import { useIsFocused } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Children, useState, type ReactNode } from 'react';
+import { Children, useState, isValidElement, type ReactNode } from 'react';
 import {
   ActivityIndicator, Platform, Pressable, ScrollView, Switch as RNSwitch, Text, View,
   type PressableProps, type StyleProp, type TextProps, type TextStyle, type ViewProps, type ViewStyle,
@@ -23,8 +23,11 @@ const TYPE: Record<V, readonly [string, number, number]> = {
   h1: [F.d, 26, 37], h2: [F.d, 19, 29], h3: [F.ds, 16, 26], body: [F.r, 15, 25.5], sm: [F.r, 13.5, 22.5], xs: [F.r, 13, 20.5],
 };
 export type TProps = Omit<TextProps, 'style'> & { v?: V; c?: string; f?: keyof typeof F; size?: number; lh?: number; lines?: number; center?: boolean; style?: StyleProp<TextStyle> };
+// A line that opens with a code or a phone (ltr) still reads from the right in Arabic
+const lead = (x: ReactNode): boolean => (typeof x === 'string' ? x.startsWith('\u2066') : Array.isArray(x) ? lead(x[0]) : false);
 export function T({ v = 'body', c = 'ink', f, size, lh, lines, center, style, children, ...p }: TProps) {
   const col = useColor(), textAlign = useAlign();
+  const { rtl } = useI18n();
   const [face, s, l] = TYPE[v];
   return (
     <Text
@@ -32,7 +35,7 @@ export function T({ v = 'body', c = 'ink', f, size, lh, lines, center, style, ch
       maxFontSizeMultiplier={1.3}
       style={[{ fontFamily: f ? F[f] : face, fontSize: size ?? s, lineHeight: lh ?? (size ? Math.round(size * (l / s) * 10) / 10 : l), color: col(c), textAlign: center ? 'center' : textAlign }, WEB ? null : { includeFontPadding: false }, style]}
       {...p}
-    >{children}</Text>
+    >{rtl && lead(children) ? <>{'\u200f'}{children}</> : children}</Text>
   );
 }
 // Numbers, codes and phones: their own typeface and their own direction
@@ -143,7 +146,7 @@ export function Chip({ t, on, onPress, icon, style, dark, n }: { t: string; on?:
   const { c } = useTheme();
   const fg = dark ? (on ? '#2c030a' : '#fff') : on ? '#fff' : c.ink;
   return (
-    <Tap onPress={onPress} accessibilityState={{ selected: !!on }} style={[{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 16, borderRadius: 13, backgroundColor: dark ? (on ? c.gb : 'rgba(255,255,255,.12)') : on ? c.br : c.fld }, style]}>
+    <Tap onPress={onPress} accessibilityState={{ selected: !!on }} style={[{ minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 16, borderRadius: 13, backgroundColor: dark ? (on ? c.gb : 'rgba(255,255,255,.12)') : on ? c.br : c.fld }, style]}>
       {icon ? <Icon n={icon} s={18} c={fg} /> : null}
       <T f="s" size={14.5} c={fg} lines={1}>{t}{n === undefined ? '' : ' ' + num(n)}</T>
     </Tap>
@@ -309,7 +312,7 @@ export function Note({ children, icon = 'info', style }: { children: ReactNode; 
   const { c } = useTheme();
   return (
     <View style={[{ flexDirection: 'row', gap: 11, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 16, backgroundColor: c.gs }, style]}>
-      <View style={{ marginTop: 2 }}><Icon n={icon} s={20} c="gk" /></View><F1>{typeof children === 'string' ? <T size={14.5} lh={24.5}>{children}</T> : children}</F1>
+      <View style={{ marginTop: 2 }}><Icon n={icon} s={20} c="gk" /></View><F1>{isValidElement(children) ? children : <T size={14.5} lh={24.5}>{children}</T>}</F1>
     </View>
   );
 }

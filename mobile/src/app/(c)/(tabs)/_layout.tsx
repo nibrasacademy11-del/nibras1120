@@ -5,6 +5,7 @@ import { planReminders, showNew } from '@/lib/alerts';
 import { useI18n } from '@/lib/i18n';
 import { clock12, lectureReminders, useMyAlerts, useMyGroups, useMyLectures, useRemind } from '@/lib/mine';
 
+export const unstable_settings = { initialRouteName: 'home' };
 export default function CustomerTabs() {
   const { t, lang } = useI18n();
   const groups = useMyGroups(30);
