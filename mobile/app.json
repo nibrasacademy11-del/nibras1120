@@ -19,6 +19,7 @@
     },
     "android": {
       "package": "com.nibrasac.app",
+      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
       "adaptiveIcon": {
         "backgroundColor": "#ffffff",
         "foregroundImage": "./assets/images/app-icon-front.png",
