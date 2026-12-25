@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/images/nibras-logo.png",
     "scheme": "nibras",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.nibrasac.app",
       "supportsTablet": true,
@@ -54,15 +54,18 @@
       [
         "expo-localization",
         {
-          "supportsRTL": false,
+          "supportsRTL": true,
           "supportedLocales": [
             "ar",
             "en"
-          ]
+          ],
+          "forcesRTL": true
         }
       ],
       "expo-font",
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-sharing",
+      "expo-background-task"
     ],
     "experiments": {
       "typedRoutes": true,
