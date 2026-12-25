@@ -4,9 +4,11 @@ import QRCode from 'qrcode';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useI18n } from '../i18n.jsx';
-import { ErrorBox, Field, Loading, Modal, Pager, Pill, useAction, useLoad } from '../components/ui.jsx';
+import { ErrorBox, Field, Loading, Modal, Pager, Pill, useAction, useLoad, useTyped } from '../components/ui.jsx';
 import { owed } from './GroupCertificates.jsx';
 import { loadCertKit } from '../certKit.js';
+import { rulesOk } from '../rules.js';
+import { BundleIssue } from './CertificateBundle.jsx';
 
 const PAPER_TONE = { none: 'muted', printed: 'info', ready: 'gold', shipped: 'info', delivered: 'ok' };
 const NEXT_STEPS = { none: ['printed'], printed: ['ready', 'shipped'], ready: ['delivered'], shipped: ['delivered'], delivered: [] };
@@ -196,6 +198,7 @@ export function CertificateDetail() {
   const navigate = useNavigate();
   const state = useLoad(`/api/v2/certificates/${id}`, [id]);
   const [dialog, setDialog] = useState(null);
+  const ownerLevel = me.user.isStaff && ['super_admin', 'assistant', 'customer_service'].includes(me.user.role);
   return (
     <Loading state={state}>
       {({ item: c, verifyUrl }) => (
@@ -206,12 +209,15 @@ export function CertificateDetail() {
               <h1 className="page-title"><span dir="ltr">{c.cert_num}</span> <Pill tone={TONE[c.status]}>{t(`cs_${c.status}`)}</Pill></h1>
               {c.replacedBy && <p>{t('replacedBy')}: <Link to={`/certificates/${c.replacedBy._id}`} dir="ltr">{c.replacedBy.cert_num}</Link></p>}
               {c.replaces && <p className="muted">{t('reissueOf')}: <span dir="ltr">{c.replaces.cert_num}</span></p>}
+              {c.batchNo && <p className="no-print"><Link to={`/certificates/bundle/${c.batchNo}`}>{t('bd_partOf')} <span dir="ltr">{c.batchNo}</span></Link></p>}
             </div>
             <div className="row">
               {c.kind !== 'legacy' && c.status === 'Valid' && <button type="button" className="btn btn--primary" onClick={() => window.print()}>{t('printPdf')}</button>}
               {c.kind === 'legacy' && c.pdf_url && <a className="btn btn--primary" href={c.pdf_url}>{t('download')}</a>}
               {me.user.isStaff && can('certificates.create', 'all') && !['legacy', 'manual'].includes(c.kind) && ['Valid', 'Suspended'].includes(c.status) && <button type="button" className="btn btn--ghost" onClick={() => setDialog('reissue')}>{t('reissue')}</button>}
               {me.user.isStaff && can('certificates.archive', 'all') && !['Replaced', 'Cancelled'].includes(c.status) && <button type="button" className="btn btn--ghost" onClick={() => setDialog('status')}>{t('changeStatus')}</button>}
+              {ownerLevel && c.kind !== 'legacy' && <button type="button" className="btn btn--ghost" onClick={() => setDialog('edit')}>✎ {t('ce_edit')}</button>}
+              {ownerLevel && <button type="button" className="btn btn--ghost btn--danger" onClick={() => setDialog('delete')}>{t('ce_delete')}</button>}
             </div>
           </div>
           {c.kind !== 'legacy' && c.design ? <CertificateSheet cert={c} design={c.design} verifyUrl={verifyUrl} /> : (
@@ -223,7 +229,7 @@ export function CertificateDetail() {
               </div>
             </section>
           )}
-          {c.kind === 'manual' && ['super_admin', 'assistant'].includes(me.user.role) && <LinkCard c={c} onChanged={state.reload} />}
+          {c.kind === 'manual' && ['super_admin', 'assistant', 'customer_service'].includes(me.user.role) && <LinkCard c={c} onChanged={state.reload} />}
           {me.user.isStaff && c.kind !== 'legacy' && <DeliveryCard c={c} canUpdate={can('certificates.update')} onChanged={state.reload} />}
           {!me.user.isStaff && c.delivery?.paper && c.delivery.paper.status !== 'none' && (
             <section className="card no-print"><p>{t('cdPaperYours')}: <Pill tone={PAPER_TONE[c.delivery.paper.status]}>{t(`paper_${c.delivery.paper.status}`)}</Pill>{c.delivery.paper.trackingNo && <small dir="ltr"> {c.delivery.paper.carrier} {c.delivery.paper.trackingNo}</small>}</p></section>
@@ -232,14 +238,124 @@ export function CertificateDetail() {
             <section className="card no-print">
               <h2>{t('history')}</h2>
               <ul className="plain-list">{(c.statusHistory || []).slice().reverse().map((h, i) => <li key={i}><span>{t(`cs_${h.status}`)} — {h.reason}</span><small className="muted">{h.byName} · {fmtDate(h.at)}</small></li>)}</ul>
+              {(c.edits || []).length > 0 && (
+                <>
+                  <h3>{t('ce_edits')}</h3>
+                  <ul className="plain-list">{c.edits.slice().reverse().map((h, i) => <li key={i}><span>✎ {Object.keys(h.changes || {}).map((k) => t(`ce_f_${k}`)).join('، ') || t('ce_wording')}{h.reason ? ` — ${h.reason}` : ''}</span><small className="muted">{h.byName} · {fmtDate(h.at)}</small></li>)}</ul>
+                </>
+              )}
               {c.customer && <p><Link to={`/customers/${c.customer._id}`}>{c.customer.customerNo} {c.customer.nameAr}</Link></p>}
             </section>
           )}
           {dialog === 'status' && <StatusDialog c={c} onClose={() => setDialog(null)} onDone={() => { setDialog(null); state.reload(); }} />}
+          {dialog === 'edit' && <EditCertDialog c={c} onClose={() => setDialog(null)} onDone={() => { setDialog(null); state.reload(); }} />}
+          {dialog === 'delete' && <DeleteCertDialog c={c} onClose={() => setDialog(null)} onDone={() => navigate('/certificates')} />}
           {dialog === 'reissue' && <ReissueDialog c={c} onClose={() => setDialog(null)} onDone={(n) => { setDialog(null); navigate(`/certificates/${n._id}`); }} />}
         </>
       )}
     </Loading>
+  );
+}
+
+// The modules of a transcript: name, percentage and grade (empty grade = from the percentage)
+function TranscriptRows({ rows, setRows }) {
+  const { t } = useI18n();
+  const setRow = (i, k) => (e) => setRows(rows.map((r, j) => (j === i ? { ...r, [k]: e.target.value } : r)));
+  return (
+    <div className="field--wide tr-rows-box">
+      <table className="table tr-rows" dir="ltr">
+        <thead><tr><th>Module Name</th><th>Percentage</th><th>Grade</th><th /></tr></thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={i}>
+              <td><input value={r.module} onChange={setRow(i, 'module')} placeholder="Strategic Planning" /></td>
+              <td><input type="number" min="0" max="100" step="0.1" value={r.percentage} onChange={setRow(i, 'percentage')} placeholder="95" /></td>
+              <td><input value={r.grade} onChange={setRow(i, 'grade')} maxLength={4} placeholder={window.NibrasCertificate?.gradeOf(r.percentage) || t('trGradeAuto')} /></td>
+              <td><button type="button" className="btn btn--ghost btn--sm" onClick={() => setRows(rows.filter((x, j) => j !== i))} disabled={rows.length < 2} aria-label={t('remove')}>✕</button></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="row"><button type="button" className="btn btn--ghost" onClick={() => setRows([...rows, { module: '', percentage: '', grade: '' }])} disabled={rows.length >= 15}>+ {t('trAddRow')}</button><small className="muted">{t('trRowsHint')}</small></div>
+    </div>
+  );
+}
+
+// Correcting an issued certificate (the owner and the assistant): everything on it
+function EditCertDialog({ c, onClose, onDone }) {
+  const { t, lang } = useI18n();
+  const d = c.design || {};
+  const tr = d.transcript || {};
+  const manual = c.kind === 'manual';
+  const types = useLoad(manual ? '/api/v2/certificates/manual/types' : null, []);
+  const [f, setF] = useState({
+    docType: c.docType || d.docType || 'course', gender: d.gender || '', name: c.trainee_name || '', nameEn: c.nameEn || '',
+    program: manual ? c.program_name : d.subjectAr || c.program_name || '', programEn: manual ? c.programNameEn || '' : d.subjectEn || c.programNameEn || '',
+    hours: c.hours || '', date: c.issue_date || '', number: c.cert_num,
+    specialization: tr.specialization || '', degree: tr.degree || '', admittedYear: tr.admittedYear || '', conferredYear: tr.conferredYear || '', reason: ''
+  });
+  const [rows, setRows] = useState(tr.rows && tr.rows.length ? tr.rows.map((r) => ({ module: r.module || '', percentage: r.percentage ?? '', grade: r.grade || '' })) : [{ module: '', percentage: '', grade: '' }]);
+  const isDegree = manual && f.docType === 'degree';
+  const { busy, error, run } = useAction();
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const save = (e) => {
+    e.preventDefault();
+    if (!rulesOk(e.currentTarget)) return;
+    const body = { ...f, hours: Number(f.hours) || 0, ...(isDegree ? { rows } : {}) };
+    if (!manual) { delete body.docType; delete body.number; delete body.specialization; delete body.degree; delete body.admittedYear; delete body.conferredYear; }
+    run(() => api(`/api/v2/certificates/${c._id}`, { method: 'PUT', body })).then(onDone).catch(() => {});
+  };
+  return (
+    <Modal title={`${t('ce_edit')}: ${c.cert_num}`} onClose={onClose} wide>
+      <form className="form-grid" onSubmit={save}>
+        <p className="muted field--wide"><small>{manual ? t('ce_hintManual') : t('ce_hintIssued')}</small></p>
+        {manual && (
+          <Field label={t('certDocType')}>
+            <select value={f.docType} onChange={set('docType')}>
+              {(types.data?.items || []).map((x) => <option key={x.key} value={x.key} disabled={!x.ready}>{lang === 'en' ? x.en : x.ar}</option>)}
+            </select>
+          </Field>
+        )}
+        <Field label={t('gender')} hint={t('genderWordingHint')}><select required value={f.gender} onChange={set('gender')}><option value="" disabled>{t('choose')}</option><option value="male">{t('male')}</option><option value="female">{t('female')}</option></select></Field>
+        <Field label={`${t('name')} (AR)`}><input required data-rule="nameAr" value={f.name} onChange={set('name')} /></Field>
+        <Field label={`${t('name')} (EN)`}><input required={manual} dir="ltr" data-rule="nameEn" value={f.nameEn} onChange={set('nameEn')} /></Field>
+        <Field label={`${t('program')} (AR)`}><input required value={f.program} onChange={set('program')} /></Field>
+        <Field label={`${t('program')} (EN)`}><input required={manual} dir="ltr" value={f.programEn} onChange={set('programEn')} /></Field>
+        {!isDegree && <Field label={t('trainingHours')}><input type="number" min="0" max="5000" value={f.hours} onChange={set('hours')} /></Field>}
+        {isDegree && (
+          <>
+            <Field label={t('trSpecialization')}><input required dir="ltr" value={f.specialization} onChange={set('specialization')} /></Field>
+            <Field label={t('trDegree')}><input required dir="ltr" value={f.degree} onChange={set('degree')} list="tr-degrees-edit" /><datalist id="tr-degrees-edit"><option value="Diploma" /><option value="Master" /><option value="Doctorate" /></datalist></Field>
+            <Field label={t('trAdmitted')}><input dir="ltr" inputMode="numeric" pattern="[0-9]{4}" value={f.admittedYear} onChange={set('admittedYear')} /></Field>
+            <Field label={t('trConferred')}><input dir="ltr" inputMode="numeric" pattern="[0-9]{4}" value={f.conferredYear} onChange={set('conferredYear')} /></Field>
+            <TranscriptRows rows={rows} setRows={setRows} />
+          </>
+        )}
+        <Field label={t('date')}><input type="date" required value={f.date} onChange={set('date')} /></Field>
+        {manual && <Field label={t('certNumber')} hint={t('ce_numberHint')}><input required dir="ltr" value={f.number} onChange={set('number')} pattern="[A-Za-z0-9][A-Za-z0-9\-]{2,29}" /></Field>}
+        <Field label={t('ce_reason')} wide><input value={f.reason} onChange={set('reason')} placeholder={t('ce_reasonPh')} /></Field>
+        <ErrorBox error={error} />
+        <div className="row field--wide"><button type="submit" className="btn btn--primary" disabled={busy}>{t('save')}</button><button type="button" className="btn btn--ghost" onClick={onClose}>{t('cancel')}</button></div>
+      </form>
+    </Modal>
+  );
+}
+
+function DeleteCertDialog({ c, onClose, onDone }) {
+  const { t } = useI18n();
+  const [typed, setTyped] = useState('');
+  const [reason, setReason] = useState('');
+  const { busy, error, run } = useAction();
+  return (
+    <Modal title={`${t('ce_delete')}: ${c.cert_num}`} onClose={onClose}>
+      <form className="stack" onSubmit={(e) => { e.preventDefault(); run(() => api(`/api/v2/certificates/${c._id}`, { method: 'DELETE', body: { reason } })).then(onDone).catch(() => {}); }}>
+        <div className="alert alert--warn">{t('ce_deleteWarn')}</div>
+        <Field label={t('reason')}><input value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+        <Field label={t('ce_typeNumber').replace('{n}', c.cert_num)}><input dir="ltr" value={typed} onChange={(e) => setTyped(e.target.value)} /></Field>
+        <ErrorBox error={error} />
+        <div className="row"><button className="btn btn--danger" disabled={busy || typed.trim().toUpperCase() !== c.cert_num.toUpperCase()}>{t('ce_delete')}</button><button type="button" className="btn btn--ghost" onClick={onClose}>{t('cancel')}</button></div>
+      </form>
+    </Modal>
   );
 }
 
@@ -288,12 +404,14 @@ export default function Certificates() {
   const navigate = useNavigate();
   const [tab, setTab] = useState('issued');
   const [filter, setFilter] = useState({ q: '', status: '', delivery: '', page: 1 });
+  const [typed, setTyped] = useState('');
+  useTyped(typed, (v) => setFilter((f) => ({ ...f, q: v, page: 1 })));
   const q = new URLSearchParams({ page: String(filter.page), limit: '50' });
   if (filter.q) q.set('q', filter.q);
   if (filter.status) q.set('status', filter.status);
   if (filter.delivery) q.set('delivery', filter.delivery);
   const state = useLoad(tab === 'issued' ? `/api/v2/certificates?${q}` : null, [tab]);
-  const byHand = can('certificates.create', 'all') && ['super_admin', 'assistant'].includes(me?.user?.role);
+  const byHand = can('certificates.create', 'all') && ['super_admin', 'assistant', 'customer_service'].includes(me?.user?.role);
   const tabs = ['issued', ...(byHand ? ['manualTab'] : []), ...(can('certificates.create', 'all') || can('certificates.approve', 'all') ? ['eligibleTab'] : [])];
   return (
     <>
@@ -302,7 +420,7 @@ export default function Certificates() {
       {tab === 'issued' && (
         <>
           <div className="card filters">
-            <Field label={t('search')}><input value={filter.q} onChange={(e) => setFilter({ ...filter, q: e.target.value, page: 1 })} placeholder="NC-0000001" /></Field>
+            <Field label={t('search')}><input type="search" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={t('ct_searchHint')} /></Field>
             <Field label={t('status')}><select value={filter.status} onChange={(e) => setFilter({ ...filter, status: e.target.value, page: 1 })}><option value="">{t('all')}</option>{['Valid', 'Suspended', 'Cancelled', 'Expired', 'Replaced'].map((s) => <option key={s} value={s}>{t(`cs_${s}`)}</option>)}</select></Field>
             <Field label={t('cdDelivery')}><select value={filter.delivery} onChange={(e) => setFilter({ ...filter, delivery: e.target.value, page: 1 })}>{['', 'not_emailed', 'paper_pending', 'paper_ready'].map((s) => <option key={s} value={s}>{t(`dlv_${s || 'all'}`)}</option>)}</select></Field>
           </div>
@@ -337,7 +455,7 @@ export default function Certificates() {
 
 // ---- linking a hand-written certificate to a customer ----
 // Search every customer by name, mobile, email or number, and pick one
-function CustomerPicker({ value, onPick }) {
+export function CustomerPicker({ value, onPick }) {
   const { t } = useI18n();
   const [q, setQ] = useState('');
   const [found, setFound] = useState({ loading: false, items: [] });
@@ -413,14 +531,34 @@ function LinkCard({ c, onChanged }) {
 
 // ---- a certificate written by hand: the owner and the assistant ----
 const today = () => new Date().toISOString().slice(0, 10);
+// Three ways to issue by hand: one certificate, a bundle for one person, one certificate for many
+const MANUAL_MODES = [['single', '①', 'mm_single', 'mm_singleHint'], ['person', '②', 'mm_person', 'mm_personHint'], ['people', '③', 'mm_people', 'mm_peopleHint']];
 function ManualIssue() {
+  const { t } = useI18n();
+  const [mode, setMode] = useState('single');
+  return (
+    <>
+      <div className="manual-modes" role="tablist">
+        {MANUAL_MODES.map(([k, icon, label, hint]) => (
+          <button key={k} type="button" role="tab" aria-selected={mode === k} className={`manual-mode${mode === k ? ' on' : ''}`} onClick={() => setMode(k)}>
+            <span className="manual-mode__icon">{icon}</span>
+            <strong>{t(label)}</strong>
+            <small>{t(hint)}</small>
+          </button>
+        ))}
+      </div>
+      {mode === 'single' ? <ManualSingle /> : <BundleIssue key={mode} mode={mode} />}
+    </>
+  );
+}
+
+function ManualSingle() {
   const { t, lang } = useI18n();
   const navigate = useNavigate();
   const types = useLoad('/api/v2/certificates/manual/types', []);
   const year = String(new Date().getFullYear());
   const [f, setF] = useState({ docType: 'course', gender: '', name: '', nameEn: '', program: '', programEn: '', hours: '', date: today(), numberMode: 'auto', number: '', specialization: '', degree: '', admittedYear: year, conferredYear: year });
   const [rows, setRows] = useState([{ module: '', percentage: '', grade: '' }, { module: '', percentage: '', grade: '' }, { module: '', percentage: '', grade: '' }]);
-  const setRow = (i, k) => (e) => setRows(rows.map((r, j) => (j === i ? { ...r, [k]: e.target.value } : r)));
   const isDegree = f.docType === 'degree';
   const [linked, setLinked] = useState(false);
   const [customer, setCustomer] = useState(null);
@@ -431,6 +569,7 @@ function ManualIssue() {
   const ready = (types.data?.items || []).find((x) => x.key === f.docType)?.ready;
   const save = (e) => {
     e.preventDefault();
+    if (!rulesOk(e.currentTarget)) return;
     run(() => api('/api/v2/certificates/manual', { method: 'POST', body: { ...f, hours: Number(f.hours) || 0, ...(isDegree ? { rows } : {}), linkCustomer: linked && !!customer, customer: linked && customer ? customer.id : null } })).then((r) => navigate(`/certificates/${r.item._id}`)).catch(() => {});
   };
   const preview = {
@@ -453,8 +592,8 @@ function ManualIssue() {
           {linked && <CustomerPicker value={customer} onPick={pick} />}
         </div>
         <Field label={t('gender')} hint={t('genderWordingHint')}><select required value={f.gender} onChange={set('gender')}><option value="" disabled>{t('choose')}</option><option value="male">{t('male')}</option><option value="female">{t('female')}</option></select></Field>
-        <Field label={`${t('name')} (AR)`}><input required value={f.name} onChange={set('name')} /></Field>
-        <Field label={`${t('name')} (EN)`}><input required dir="ltr" value={f.nameEn} onChange={set('nameEn')} /></Field>
+        <Field label={`${t('name')} (AR)`}><input required data-rule="nameAr" value={f.name} onChange={set('name')} /></Field>
+        <Field label={`${t('name')} (EN)`}><input required dir="ltr" data-rule="nameEn" value={f.nameEn} onChange={set('nameEn')} /></Field>
         <Field label={`${t('program')} (AR)`} hint={t('manualProgramHint')}><input required value={f.program} onChange={set('program')} placeholder="دورة إدارة الموارد البشرية" /></Field>
         <Field label={`${t('program')} (EN)`}><input required dir="ltr" value={f.programEn} onChange={set('programEn')} placeholder="Human Resources Management Course" /></Field>
         {!isDegree && <Field label={t('trainingHours')}><input type="number" min="0" max="5000" value={f.hours} onChange={set('hours')} /></Field>}
@@ -464,22 +603,7 @@ function ManualIssue() {
             <Field label={t('trDegree')}><input required dir="ltr" value={f.degree} onChange={set('degree')} placeholder="Master" list="tr-degrees" /><datalist id="tr-degrees"><option value="Diploma" /><option value="Master" /><option value="Doctorate" /></datalist></Field>
             <Field label={t('trAdmitted')}><input dir="ltr" inputMode="numeric" pattern="[0-9]{4}" value={f.admittedYear} onChange={set('admittedYear')} /></Field>
             <Field label={t('trConferred')}><input dir="ltr" inputMode="numeric" pattern="[0-9]{4}" value={f.conferredYear} onChange={set('conferredYear')} /></Field>
-            <div className="field--wide tr-rows-box">
-              <table className="table tr-rows" dir="ltr">
-                <thead><tr><th>Module Name</th><th>Percentage</th><th>Grade</th><th /></tr></thead>
-                <tbody>
-                  {rows.map((r, i) => (
-                    <tr key={i}>
-                      <td><input value={r.module} onChange={setRow(i, 'module')} placeholder="Strategic Planning" /></td>
-                      <td><input type="number" min="0" max="100" step="0.1" value={r.percentage} onChange={setRow(i, 'percentage')} placeholder="95" /></td>
-                      <td><input value={r.grade} onChange={setRow(i, 'grade')} maxLength={4} placeholder={window.NibrasCertificate?.gradeOf(r.percentage) || t('trGradeAuto')} /></td>
-                      <td><button type="button" className="btn btn--ghost btn--sm" onClick={() => setRows(rows.filter((x, j) => j !== i))} disabled={rows.length < 2} aria-label={t('remove')}>✕</button></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <div className="row"><button type="button" className="btn btn--ghost" onClick={() => setRows([...rows, { module: '', percentage: '', grade: '' }])} disabled={rows.length >= 15}>+ {t('trAddRow')}</button><small className="muted">{t('trRowsHint')}</small></div>
-            </div>
+            <TranscriptRows rows={rows} setRows={setRows} />
           </>
         )}
         <Field label={t('date')}><input type="date" required value={f.date} onChange={set('date')} /></Field>
@@ -528,7 +652,7 @@ function Eligible() {
                     <td>{i.program}<br /><small className="muted" dir="ltr">{i.enrollmentNo}</small></td>
                     <td>{i.kind === 'program' ? <Pill tone="ok">{t('finalCert')}</Pill> : i.title}</td>
                     <td>{fmtDay(i.approvedAt)}</td>
-                    <td>{i.unpaid ? <><small className="late" dir="ltr">{owed(i.unpaid)}</small>{canRelease && <><br /><button type="button" className="btn btn--small btn--ghost" onClick={() => setWaive(i)}>{t('cdWaive')}</button></>}</> : '—'}</td>
+                    <td>{i.unpaid ? <><small className="late" dir="ltr">{owed(i.unpaid)}</small>{canRelease && <><br /><button type="button" className="btn btn--small btn--ghost" onClick={() => setWaive(i)}>{t('cdWaive')}</button></>}</> : i.noCharge ? <small className="late">{t('reason_no_charge')}</small> : '—'}</td>
                   </tr>
                 ))}</tbody>
               </table>

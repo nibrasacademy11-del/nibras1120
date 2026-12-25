@@ -16,12 +16,11 @@ const { nextNumber } = require('../../lib/sequence');
 const { HttpError, assertVersion, paging } = require('../../lib/http');
 const { customerAccess, serializeCustomer, basicCard } = require('../../lib/customerAccess');
 const data = require('../../lib/customerData');
-const { addEvent, approvedSections, getSetting } = require('./service');
+const { addEvent, approvedSections, getSetting, quietFor } = require('./service');
 const { transferCustomer } = require('./transfer');
 
 const oid = (v) => (v && mongoose.Types.ObjectId.isValid(v) ? new mongoose.Types.ObjectId(String(v)) : null);
 const str = (v, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
-const escapeRx = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const POPULATE = [
     { path: 'owner', select: 'name' },
     { path: 'team', select: 'nameAr nameEn' },
@@ -68,6 +67,7 @@ exports.list = async (req, res) => {
     if (q.status) and.push({ status: String(q.status) });
     else and.push({ status: { $ne: 'merged' } });
     if (q.source) and.push({ source: String(q.source) });
+    if (oid(q.ad)) and.push({ 'ad.link': oid(q.ad) });      // who came from one advertisement
     if (q.country) and.push({ country: String(q.country) });
     if (q.tag) and.push({ tags: String(q.tag) });
     if (q.segment) and.push({ segment: String(q.segment) });
@@ -83,11 +83,18 @@ exports.list = async (req, res) => {
     if (oid(q.team)) and.push({ team: oid(q.team) });
     if (q.noFollowUpDays) {
         const days = Math.min(Math.max(parseInt(q.noFollowUpDays, 10) || 0, 1), 365);
-        and.push({ $or: [{ lastContactAt: null }, { lastContactAt: { $lt: new Date(Date.now() - days * 864e5) } }] });
+        and.push(quietFor(days));
     }
     if (q.q) {
         const text = String(q.q).trim().slice(0, 80);
-        const or = [{ customerNo: text.toUpperCase() }, { nameAr: new RegExp(escapeRx(text), 'i') }, { nameEn: new RegExp(escapeRx(text), 'i') }];
+        const { looseRx, digitsOf } = require('../../lib/looseMatch');
+        const rx = looseRx(text);
+        const or = [{ customerNo: rx }, { previousNumbers: rx }, { nameAr: rx }, { nameEn: rx }, { 'contact.email': rx }];
+        const digits = digitsOf(text);
+        if (digits.length >= 3 && digits.length >= text.replace(/\s/g, '').length * 0.6) {
+            const dx = new RegExp(digits.replace(/^0+/, ''));
+            or.push({ 'contact.phone': dx }, { 'contact.phoneNorm': dx }, { 'contact.whatsapp': dx });
+        }
         const phone = data.normalizePhone(text);
         if (phone.length >= 7) or.push({ 'contact.phoneNorm': phone });
         const email = data.normalizeEmail(text);
@@ -144,12 +151,15 @@ exports.revealIdentity = async (req, res) => {
 
 // ---- create and update ----
 
+// Names, mobiles, the email and ID numbers follow the input rules (21 Nov 2026): Arabic names in
+// Arabic letters, English names in English letters, numbers as digits
 function readInput(body) {
     const contact = body.contact || {};
     const identity = body.identity || {};
+    const { clean } = require('../../lib/inputCheck');
     return {
-        nameAr: body.nameAr !== undefined ? str(body.nameAr) : undefined,
-        nameEn: body.nameEn !== undefined ? str(body.nameEn) : undefined,
+        nameAr: body.nameAr !== undefined ? clean('nameAr', str(body.nameAr)) : undefined,
+        nameEn: body.nameEn !== undefined ? clean('nameEn', str(body.nameEn)) : undefined,
         country: body.country !== undefined ? str(body.country, 80) : undefined,
         source: Customer.SOURCES.includes(body.source) ? body.source : undefined,
         sourceDetail: body.sourceDetail !== undefined ? str(body.sourceDetail) : undefined,
@@ -158,17 +168,18 @@ function readInput(body) {
         segment: body.segment !== undefined ? str(body.segment, 60) : undefined,
         tags: Array.isArray(body.tags) ? [...new Set(body.tags.map((t) => str(String(t), 40)).filter(Boolean))].slice(0, 30) : undefined,
         contact: {
-            phone: contact.phone !== undefined ? str(contact.phone, 30) : undefined,
-            phone2: contact.phone2 !== undefined ? str(contact.phone2, 30) : undefined,
-            whatsapp: contact.whatsapp !== undefined ? str(contact.whatsapp, 30) : undefined,
-            email: contact.email !== undefined ? data.normalizeEmail(contact.email) || '' : undefined,
+            phone: contact.phone !== undefined ? clean('phone', str(contact.phone, 30)) : undefined,
+            phone2: contact.phone2 !== undefined ? clean('phone', str(contact.phone2, 30), 'phone2') : undefined,
+            whatsapp: contact.whatsapp !== undefined ? clean('phone', str(contact.whatsapp, 30), 'whatsapp') : undefined,
+            email: contact.email !== undefined ? data.normalizeEmail(clean('email', str(contact.email, 200))) || '' : undefined,
             address: contact.address !== undefined ? str(contact.address, 400) : undefined,
-            city: contact.city !== undefined ? str(contact.city, 80) : undefined
+            city: contact.city !== undefined ? str(contact.city, 80) : undefined,
+            job: contact.job !== undefined ? str(contact.job, 120) : undefined
         },
         identity: {
             nationality: identity.nationality !== undefined ? str(identity.nationality, 80) : undefined,
-            nationalId: identity.nationalId !== undefined ? String(identity.nationalId || '') : undefined,
-            passport: identity.passport !== undefined ? String(identity.passport || '') : undefined,
+            nationalId: identity.nationalId !== undefined ? clean('nationalId', String(identity.nationalId || '')) : undefined,
+            passport: identity.passport !== undefined ? clean('passport', String(identity.passport || '')) : undefined,
             birthDate: identity.birthDate !== undefined ? (identity.birthDate ? new Date(identity.birthDate) : null) : undefined,
             gender: ['', 'male', 'female'].includes(identity.gender) ? identity.gender : undefined
         }
@@ -205,6 +216,44 @@ async function assertAssignable(req, scope, ownerId) {
     }
 }
 
+// A customer number typed by the owner or the assistant: the rules, and nobody else's (now or before)
+async function freeCustomerNo(req, raw, exceptId = null) {
+    if (P.roleLevel(req.user.role) !== 'owner') throw new HttpError(403, 'رقم العميل بيكتبه رئيس مجلس الإدارة أو المدير التنفيذي بس. / Only the chairman or the CEO types a customer number.', 'FORBIDDEN');
+    const no = require('../../lib/inputCheck').clean('customerNo', String(raw));
+    if (!no) throw new HttpError(400, 'اكتب رقم العميل. / Write the customer number.', 'INVALID_INPUT');
+    const taken = await Customer.findOne({ $or: [{ customerNo: no }, { previousNumbers: no }], ...(exceptId ? { _id: { $ne: exceptId } } : {}) }).select('customerNo').lean();
+    if (taken) throw new HttpError(409, `الرقم ${no} مستخدم لعميل تاني (${taken.customerNo}). / The number ${no} belongs to another customer.`, 'NUMBER_TAKEN');
+    return no;
+}
+
+// Is a number free? (the form asks while the owner types)
+exports.numberFree = async (req, res) => {
+    try {
+        const no = await freeCustomerNo(req, req.query.no, oid(req.query.except));
+        res.json({ free: true, number: no });
+    } catch (e) {
+        if (e instanceof HttpError && e.status !== 403) return res.json({ free: false, message: e.message, code: e.code });
+        throw e;
+    }
+};
+
+// Changing the number of an existing file: the owner or the assistant, after two warnings in the
+// portal (the request carries confirm: true). The old number is kept and still finds the file.
+exports.changeNumber = async (req, res) => {
+    const customer = await Customer.findById(req.params.id);
+    if (!customer || customer.status === 'merged') throw new HttpError(404, 'Not found.');
+    if (req.body.confirm !== true) throw new HttpError(400, 'لازم تأكيد تغيير الرقم. / The change must be confirmed.', 'CONFIRM_REQUIRED');
+    const no = await freeCustomerNo(req, req.body.customerNo, customer._id);
+    const before = customer.customerNo;
+    if (no === before) return res.json({ customerNo: before, unchanged: true });
+    customer.previousNumbers = [...new Set([...(customer.previousNumbers || []), before])].filter((x) => x !== no);
+    customer.customerNo = no;
+    await customer.save();
+    await addEvent(req, customer._id, 'number', `Customer number ${before} → ${no}`);
+    await audit.record(req, { action: 'customer.number_changed', resource: 'customers', resourceId: customer._id, summary: `${before} → ${no}`, reason: str(req.body.reason, 300), changes: { customerNo: { from: before, to: no } } });
+    res.json({ customerNo: no, previousNumbers: customer.previousNumbers });
+};
+
 exports.create = async (req, res) => {
     const input = readInput(req.body);
     if (!input.nameAr) throw new HttpError(400, 'اسم العميل مطلوب. / The customer name is required.');
@@ -224,7 +273,9 @@ exports.create = async (req, res) => {
     const ownerId = oid(req.body.owner) || (P.isStaffRole(req.user.role) ? oid(req.user.id) : null);
     if (ownerId) await assertAssignable(req, req.scope === 'all' ? 'all' : P.scopeFor(req.user.grants, 'customers.manage') || 'own', ownerId);
     const team = ownerId ? await teamOf(ownerId) : null;
-    const { number } = await nextNumber('customer');
+    // the owner or the assistant may type the number (21 Nov 2026); empty: the next in the series
+    const typed = req.body.customerNo ? await freeCustomerNo(req, req.body.customerNo) : '';
+    const number = typed || (await nextNumber('customer')).number;
 
     const c = new Customer({
         customerNo: number,
@@ -248,7 +299,8 @@ exports.create = async (req, res) => {
             whatsapp: input.contact.whatsapp || '',
             email: input.contact.email || '',
             address: input.contact.address || '',
-            city: input.contact.city || ''
+            city: input.contact.city || '',
+            job: input.contact.job || ''
         },
         identity: {
             nationality: input.identity.nationality || '',
@@ -276,11 +328,11 @@ exports.update = async (req, res) => {
     if (generalChanged && !access.canEdit) throw new HttpError(403, 'Forbidden.');
     if (hasAny(input.contact) && !access.canEditSection.contact) throw new HttpError(403, 'ليس لديك صلاحية تعديل بيانات التواصل. / You may not edit contact data.');
     if (hasAny(input.identity) && !access.canEditSection.identity) throw new HttpError(403, 'ليس لديك صلاحية تعديل بيانات الهوية. / You may not edit identity data.');
-    // Once the name is printed on a certificate, only the owner changes it (or the customer, by a request they approve)
+    // Once the name is printed on a certificate, only the owner or the general manager changes it (or the customer, by a request they approve)
     const namesChanging = (input.nameAr && input.nameAr !== customer.nameAr) || (input.nameEn !== undefined && input.nameEn !== (customer.nameEn || ''));
-    if (namesChanging && req.user.role !== 'super_admin'
+    if (namesChanging && !P.isManagement(req.user.role)
         && await require('../../models/Certificate').exists({ customer: customer._id, status: { $in: ['Valid', 'Suspended'] } })) {
-        throw new HttpError(403, 'الاسم مكتوب على شهادات صادرة: يعدّله المالك، أو يطلبه العميل من صفحته. / The name is on issued certificates: the owner changes it, or the customer asks from their profile.', 'NAME_LOCKED');
+        throw new HttpError(403, 'الاسم مكتوب على شهادات صادرة: يعدّله رئيس مجلس الإدارة أو المدير التنفيذي، أو يطلبه العميل من صفحته. / The name is on issued certificates: the chairman changes it, or the customer asks from their profile.', 'NAME_LOCKED');
     }
 
     const keys = data.duplicateKeys({
@@ -369,7 +421,7 @@ exports.lookup = async (req, res) => {
     const q = String(req.query.q || '').trim().slice(0, 60);
     if (q.length < 4) throw new HttpError(400, 'أدخل رقم العميل أو الموبايل أو الإيميل أو رقم الهوية. / Enter a customer number, mobile, email or ID number.');
     // exact matches only (number, mobile, email, ID, passport): nobody browses other people's customers
-    const or = [{ customerNo: q.toUpperCase() }];
+    const or = [{ customerNo: q.toUpperCase() }, { previousNumbers: q.toUpperCase() }];
     if (/^\d+$/.test(q)) or.push({ customerNo: `NB-${q.padStart(6, '0')}` });
     or.push({ 'identity.nationalIdIdx': fieldCrypto.blindIndex(q, 'national_id') });
     or.push({ 'identity.passportIdx': fieldCrypto.blindIndex(q, 'passport') });
@@ -387,6 +439,46 @@ exports.lookup = async (req, res) => {
     }
     const kind = /^NB-/i.test(q) || /^\d{1,6}$/.test(q) ? 'customer_no' : 'identity';
     await audit.record(req, { action: 'customer.lookup', resource: 'customers', summary: `Lookup by ${kind}: ${items.length} found`, meta: { kind, results: items.map((i) => i.customerNo) } });
+    res.json({ items });
+};
+
+// ---- the flexible search (21 Nov 2026): the owner, the assistant and team leaders ----
+// Finds a customer even when what was typed is a little off (lib/fuzzySearch): a part of the
+// number, a digit wrong, the name spelled another way. Everyone searching sees every customer;
+// the data shown follows the file: the owner and the assistant see it all, a team leader sees the
+// files of their teams in full and anyone else's name, number and who they are with, and can ask.
+exports.search = async (req, res) => {
+    if (!['owner', 'manager', 'service'].includes(P.roleLevel(req.user.role))) throw new HttpError(403, 'Forbidden.');
+    const q = String(req.query.q || '').trim().slice(0, 80);
+    if (q.length < 2) return res.json({ items: [] });
+    const fuzzy = require('../../lib/fuzzySearch');
+    const pool = await Customer.find({ status: { $ne: 'merged' } })
+        .select('customerNo previousNumbers nameAr nameEn contact.phone contact.phoneNorm contact.phone2 contact.whatsapp contact.email')
+        .lean();
+    const ranked = fuzzy.rank(q, pool, { limit: 30 });
+    // an ID or passport number typed in full finds its customer too (they are stored encrypted)
+    const idHits = q.length >= 5 ? await Customer.find({ status: { $ne: 'merged' }, $or: [{ 'identity.nationalIdIdx': fieldCrypto.blindIndex(q, 'national_id') }, { 'identity.passportIdx': fieldCrypto.blindIndex(q, 'passport') }] }).select('_id').lean() : [];
+    const scores = new Map(ranked.map((r) => [String(r.c._id), { score: r.score, on: r.on }]));
+    for (const h of idHits) scores.set(String(h._id), { score: 100, on: 'identity' });
+    const ids = [...scores.keys()];
+    const docs = await Customer.find({ _id: { $in: ids } }).populate(POPULATE);
+    const items = [];
+    for (const c of docs) {
+        const access = await accessFor(req, c);
+        const m = scores.get(String(c._id));
+        const card = { ...basicCard(c, access, { namePolicy: 'full' }), match: m.score >= 100 ? 'exact' : 'close', matchedOn: m.on, score: m.score };
+        if (access.level !== 'basic') {
+            card.nameEn = c.nameEn || '';
+            card.team = card.team || (c.team ? { id: String(c.team._id || c.team), name: c.team.nameAr || '' } : null);
+            if (access.sections.contact) card.contact = { phone: c.contact.phone, whatsapp: c.contact.whatsapp, email: c.contact.email };
+        } else {
+            card.team = c.team ? { id: String(c.team._id || c.team), name: c.team.nameAr || '' } : null;
+            card.canRequestAccess = !!P.scopeFor(req.user.grants, 'access_requests.create');
+        }
+        items.push(card);
+    }
+    items.sort((a, b) => b.score - a.score);
+    await audit.record(req, { action: 'customer.search', resource: 'customers', summary: `Search: ${items.length} found`, meta: { results: items.slice(0, 10).map((i) => i.customerNo) } });
     res.json({ items });
 };
 
@@ -443,6 +535,26 @@ exports.merge = async (req, res) => {
     if (!reason) throw new HttpError(400, 'سبب الدمج مطلوب. / A reason is required.', 'REASON_REQUIRED');
     assertVersion(target, req.body.__v);
 
+    // Enrollments, money and certificates stay with the file they were made for (receipts and
+    // certificates carry it), so a merge never moves them. A file that has them must be the one kept:
+    // otherwise they would sit on an archived file and vanish from the customer's account (5 Dec 2026).
+    const records = async (id) => {
+        const { Charge, Payment } = require('../../models/finance');
+        const counts = await Promise.all([
+            require('../../models/Enrollment').countDocuments({ customer: id }),
+            require('../../models/Certificate').countDocuments({ customer: id }),
+            Charge.countDocuments({ customer: id }),
+            Payment.countDocuments({ customer: id })
+        ]);
+        return counts.some(Boolean);
+    };
+    if (await records(source._id)) {
+        if (await records(target._id)) {
+            throw new HttpError(409, `الملفين ${target.customerNo} و${source.customerNo} عليهم اشتراكات أو مدفوعات أو شهادات، فمينفعش يتدمجوا. / Both files have enrollments, payments or certificates, so they cannot be merged.`, 'BOTH_HAVE_RECORDS');
+        }
+        throw new HttpError(409, `الملف ${source.customerNo} عليه اشتراكات أو مدفوعات أو شهادات، فهو اللي لازم يفضل: اعمل الدمج من عنده وادمج فيه ${target.customerNo}. / ${source.customerNo} has enrollments, payments or certificates, so it must be the file kept: merge ${target.customerNo} into it instead.`, 'MERGE_OTHER_WAY');
+    }
+
     const plan = data.planMerge(target.toObject(), source.toObject());
     target.set(plan.set);
     await target.save();
@@ -453,6 +565,7 @@ exports.merge = async (req, res) => {
         communications: (await Communication.updateMany({ customer: source._id }, move)).modifiedCount,
         tasks: (await Task.updateMany({ customer: source._id }, move)).modifiedCount,
         documents: (await CustomerDocument.updateMany({ customer: source._id }, move)).modifiedCount,
+        receipts: (await require('../../models/TransferReceipt').updateMany({ customer: source._id }, move)).modifiedCount,
         accessRequests: (await AccessRequest.updateMany({ customer: source._id }, move)).modifiedCount,
         events: (await CustomerEvent.updateMany({ customer: source._id }, { $set: { customer: target._id, movedFrom: source._id } })).modifiedCount
     };

@@ -67,6 +67,9 @@ const enrollmentSchema = new mongoose.Schema({
     // The program's rule when enrolling: how many required modules complete it (0 = all of them)
     modulesRequired: { type: Number, default: 0 },
     eligibleForFinalCertificate: { type: Boolean, default: false },
+    // A course with two prices: the certificate the customer chose, printed and delivered or as a PDF
+    // only ('' for the programs that have one price: printed as always)
+    certificateDelivery: { type: String, enum: ['', 'delivery', 'pdf'], default: '' },
     notes: { type: String, default: '', maxlength: 2000 },
     createdBy: { type: ObjectId, ref: 'User' },
     legacy: { type: mongoose.Schema.Types.Mixed, default: undefined }

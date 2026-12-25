@@ -2,13 +2,14 @@ const mongoose = require('mongoose');
 const Customer = require('../../models/Customer');
 const CustomerNote = require('../../models/CustomerNote');
 const Communication = require('../../models/Communication');
+const CustomerEvent = require('../../models/CustomerEvent');
 const Task = require('../../models/Task');
 const User = require('../../models/User');
 const audit = require('../../lib/audit');
 const P = require('../../lib/permissions');
 const { teamOf } = require('../../lib/teams');
 const { HttpError, assertVersion, paging, parseDate } = require('../../lib/http');
-const { addEvent, notify } = require('./service');
+const { addEvent, contacted, notify } = require('./service');
 const { _loadCustomer: loadCustomer } = require('./customerController');
 
 const oid = (v) => (v && mongoose.Types.ObjectId.isValid(v) ? new mongoose.Types.ObjectId(String(v)) : null);
@@ -33,15 +34,21 @@ exports.addNote = async (req, res) => {
     res.status(201).json({ item: await note.populate('author', 'name') });
 };
 
-// Authors edit their own notes; the earlier text is kept in the note's edit history
+// The timeline repeats the text of a note or a contact: when that text is corrected or deleted, its
+// timeline entry follows, so the old text does not stay on the customer's page
+const followInTimeline = (customer, type, from, to) => CustomerEvent.updateMany({ customer, type, summary: String(from).slice(0, 500) }, { $set: { summary: String(to).slice(0, 500) } });
+
+// Authors edit their own notes, the owner and the general manager edit any; the earlier text is
+// kept in the note's edit history
 exports.updateNote = async (req, res) => {
     const note = await CustomerNote.findById(req.params.noteId);
     if (!note) throw new HttpError(404, 'Not found.');
     const { access } = await loadCustomer(req, note.customer, { minLevel: 'file' });
     if (!access.sections.notes) throw new HttpError(404, 'Not found.');
     const isAuthor = String(note.author) === req.user.id;
-    if (!isAuthor && P.scopeFor(req.user.grants, 'customer_notes.manage') !== 'all') throw new HttpError(403, 'Forbidden.');
+    if (!isAuthor && !P.isManagement(req.user.role) && P.scopeFor(req.user.grants, 'customer_notes.manage') !== 'all') throw new HttpError(403, 'Forbidden.');
     assertVersion(note, req.body.__v);
+    const shown = note.body.slice(0, 140);
     if (req.body.body !== undefined) {
         const body = str(req.body.body, 5000);
         if (!body) throw new HttpError(400, 'اكتب الملاحظة. / Write the note.');
@@ -56,6 +63,8 @@ exports.updateNote = async (req, res) => {
         await audit.record(req, { action: 'note.archived', resource: 'customer_notes', resourceId: note._id, summary: 'Note archived', meta: { customer: String(note.customer) } });
     }
     await note.save();
+    if (note.archived) await followInTimeline(note.customer, 'note', shown, 'ملاحظة محذوفة / Note deleted');
+    else if (note.body.slice(0, 140) !== shown) await followInTimeline(note.customer, 'note', shown, note.body.slice(0, 140));
     res.json({ item: await note.populate('author', 'name') });
 };
 
@@ -64,8 +73,48 @@ exports.updateNote = async (req, res) => {
 exports.listCommunications = async (req, res) => {
     const { customer, access } = await loadCustomer(req, req.params.id, { minLevel: 'file' });
     if (!access.sections.contact) throw new HttpError(403, 'Forbidden.');
-    const items = await Communication.find({ customer: customer._id }).populate('by', 'name').sort({ at: -1 }).limit(300).lean();
+    const items = await Communication.find({ customer: customer._id, archived: { $ne: true } }).populate('by', 'name').sort({ at: -1 }).limit(300).lean();
     res.json({ items });
+};
+
+const contactLine = (x) => `${x.channel}${x.outcome ? ` · ${x.outcome}` : ''}: ${(x.summary || '').slice(0, 120)}`;
+
+// (23 Dec 2026) The owner and the general manager correct or delete a logged contact. The earlier
+// values stay in its edit history and in the audit log.
+exports.updateCommunication = async (req, res) => {
+    if (!P.isManagement(req.user.role)) throw new HttpError(403, 'التعديل لرئيس مجلس الإدارة والمدير التنفيذي فقط. / Only the chairman and the CEO can edit this.', 'FORBIDDEN');
+    const item = await Communication.findById(req.params.commId);
+    if (!item || item.archived) throw new HttpError(404, 'Not found.');
+    await loadCustomer(req, item.customer, { minLevel: 'file' });
+    const b = req.body;
+    const view = (x) => ({ channel: x.channel, direction: x.direction, outcome: x.outcome, summary: x.summary, at: x.at, durationMinutes: x.durationMinutes });
+    const before = view(item);
+    const shown = contactLine(item);
+    if (b.archived === true) item.archived = true;
+    else {
+        if (b.channel !== undefined) {
+            if (!Communication.CHANNELS.includes(b.channel)) throw new HttpError(400, 'اختر وسيلة التواصل. / Choose the channel.');
+            item.channel = b.channel;
+        }
+        if (['inbound', 'outbound'].includes(b.direction)) item.direction = b.direction;
+        if (b.outcome !== undefined) item.outcome = Communication.OUTCOMES.includes(b.outcome) ? b.outcome : '';
+        if (b.summary !== undefined) item.summary = str(b.summary, 3000);
+        if (b.at !== undefined) item.at = parseDate(b.at) || item.at;
+        if (b.durationMinutes !== undefined) item.durationMinutes = Math.min(Math.max(Number(b.durationMinutes) || 0, 0), 600);
+    }
+    const changes = audit.diff(before, view(item));
+    if (item.archived || Object.keys(changes).length) {
+        item.edits.push({ at: new Date(), by: req.user.id, previous: before });
+        await item.save();
+        await followInTimeline(item.customer, 'communication', shown, item.archived ? 'تواصل محذوف / Contact deleted' : contactLine(item));
+        if (item.archived || changes.at) {
+            // messages the customer sent from the website are not a contact by the staff
+            const last = await Communication.findOne({ customer: item.customer, archived: { $ne: true }, by: { $ne: null } }).sort({ at: -1 }).select('at').lean();
+            await Customer.updateOne({ _id: item.customer }, { $set: { lastContactAt: last ? last.at : null } });
+        }
+        await audit.record(req, { action: item.archived ? 'communication.deleted' : 'communication.updated', resource: 'customers', resourceId: item.customer, summary: shown, changes: item.archived ? undefined : changes });
+    }
+    res.json({ item: await item.populate('by', 'name') });
 };
 
 // Logs a call or message, and can schedule the next follow-up in the same step
@@ -85,8 +134,8 @@ exports.addCommunication = async (req, res) => {
         durationMinutes: Math.min(Math.max(Number(req.body.durationMinutes) || 0, 0), 600),
         by: req.user.id
     });
-    await Customer.updateOne({ _id: customer._id, $or: [{ lastContactAt: null }, { lastContactAt: { $lt: at } }] }, { $set: { lastContactAt: at } });
-    await addEvent(req, customer._id, 'communication', `${channel}${item.outcome ? ` · ${item.outcome}` : ''}: ${item.summary.slice(0, 120)}`, { section: 'contact' });
+    await contacted(customer._id, { at, by: req.user.id });
+    await addEvent(req, customer._id, 'communication', contactLine(item), { section: 'contact' });
 
     let followUp = null;
     const followUpAt = parseDate(req.body.followUpAt);
@@ -152,6 +201,8 @@ async function assertTaskAssignee(req, assignee) {
     }
     throw new HttpError(403, 'لا يمكنك إسناد مهام لهذا الموظف. / You cannot assign tasks to this employee.');
 }
+
+exports._assertTaskAssignee = assertTaskAssignee;
 
 exports.createTask = async (req, res) => {
     const title = str(req.body.title, 200);

@@ -42,6 +42,8 @@ exports.me = async (req, res) => {
             // owner / admin / manager / employee / customer: decides the home page
             level: roleLevel(req.user.role),
             isPrimaryOwner: !!user.isPrimaryOwner,
+            // the teams this person leads or works in: a team leader assigns work only inside them
+            teamIds: req.user.teamIds || [],
             createdAt: user.createdAt,
             lastLoginAt: user.lastLoginAt
         },
@@ -73,13 +75,15 @@ exports.changePassword = async (req, res) => {
     }
     user.password = await bcrypt.hash(next, 10);
     user.mustChangePassword = false;
+    user.tempPasswordEnc = '';
     user.tokenVersion = (user.tokenVersion || 0) + 1;
     await user.save();
     await sessions.revokeAllSessions(user._id, { reason: 'password_changed' });
-    await sessions.startSession(req, res, user, { twoFactor: !!user.twoFactor?.enabled });
+    const mobile = sessions.isMobile(req);
+    const fresh = await sessions.startSession(req, res, user, { twoFactor: !!user.twoFactor?.enabled, mobile });
     await audit.record(req, { action: 'security.password_changed', resource: 'users', resourceId: user._id, summary: 'Password changed' });
     await require('../../controllers/authController')._tellPasswordChanged(req, user, req.body.lang);
-    res.json({ message: 'تم تغيير كلمة المرور. / Password changed.' });
+    res.json({ message: 'تم تغيير كلمة المرور. / Password changed.', ...(mobile ? { token: fresh.token } : {}) });
 };
 
 // Step 1: a new secret, kept pending until the user proves the app shows the right codes

@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 
+const settledCharge = require('../support/settledCharge');
 const TEST_URI = process.env.TEST_MONGO_URI;
 function liveUri() {
     try {
@@ -131,6 +132,7 @@ test('customer profile flow', { skip }, async (t) => {
         await o('POST', `/api/v2/programs/${program._id}/modules`, { titleAr: 'محور البروفايل', titleEn: 'Profile module', hours: 6 });
         const e = (await o('POST', '/api/v2/enrollments', { customer: String(file._id), program: String(program._id) })).data.item;
         const mod = e.modules[0].module;
+        await settledCharge(file._id, e._id);
         for (const action of ['start', 'submit', 'approve']) {
             const cur = (await o('GET', `/api/v2/enrollments/${e._id}`)).data.item;
             assert.equal((await o('POST', `/api/v2/enrollments/${e._id}/modules/${mod}`, { action, __v: cur.__v })).status, 200, action);

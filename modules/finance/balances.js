@@ -14,4 +14,10 @@ async function outstandingFor({ customer, enrollment }) {
     return R.outstanding(charges, totals, (c) => decs[c]);
 }
 
-module.exports = { outstandingFor };
+// Whether anything was recorded as owed for an enrollment: a charge of its own, or one of the
+// customer's that names no program. "Nothing owed" and "nothing recorded" are not the same thing.
+async function hasCharge({ enrollment, customer }) {
+    return !!(await F.Charge.exists({ customer, status: 'active', $or: [{ enrollment }, { enrollment: null }] }));
+}
+
+module.exports = { outstandingFor, hasCharge };

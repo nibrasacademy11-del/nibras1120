@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useI18n } from '../i18n.jsx';
-import { ErrorBox, Field, Loading, Modal, Pill, StaffSelect, useAction, useLoad } from '../components/ui.jsx';
+import { ErrorBox, Field, Loading, Modal, Pill, StaffSelect, sendMoneyOut, useAction, useLoad } from '../components/ui.jsx';
 import { Amounts, Money } from './Finance.jsx';
 
 const thisMonth = () => new Date().toISOString().slice(0, 7);
@@ -49,7 +49,7 @@ function Statement({ userId }) {
                         <td>{l.role === 'adjustment' ? '—' : `${l.share}%`}</td>
                         <td>{l.role === 'adjustment' ? '—' : `${l.rate}%`}</td>
                         <td><Money amount={l.amount} currency={l.currency} strong /></td>
-                        <td><Pill tone={TONE[l.status]}>{t(l.status === 'due' ? 'due_c' : l.status)}</Pill></td>
+                        <td><Pill tone={TONE[l.status]}>{t(l.status === 'due' ? 'due_c' : l.status)}</Pill>{l.payroll?.month && <div className="muted">{t('withSalaryOf')} <span dir="ltr">{l.payroll.month}</span></div>}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -126,13 +126,13 @@ function Overview({ onOpen }) {
 }
 
 function PayoutForm({ row, base, onClose, onDone }) {
-  const { t, label } = useI18n();
+  const { t, label, lang } = useI18n();
   const accounts = useLoad('/api/v2/finance/accounts');
   const [f, setF] = useState({ account: '', note: '' });
   const { busy, error, run } = useAction();
   return (
     <Modal title={`${t('payout')}: ${row.name}`} onClose={onClose}>
-      <form className="stack" onSubmit={(e) => { e.preventDefault(); run(() => api('/api/v2/commissions/payouts', { method: 'POST', body: { beneficiary: row._id, account: f.account, note: f.note } })).then(onDone).catch(() => {}); }}>
+      <form className="stack" onSubmit={(e) => { e.preventDefault(); run(() => sendMoneyOut('/api/v2/commissions/payouts', { beneficiary: row._id, account: f.account, note: f.note }, t, lang)).then(onDone).catch(() => {}); }}>
         <p>{t('payable')}: <Money amount={row.payable} currency={base} strong /></p>
         <Field label={t('account')}><select required value={f.account} onChange={(e) => setF({ ...f, account: e.target.value })}><option value="">—</option>{(accounts.data?.items || []).filter((a) => a.active && a.currency === base).map((a) => <option key={a._id} value={a._id}>{label({ ar: a.nameAr, en: a.nameEn })} · {a.currency}</option>)}</select></Field>
         <Field label={t('note')}><input value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>

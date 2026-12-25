@@ -15,8 +15,9 @@ const L = require('./ledger');
 const commissions = require('../commission/engine');
 
 // Customer charges and installments, payments and receipts, refunds, discounts, voids,
-// expenses, transfers and the approvals that guard them. Nothing financial is edited or deleted:
-// every correction is a new record with its own ledger movement.
+// expenses, transfers and the approvals that guard them. Nothing financial is deleted. Charges are
+// edited by whoever works on the customer, payments by the owner and the general manager only: see
+// correctController.js.
 
 const oid = (v) => (v && mongoose.Types.ObjectId.isValid(v) ? new mongoose.Types.ObjectId(String(v)) : null);
 const str = (v, max = 500) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -40,15 +41,31 @@ async function amountFor(currency, raw) {
 }
 
 async function notifyApprovers(message) {
-    const users = await User.find({ role: 'super_admin', status: 'active' }).select('_id').lean();
+    const users = await User.find({ role: { $in: P.MANAGEMENT_ROLES }, status: 'active' }).select('_id').lean();
     for (const u of users) await notify(u._id, message);
 }
 
-async function requestApproval(req, { type, target, customer, summary, amount, currency, reason }) {
+async function requestApproval(req, { type, target, customer, summary, amount, currency, reason, quiet = false }) {
     const a = await F.Approval.create({ type, target, customer, summary, amount, currency, reason, requestedBy: req.user.id });
-    await notifyApprovers({ type: 'finance_approval', titleAr: `موافقة مالية مطلوبة: ${summary}`, titleEn: `Finance approval needed: ${summary}`, bodyAr: reason, bodyEn: reason, link: '/approvals' });
+    if (!quiet) await notifyApprovers({ type: 'finance_approval', titleAr: `موافقة مالية مطلوبة: ${summary}`, titleEn: `Finance approval needed: ${summary}`, bodyAr: reason, bodyEn: reason, link: '/approvals' });
     await audit.record(req, { action: `approval.requested.${type}`, resource: 'payments', resourceId: a._id, summary, reason, meta: { amount, currency } });
     return a;
+}
+
+// The owner and the general manager decide for themselves: with { now: true } their own discount or
+// void is applied at once instead of waiting on the approvals page. The approval is still recorded.
+const decidesNow = (req) => req.body.now === true && P.isManagement(req.user.role) && canApprove(req);
+// A discount is part of the charge, which everyone who works on the customer edits (24 Dec 2026):
+// the callers have already checked that this customer is theirs
+const discountsNow = (req) => req.body.now === true;
+async function decideNow(req, a) {
+    try {
+        await applyDecision(req, a, true, '');
+    } catch (err) {
+        // Not applied: the request is closed too, so it does not block the next try
+        await F.Approval.updateOne({ _id: a._id, status: 'pending' }, { $set: { status: 'rejected', decidedBy: req.user.id, decidedAt: new Date(), decisionNote: String(err.message || '').slice(0, 300) } });
+        throw err;
+    }
 }
 
 // ---- charges ----
@@ -57,7 +74,15 @@ function installmentsFrom(body, net, dec) {
     const count = Math.max(1, Math.min(parseInt(body.installments?.count, 10) || 1, 60));
     const first = parseDate(body.installments?.firstDue) || new Date();
     const every = Math.max(1, Math.min(parseInt(body.installments?.everyMonths, 10) || 1, 12));
-    return M.splitInstallments(net, count, first, every, dec);
+    // The first payment is whatever was agreed with the customer: typed freely, or left empty
+    const raw = body.installments?.firstAmount;
+    let firstAmount = 0;
+    if (raw !== undefined && raw !== null && raw !== '' && Number(raw) !== 0) {
+        firstAmount = M.round(Number(raw), dec);
+        if (!M.isValidAmount(firstAmount, dec)) throw new HttpError(400, 'مبلغ أول دفعة غير صالح. / The first payment amount is invalid.', 'BAD_AMOUNT');
+        if (firstAmount > net) throw new HttpError(400, `أول دفعة أكبر من المبلغ كله (${net}). / The first payment is larger than the whole amount (${net}).`, 'FIRST_TOO_BIG');
+    }
+    return M.splitInstallments(net, count, first, every, dec, firstAmount);
 }
 
 exports.createCharge = async (req, res) => {
@@ -72,6 +97,10 @@ exports.createCharge = async (req, res) => {
         if (!enrollment) throw new HttpError(400, 'التسجيل لا يخص هذا العميل. / The enrollment is not this customer’s.');
     }
     if (!description && !enrollment) throw new HttpError(400, 'الوصف مطلوب. / A description is required.');
+    // Checked before anything is saved, so a wrong discount does not leave a charge behind
+    const discount = Number(req.body.discount) || 0;
+    if (discount > 0 && (await amountFor(currency, discount)).amount >= amount) throw new HttpError(400, 'الخصم أكبر من المبلغ. / The discount is larger than the amount.');
+    const installments = installmentsFrom(req.body, amount, dec);
     const rate = await L.rateAt(currency);
     const baseDec = await L.decimals(await L.baseCurrency());
     const { number } = await nextNumber('charge');
@@ -85,7 +114,7 @@ exports.createCharge = async (req, res) => {
         netAmount: amount,
         rate,
         baseNet: M.baseOf(amount, rate, baseDec),
-        installments: installmentsFrom(req.body, amount, dec),
+        installments,
         owner: customer.owner,
         team: customer.team,
         createdBy: req.user.id
@@ -93,18 +122,30 @@ exports.createCharge = async (req, res) => {
     await addEvent(req, customer._id, 'charge', `${charge.chargeNo}: ${charge.description} — ${amount} ${currency}`, { section: 'financial' });
     await audit.record(req, { action: 'charge.created', resource: 'customer_financial', resourceId: charge._id, summary: `${charge.chargeNo} ${customer.customerNo} ${amount} ${currency}` });
 
-    const discount = Number(req.body.discount) || 0;
-    if (discount > 0) await requestDiscount(req, charge, discount, str(req.body.discountReason) || 'Discount on enrollment');
+    if (discount > 0) {
+        const a = await requestDiscount(req, charge, discount, str(req.body.discountReason) || 'Discount on enrollment', discountsNow(req));
+        if (discountsNow(req)) await decideNow(req, a);
+    }
     res.status(201).json({ item: await F.Charge.findById(charge._id) });
 };
 
-async function requestDiscount(req, charge, raw, reason) {
+// A discount never brings the amount owed below what the customer already paid
+async function assertNotBelowPaid(charge, discount) {
+    const dec = await L.decimals(charge.currency);
+    const net = M.round(charge.listAmount - discount, dec);
+    const t = (await L.chargeTotals([charge._id]))[String(charge._id)] || { applied: 0, refunded: 0 };
+    const paid = M.round(t.applied - t.refunded, dec);
+    if (net < paid) throw new HttpError(409, `العميل دفع ${paid} ${charge.currency}، والخصم ده هيخلي المطلوب ${net}. قلّل الخصم أو اعمل استرداد الأول. / The customer already paid ${paid} ${charge.currency}, and this discount would leave ${net} owed. Lower the discount or refund first.`, 'BELOW_PAID');
+}
+
+async function requestDiscount(req, charge, raw, reason, quiet = false) {
     const { amount } = await amountFor(charge.currency, raw);
     if (amount >= charge.listAmount) throw new HttpError(400, 'الخصم أكبر من المبلغ. / The discount is larger than the amount.');
+    await assertNotBelowPaid(charge, amount);
     if (charge.discount.status === 'pending') throw new HttpError(409, 'يوجد طلب خصم قيد الانتظار. / A discount is already waiting for approval.');
     const a = await requestApproval(req, {
         type: 'discount', target: { kind: 'charge', id: charge._id, no: charge.chargeNo }, customer: charge.customer,
-        summary: `${charge.chargeNo}: ${amount} ${charge.currency}`, amount, currency: charge.currency, reason
+        summary: `${charge.chargeNo}: ${amount} ${charge.currency}`, amount, currency: charge.currency, reason, quiet
     });
     charge.discount = { amount, status: 'pending', reason, approval: a._id };
     await charge.save();
@@ -117,7 +158,8 @@ exports.requestDiscount = async (req, res) => {
     await customerFor(req, charge.customer, { edit: true });
     const reason = str(req.body.reason);
     if (!reason) throw new HttpError(400, 'سبب الخصم مطلوب. / A reason is required.', 'REASON_REQUIRED');
-    const a = await requestDiscount(req, charge, req.body.amount, reason);
+    const a = await requestDiscount(req, charge, req.body.amount, reason, discountsNow(req));
+    if (discountsNow(req)) await decideNow(req, a);
     res.status(201).json({ approval: a });
 };
 
@@ -151,6 +193,26 @@ const PAY_POP = [
     { path: 'enrollment', select: 'enrollmentNo programTitleAr' }
 ];
 
+// "Which payment is this" (1st, 2nd...): optional, typed by whoever records the money
+function installmentNoFrom(raw) {
+    if (raw === undefined || raw === null || raw === '') return null;
+    const n = Number(raw);
+    if (!Number.isInteger(n) || n < 1 || n > 60) throw new HttpError(400, 'رقم الدفعة من 1 إلى 60. / The payment number is 1 to 60.', 'BAD_NUMBER');
+    return n;
+}
+
+// How much of the charge a payment covers, in the charge's currency
+async function coverOf({ charge, currency, amount, rate, paidAt, raw }) {
+    if (charge.currency === currency) return amount;
+    // Paid in another currency: the staff member says how much of the charge this covers
+    if (raw !== undefined && raw !== null && raw !== '') return (await amountFor(charge.currency, raw)).amount;
+    const chargeRate = await L.rateAt(charge.currency, paidAt);
+    if (!rate || !chargeRate) {
+        throw new HttpError(400, `الدفع بعملة ${currency} والمستحق بعملة ${charge.currency}: اكتب كم يغطي من المستحق بـ${charge.currency}. / Paid in ${currency} for a charge in ${charge.currency}: enter how much of the charge it covers, in ${charge.currency}.`, 'CHARGE_AMOUNT_REQUIRED');
+    }
+    return M.convert(amount, rate, chargeRate, await L.decimals(charge.currency));
+}
+
 async function postPayment(payment, by, session) {
     await L.post({
         account: payment.account, date: payment.paidAt, direction: 'in', amount: payment.amount, currency: payment.currency, rate: payment.rate,
@@ -160,6 +222,9 @@ async function postPayment(payment, by, session) {
 
 exports.createPayment = async (req, res) => {
     const customer = await customerFor(req, oid(req.body.customer), { edit: true });
+    // recorded from a transfer receipt the customer sent (receiptController.js)
+    const receipts = require('./receiptController');
+    const receipt = await receipts.forPayment(req, req.body.receipt, customer._id);
     const account = await F.FinanceAccount.findById(oid(req.body.account));
     if (!account || !account.active) throw new HttpError(400, 'اختر الخزينة أو الحساب. / Choose the account.');
     if (!isFinanceStaff(req) && !account.allowEmployees) throw new HttpError(403, 'لا يمكنك التحصيل في هذا الحساب. / You cannot collect into this account.');
@@ -181,18 +246,7 @@ exports.createPayment = async (req, res) => {
     if (req.body.charge) {
         charge = await F.Charge.findOne({ _id: oid(req.body.charge), customer: customer._id, status: 'active' });
         if (!charge) throw new HttpError(400, 'المستحق غير موجود. / The charge was not found.');
-        const chargeDec = await L.decimals(charge.currency);
-        if (charge.currency === currency) chargeAmount = amount;
-        else if (req.body.chargeAmount !== undefined && req.body.chargeAmount !== null && req.body.chargeAmount !== '') {
-            // Paid in another currency: the staff member says how much of the charge this covers
-            chargeAmount = (await amountFor(charge.currency, req.body.chargeAmount)).amount;
-        } else {
-            const chargeRate = await L.rateAt(charge.currency, paidAt);
-            if (!rate || !chargeRate) {
-                throw new HttpError(400, `الدفع بعملة ${currency} والمستحق بعملة ${charge.currency}: اكتب كم يغطي من المستحق بـ${charge.currency}. / Paid in ${currency} for a charge in ${charge.currency}: enter how much of the charge it covers, in ${charge.currency}.`, 'CHARGE_AMOUNT_REQUIRED');
-            }
-            chargeAmount = M.convert(amount, rate, chargeRate, chargeDec);
-        }
+        chargeAmount = await coverOf({ charge, currency, amount, rate, paidAt, raw: req.body.chargeAmount });
     }
 
     // The collector earns the commission: the customer's responsible employee, or the employee who
@@ -221,7 +275,8 @@ exports.createPayment = async (req, res) => {
             status: confirmed ? 'confirmed' : 'pending',
             confirmedBy: confirmed ? req.user.id : null,
             confirmedAt: confirmed ? new Date() : null,
-            note: str(req.body.note)
+            note: str(req.body.note),
+            installmentNo: installmentNoFrom(req.body.installmentNo)
         }], { session });
         if (confirmed) {
             await postPayment(p, req.user.id, session);
@@ -230,6 +285,7 @@ exports.createPayment = async (req, res) => {
         return p;
     });
 
+    if (receipt) await receipts.recorded(receipt, payment._id, req.user.id);
     await addEvent(req, customer._id, 'payment', `${payment.receiptNo}: ${amount} ${currency} (${method})${confirmed ? '' : ' — pending confirmation'}`, { section: 'financial' });
     // Paid in full now: certificates that waited for the payment are issued
     if (confirmed) {
@@ -253,7 +309,7 @@ exports.listPayments = async (req, res) => {
     const from = parseDate(q.from);
     const to = parseDate(q.to);
     if (from || to) and.push({ paidAt: { ...(from ? { $gte: from } : {}), ...(to ? { $lte: new Date(to.getTime() + 864e5 - 1) } : {}) } });
-    if (q.q) and.push({ receiptNo: String(q.q).toUpperCase().trim() });
+    if (q.q) and.push({ receiptNo: require('../../lib/looseMatch').looseRx(String(q.q), 40) });
     const filter = { $and: and };
     const [items, total, totals] = await Promise.all([
         F.Payment.find(filter).populate(PAY_POP).sort({ paidAt: -1, createdAt: -1 }).skip(skip).limit(limit).lean(),
@@ -345,7 +401,7 @@ exports._emailReceipt = emailReceipt;
 
 // Finance confirms that money recorded by an employee actually arrived (or rejects it)
 exports.confirmPayment = async (req, res) => {
-    const p = await F.Payment.findById(req.params.id);
+    let p = await F.Payment.findById(req.params.id);
     if (!p) throw new HttpError(404, 'Not found.');
     if (p.status !== 'pending') throw new HttpError(400, 'الدفعة ليست بانتظار التأكيد. / The payment is not waiting for confirmation.');
     assertVersion(p, req.body.__v);
@@ -364,6 +420,11 @@ exports.confirmPayment = async (req, res) => {
     }
     await L.assertOpenPeriod(p.paidAt);
     await L.inTransaction(async (session) => {
+        // Read inside the transaction: when the database asks to try again, the second try starts from
+        // the record as it is, not from the copy the first try had already changed
+        p = await F.Payment.findById(p._id).session(session || null);
+        if (p.status !== 'pending') throw new HttpError(409, 'الدفعة اتأكدت أو اترفضت بالفعل. / The payment was already confirmed or rejected.', 'EDIT_CONFLICT');
+        assertVersion(p, req.body.__v);
         p.status = 'confirmed';
         p.confirmedBy = req.user.id;
         p.confirmedAt = new Date();
@@ -383,9 +444,12 @@ exports.requestVoid = async (req, res) => {
     if (p.status !== 'confirmed') throw new HttpError(400, 'يمكن إلغاء الدفعات المؤكدة فقط. / Only confirmed payments can be voided.');
     if (p.refundedAmount > 0) throw new HttpError(409, 'على الدفعة استرداد؛ لا يمكن إلغاؤها. / The payment has refunds and cannot be voided.');
     if (await F.Approval.exists({ 'target.id': p._id, type: 'void_payment', status: 'pending' })) throw new HttpError(409, 'يوجد طلب إلغاء قيد الانتظار. / A void request is already pending.');
+    // (24 Nov 2026) a refund waiting for approval and a void of the same payment would pay the money back twice
+    if (await F.Refund.exists({ payment: p._id, status: 'pending' })) throw new HttpError(409, 'على الدفعة طلب استرداد قيد الانتظار؛ قرّر فيه أولاً. / A refund of this payment is waiting; decide it first.', 'REFUND_PENDING');
     const reason = str(req.body.reason);
     if (!reason) throw new HttpError(400, 'السبب مطلوب. / A reason is required.', 'REASON_REQUIRED');
-    const a = await requestApproval(req, { type: 'void_payment', target: { kind: 'payment', id: p._id, no: p.receiptNo }, customer: p.customer._id, summary: `${p.receiptNo}: ${p.amount} ${p.currency}`, amount: p.amount, currency: p.currency, reason });
+    const a = await requestApproval(req, { type: 'void_payment', target: { kind: 'payment', id: p._id, no: p.receiptNo }, customer: p.customer._id, summary: `${p.receiptNo}: ${p.amount} ${p.currency}`, amount: p.amount, currency: p.currency, reason, quiet: decidesNow(req) });
+    if (decidesNow(req)) await decideNow(req, a);
     res.status(201).json({ approval: a });
 };
 
@@ -397,6 +461,7 @@ exports.requestRefund = async (req, res) => {
     const { amount, dec } = await amountFor(p.currency, req.body.amount);
     const pending = await F.Refund.aggregate([{ $match: { payment: p._id, status: 'pending' } }, { $group: { _id: null, v: { $sum: '$amount' } } }]);
     const available = M.round(p.amount - p.refundedAmount - (pending[0]?.v || 0), dec);
+    if (await F.Approval.exists({ 'target.id': p._id, type: 'void_payment', status: 'pending' })) throw new HttpError(409, 'على الدفعة طلب إلغاء قيد الانتظار. / A void of this payment is waiting.', 'VOID_PENDING');
     if (amount > available) throw new HttpError(400, `الحد الأقصى المتاح للاسترداد ${available} ${p.currency}. / At most ${available} ${p.currency} can be refunded.`, 'TOO_MUCH');
     const reason = str(req.body.reason);
     if (!reason) throw new HttpError(400, 'سبب الاسترداد مطلوب. / A reason is required.', 'REASON_REQUIRED');
@@ -429,27 +494,39 @@ exports.decideApproval = async (req, res) => {
     const a = await F.Approval.findById(req.params.id);
     if (!a) throw new HttpError(404, 'Not found.');
     if (a.status !== 'pending') throw new HttpError(400, 'تم البت في هذا الطلب. / Already decided.');
-    if (String(a.requestedBy) === req.user.id && req.user.role !== 'super_admin') {
+    if (String(a.requestedBy) === req.user.id && !P.isManagement(req.user.role)) {
         throw new HttpError(403, 'لا يمكنك اعتماد طلب قدمته بنفسك. / You cannot approve your own request.', 'SELF_APPROVAL');
     }
     assertVersion(a, req.body.__v);
     const approve = req.body.decision === 'approve';
     const note = str(req.body.note);
     if (!approve && !note) throw new HttpError(400, 'سبب الرفض مطلوب. / A reason is required.', 'REASON_REQUIRED');
+    await applyDecision(req, a, approve, note);
+    res.json({ item: a });
+};
+
+async function applyDecision(req, a, approve, note) {
     const today = new Date();
 
-    await L.inTransaction(async (session) => {
+    const done = await L.inTransaction(async (session) => {
+        // Read again inside the transaction (a second try starts clean, and two people deciding at the
+        // same moment cannot both go through)
+        const cur = await F.Approval.findById(a._id).session(session || null);
+        if (cur.status !== 'pending') throw new HttpError(400, 'تم البت في هذا الطلب. / Already decided.');
         if (a.type === 'discount') {
             const charge = await F.Charge.findById(a.target.id).session(session);
+            if (approve) {
+                if (charge.status !== 'active') throw new HttpError(409, 'المستحق اتلغى بعد طلب الخصم. ارفض الطلب. / The charge was cancelled after the discount was requested; reject the request.', 'NOT_ACTIVE');
+                // checked again: the customer may have paid since the request
+                await assertNotBelowPaid(charge, charge.discount.amount);
+            }
             charge.discount.status = approve ? 'approved' : 'rejected';
             if (approve) {
                 const dec = await L.decimals(charge.currency);
                 const baseDec = await L.decimals(await L.baseCurrency());
                 charge.netAmount = M.round(charge.listAmount - charge.discount.amount, dec);
                 charge.baseNet = M.baseOf(charge.netAmount, charge.rate, baseDec);
-                const first = charge.installments[0]?.dueDate || today;
-                const months = charge.installments.length > 1 ? Math.max(1, Math.round((new Date(charge.installments[1].dueDate) - new Date(first)) / (30 * 864e5))) : 1;
-                charge.installments = M.splitInstallments(charge.netAmount, charge.installments.length || 1, first, months, dec);
+                charge.installments = M.fitInstallments(charge.installments, charge.netAmount, dec);
             }
             charge.markModified('discount');
             await charge.save({ session });
@@ -459,6 +536,11 @@ exports.decideApproval = async (req, res) => {
             if (approve) {
                 await L.assertOpenPeriod(today);
                 const payment = await F.Payment.findById(refund.payment).session(session);
+                // checked again when paying: the payment may have changed since the request
+                const left = M.round(payment.amount - payment.refundedAmount, 3);
+                if (payment.status !== 'confirmed' || refund.status !== 'pending' || refund.amount > left) {
+                    throw new HttpError(409, 'الدفعة اتغيرت بعد طلب الاسترداد (اتلغت أو اترد منها). ارفض الطلب. / The payment changed after the refund was requested; reject the request.', 'PAYMENT_CHANGED');
+                }
                 refund.status = 'paid';
                 refund.paidAt = today;
                 refund.period = M.periodKey(today);
@@ -475,7 +557,7 @@ exports.decideApproval = async (req, res) => {
         if (a.type === 'void_payment' && approve) {
             await L.assertOpenPeriod(today);
             const payment = await F.Payment.findById(a.target.id).session(session);
-            if (payment.status !== 'confirmed' || payment.refundedAmount > 0) throw new HttpError(409, 'لا يمكن إلغاء الدفعة الآن. / The payment can no longer be voided.');
+            if (payment.status !== 'confirmed' || payment.refundedAmount > 0 || await F.Refund.exists({ payment: payment._id, status: 'pending' }).session(session)) throw new HttpError(409, 'لا يمكن إلغاء الدفعة الآن. / The payment can no longer be voided.');
             payment.status = 'voided';
             payment.voidReason = a.reason;
             payment.voidedBy = req.user.id;
@@ -495,18 +577,19 @@ exports.decideApproval = async (req, res) => {
             await expense.save({ session });
             await L.post({ account: expense.account, date: today, direction: 'in', amount: expense.amount, currency: expense.currency, rate: expense.rate, source: { kind: 'void', id: expense._id, no: expense.expenseNo }, description: `Void of ${expense.expenseNo}`, by: req.user.id, session });
         }
-        a.status = approve ? 'approved' : 'rejected';
-        a.decidedBy = req.user.id;
-        a.decidedAt = today;
-        a.decisionNote = note;
-        await a.save({ session });
+        cur.status = approve ? 'approved' : 'rejected';
+        cur.decidedBy = req.user.id;
+        cur.decidedAt = today;
+        cur.decisionNote = note;
+        await cur.save({ session });
+        return cur;
     });
+    a.set({ status: done.status, decidedBy: done.decidedBy, decidedAt: done.decidedAt, decisionNote: done.decisionNote, __v: done.__v });
 
     if (a.customer) await addEvent(req, a.customer, 'finance_approval', `${a.type} ${a.status}: ${a.summary}${note ? ` — ${note}` : ''}`, { section: 'financial' });
     await audit.record(req, { action: `approval.${a.status}.${a.type}`, resource: 'payments', resourceId: a._id, summary: a.summary, reason: note || a.reason });
-    await notify(a.requestedBy, { type: 'finance_decision', titleAr: `${approve ? 'تمت الموافقة على' : 'تم رفض'}: ${a.summary}`, titleEn: `${approve ? 'Approved' : 'Rejected'}: ${a.summary}`, bodyAr: note, bodyEn: note, link: '/approvals' });
-    res.json({ item: a });
-};
+    if (String(a.requestedBy) !== req.user.id) await notify(a.requestedBy, { type: 'finance_decision', titleAr: `${approve ? 'تمت الموافقة على' : 'تم رفض'}: ${a.summary}`, titleEn: `${approve ? 'Approved' : 'Rejected'}: ${a.summary}`, bodyAr: note, bodyEn: note, link: '/approvals' });
+}
 
 // ---- expenses and transfers ----
 
@@ -518,6 +601,7 @@ exports.createExpense = async (req, res) => {
     if (!category) throw new HttpError(400, 'التصنيف مطلوب. / A category is required.');
     const date = L.checkDate(req.body.date);
     const period = await L.assertOpenPeriod(date);
+    await L.assertEnough(account, amount, req.body.allowNegative);
     const rate = await L.rateAt(account.currency, date);
     const baseDec = await L.decimals(await L.baseCurrency());
     const { number } = await nextNumber('expense');
@@ -567,6 +651,7 @@ exports.createTransfer = async (req, res) => {
     const period = await L.assertOpenPeriod(date);
     const { amount: amountOut } = await amountFor(from.currency, req.body.amountOut);
     const amountIn = from.currency === to.currency ? amountOut : (await amountFor(to.currency, req.body.amountIn)).amount;
+    await L.assertEnough(from, amountOut, req.body.allowNegative);
     const [rateOut, rateIn] = [await L.rateAt(from.currency, date), await L.rateAt(to.currency, date)];
     const { number } = await nextNumber('transfer');
     const t = await L.inTransaction(async (session) => {
@@ -661,3 +746,6 @@ exports.summary = async (req, res) => {
         byMethod: cut(byMethod), byAccount: cut(byAccount), byCollector: cut(byCollector), byProgram: cut(byProgram), byCountry: cut(byCountry), expenses: cut(expensesByCat)
     });
 };
+
+// Shared with correctController.js
+exports._shared = { customerFor, amountFor, coverOf, installmentNoFrom, PAY_POP };

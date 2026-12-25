@@ -369,7 +369,8 @@ exports.updateLecture = async (req, res) => {
         if (req.body.joinUrl !== undefined) l.zoom.joinUrl = L.safeUrl(req.body.joinUrl);
         if (req.body.passcode !== undefined) l.zoom.passcode = str(req.body.passcode, 100);
     } else if (+before.startsAt !== +l.startsAt || before.durationMin !== l.durationMin || before.titleAr !== l.titleAr) {
-        const c = await Cohort.findById(l.cohort).select('nameAr');
+        // a lecture of the whole program has no group: the meeting carries the program's name
+        const c = { nameAr: await require('./lectureJobs').ownerName(l) };
         try {
             const p = L.meetingPayload({ topic: await topicOf(c, l.titleAr), startsAt: l.startsAt, durationMin: l.durationMin, timeZone: await timeZone(), registration: l.zoom.registration });
             await zoom.updateMeeting(l.zoom.meetingId, { topic: p.topic, start_time: p.start_time, duration: p.duration, timezone: p.timezone });
@@ -388,7 +389,10 @@ exports.updateLecture = async (req, res) => {
     }
     await l.save();
     await audit.record(req, { action: 'lecture.updated', resource: 'programs', resourceId: l._id, summary: l.titleAr, changes: audit.diff(before, l.toObject(), ['titleAr', 'startsAt', 'durationMin', 'module']) });
-    res.json({ item: staffLecture(l.toObject()) });
+    // Moved: whoever it is for is told now, not only by the reminder the day before
+    const moved = +before.startsAt !== +l.startsAt && Math.max(+before.startsAt, +l.startsAt) > Date.now();
+    const told = moved ? await require('./lectureJobs').announce(l, 'moved', { was: before.startsAt }) : 0;
+    res.json({ item: staffLecture(l.toObject()), told });
 };
 
 exports.cancelLecture = async (req, res) => {
@@ -407,7 +411,8 @@ exports.cancelLecture = async (req, res) => {
     l.cancelReason = reason;
     await l.save();
     await audit.record(req, { action: 'lecture.cancelled', resource: 'programs', resourceId: l._id, summary: l.titleAr, reason });
-    res.json({ item: staffLecture(l.toObject()) });
+    const told = L.endOf(l) > new Date() ? await require('./lectureJobs').announce(l, 'cancelled') : 0;
+    res.json({ item: staffLecture(l.toObject()), told });
 };
 
 // Pulls attendance and the recording from Zoom for a finished lecture
@@ -477,7 +482,7 @@ exports.attendance = async (req, res) => {
     ]);
     const bySeat = Object.fromEntries(seats.map((s) => [String(s.customer), s]));
     res.json({
-        lecture: { _id: l._id, titleAr: l.titleAr, titleEn: l.titleEn, startsAt: l.startsAt, durationMin: l.durationMin, managed: l.zoom.managed, syncedAt: l.attendanceSyncedAt },
+        lecture: { _id: l._id, titleAr: l.titleAr, titleEn: l.titleEn, startsAt: l.startsAt, durationMin: l.durationMin, managed: l.zoom.managed, syncedAt: l.attendanceSyncedAt, status: l.status, __v: l.__v, cohort: l.cohort, program: l.program, joinUrl: l.zoom.joinUrl || '', passcode: l.zoom.passcode || '', materials: l.materials },
         items: members.filter((m) => m.customer).map((m) => {
             const s = bySeat[String(m.customer._id)] || {};
             const access = customerAccess({ actor: req.user, grants: req.user.grants, customer: m.customer });
@@ -565,16 +570,20 @@ exports.mine = async (req, res) => {
     ]);
     const seatOf = { ...Object.fromEntries(programSeats.map((x) => [String(x.lecture), x])), ...mySeat };
     const modInfo = Object.fromEntries(moduleDocs.map((m) => [String(m._id), m]));
+    // their rating of each lecture, and each module's "test yourself" quiz (1 Dec 2026)
+    const fb = await require('./feedbackController').forCustomer(files, programLectures.map((l) => l._id), moduleDocs.map((m) => m._id));
     const programs = enrollments.map((e) => {
         const mine = progress.lecturesFor(programLectures, e);
         return {
             enrollment: e._id, program: e.program, titleAr: e.programTitleAr, titleEn: e.programTitleEn,
             modules: e.modules.map((m) => {
-                const ls = mine.filter((l) => String(l.module) === String(m.module) || (!l.module && e.modules.length === 1)).map((l) => lectureView(l, seatOf[String(l._id)]));
+                const ls = mine.filter((l) => String(l.module) === String(m.module) || (!l.module && e.modules.length === 1))
+                    .map((l) => ({ ...lectureView(l, seatOf[String(l._id)]), rating: fb.ratingOf[String(l._id)] || null }));
                 const live = ls.filter((l) => l.state !== 'cancelled');
                 return {
                     module: m.module, titleAr: m.titleAr, titleEn: m.titleEn, status: m.status, order: (modInfo[String(m.module)] || {}).order || 0,
-                    finished: !!(modInfo[String(m.module)] || {}).finishedAt, total: live.length, entered: live.filter((l) => l.entered).length, lectures: ls
+                    finished: !!(modInfo[String(m.module)] || {}).finishedAt, total: live.length, entered: live.filter((l) => l.entered).length, lectures: ls,
+                    quiz: fb.quizOf[String(m.module)] || null
                 };
             }).sort((a, b) => a.order - b.order)
         };

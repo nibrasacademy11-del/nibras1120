@@ -2,13 +2,19 @@ const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const Session = require('../models/Session');
-const { normalizeRole, isStaffRole, isAdminRole, scopeFor, hasScope, withExtras } = require('../lib/permissions');
+const { normalizeRole, isStaffRole, isManagement, scopeFor, hasScope, withExtras } = require('../lib/permissions');
 const policyStore = require('../lib/policyStore');
 const { teamIdsFor, departmentTeamIdsFor } = require('../lib/teams');
 const zones = require('../lib/zones');
 
 // The session cookie for the place this request came in on (staff and customers never share one)
-const readAuthToken = (req) => (req.cookies ? req.cookies[zones.cookieName(zones.zoneOf(req))] : undefined);
+// The phone app sends "Authorization: Bearer <token>" instead (lib/sessions.js)
+function readAuthToken(req) {
+    const h = req.headers && req.headers.authorization;
+    const m = typeof h === 'string' ? /^Bearer\s+([A-Za-z0-9._-]{20,2000})$/.exec(h.trim()) : null;
+    if (m) return m[1];
+    return req.cookies ? req.cookies[zones.cookieName(zones.zoneOf(req))] : undefined;
+}
 
 const isProd = process.env.NODE_ENV === 'production';
 const WEAK_SECRETS = ['change-this-secret', 'replace-with-strong-secret'];
@@ -114,13 +120,13 @@ const attachUser = async (req, res, next) => {
 
 // Runs after authRequired, which already loaded the current role from the database
 const adminRequired = (req, res, next) => {
-    if (!req.user || !isAdminRole(req.user.role)) {
+    if (!req.user || !isManagement(req.user.role)) {
         return res.status(403).json({ message: 'Forbidden.' });
     }
     next();
 };
 
-const isAdmin = (req) => !!req.user && isAdminRole(req.user.role);
+const isAdmin = (req) => !!req.user && isManagement(req.user.role);
 
 // Runs after authRequired. Puts the granted scope on req.scope for the handler to filter by.
 function requirePermission(permission, minScope = 'own') {

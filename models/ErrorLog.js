@@ -12,7 +12,7 @@ const errorLogSchema = new mongoose.Schema({
     status: Number,
     count: { type: Number, default: 1 },
     firstAt: { type: Date, default: Date.now },
-    lastAt: { type: Date, default: Date.now, index: true },
+    lastAt: { type: Date, default: Date.now },
     lastUser: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     userAgent: { type: String, maxlength: 300 }
 }, { versionKey: false });

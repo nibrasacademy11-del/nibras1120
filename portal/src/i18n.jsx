@@ -1,3 +1,4 @@
+import { dateTimeText, dayText } from './dates.js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { crmText, enumText } from './labels.js';
 
@@ -11,7 +12,7 @@ const dict = {
     signInTitle: 'الدخول إلى بوابة نبراس',
     signInHint: 'للإدارة والموظفين وقادة الفرق والعملاء',
     signInStaff: 'دخول فريق نبراس',
-    signInStaffHint: 'للمالك والإدارة وكل الموظفين',
+    signInStaffHint: 'للإدارة وكل الموظفين',
     signInCms: 'إدارة موقع نبراس',
     signInCmsHint: 'تعديل محتوى الموقع الإلكتروني',
     signInCustomer: 'حسابي في نبراس',
@@ -78,8 +79,8 @@ const dict = {
     scopeAll: 'الكل',
     customized: 'معدّل',
     users: 'مستخدم',
-    fixedRole: 'صلاحيات المالك كاملة وثابتة.',
-    readOnlyRoles: 'يمكنك مشاهدة الصلاحيات فقط. التعديل للمالك.',
+    fixedRole: 'صلاحيات رئيس مجلس الإدارة كاملة وثابتة.',
+    readOnlyRoles: 'يمكنك مشاهدة الصلاحيات فقط. التعديل لرئيس مجلس الإدارة.',
     // audit page
     when: 'الوقت',
     who: 'المستخدم',
@@ -104,7 +105,7 @@ const dict = {
     signInTitle: 'Sign in to the Nibras portal',
     signInHint: 'For management, employees, team leaders and customers',
     signInStaff: 'Nibras team sign-in',
-    signInStaffHint: 'For the owner, management and every employee',
+    signInStaffHint: 'For the board, management and all staff',
     signInCms: 'Nibras website editor',
     signInCmsHint: 'Edit the website content',
     signInCustomer: 'My Nibras account',
@@ -169,8 +170,8 @@ const dict = {
     scopeAll: 'All',
     customized: 'Customized',
     users: 'users',
-    fixedRole: 'The owner always has every permission.',
-    readOnlyRoles: 'You can view permissions only. Changes are made by the owner.',
+    fixedRole: 'The chairman always has every permission.',
+    readOnlyRoles: 'You can view permissions only. Changes are made by the chairman.',
     when: 'Time',
     who: 'User',
     action: 'Action',
@@ -219,13 +220,10 @@ export function I18nProvider({ children }) {
   const t = useCallback((key) => dict[lang][key] ?? dict.ar[key] ?? key, [lang]);
   // Server labels come as { ar, en }
   const label = useCallback((obj) => (obj ? obj[lang] || obj.ar || '' : ''), [lang]);
-  const fmtDate = useCallback(
-    (v) => (v ? new Date(v).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '—'),
-    [lang]
-  );
+  const fmtDate = useCallback((v) => dateTimeText(v, lang), [lang]);
   // enum values from the API, e.g. en('status', 'lead')
   const en = useCallback((group, value) => label(enumText[group] && enumText[group][value]) || value || '—', [label]);
-  const fmtDay = useCallback((v) => (v ? new Date(v).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium' }) : '—'), [lang]);
+  const fmtDay = useCallback((v) => dayText(v, lang), [lang]);
   const toggle = useCallback(() => setLang((l) => (l === 'ar' ? 'en' : 'ar')), []);
 
   const value = useMemo(() => ({ lang, t, label, fmtDate, fmtDay, en, toggle }), [lang, t, label, fmtDate, fmtDay, en, toggle]);

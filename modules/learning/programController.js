@@ -11,8 +11,7 @@ const { HttpError, assertVersion, paging } = require('../../lib/http');
 
 const oid = (v) => (v && mongoose.Types.ObjectId.isValid(v) ? new mongoose.Types.ObjectId(String(v)) : null);
 const str = (v, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
-const escapeRx = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const PROGRAM_FIELDS = 'titleAr titleEn slug type specialty status duration price currency modulesRequired';
+const PROGRAM_FIELDS = 'titleAr titleEn slug type specialty status duration price pdfPrice discountPercent currency modulesRequired';
 
 async function loadProgram(id) {
     const p = await Course.findById(id).select(PROGRAM_FIELDS);
@@ -26,7 +25,7 @@ exports.list = async (req, res) => {
     if (req.query.type) filter.type = String(req.query.type);
     if (req.query.status) filter.status = String(req.query.status);
     if (req.query.q) {
-        const rx = new RegExp(escapeRx(String(req.query.q).slice(0, 60)), 'i');
+        const rx = require('../../lib/looseMatch').looseRx(String(req.query.q), 60);
         filter.$or = [{ titleAr: rx }, { titleEn: rx }, { specialty: rx }];
     }
     const [items, total] = await Promise.all([

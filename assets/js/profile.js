@@ -4,7 +4,8 @@
 
 (function () {
     const isEN = document.documentElement.lang === 'en';
-    const locale = isEN ? 'en-GB' : 'ar-EG';
+    // Latin digits in both languages: in Arabic-Indic digits the zero is a dot, and amounts could not be read
+    const locale = isEN ? 'en-GB' : 'ar-EG-u-nu-latn';
     const L = isEN ? 'en' : 'ar';
 
     const T = isEN ? {
@@ -33,7 +34,8 @@
         lecturesEmpty: 'No lectures yet. When your group starts, its lectures appear here.', join: 'Enter the lecture', recording: 'Watch the recording', cancelledL: 'Cancelled',
         state: { upcoming: 'Upcoming', open: 'Open now', ended: 'Held', cancelled: 'Cancelled' }, attended: 'You entered',
         passTitle: 'The lecture passcode', passText: 'Zoom may ask for this passcode. Copy it, then continue to Zoom.', copy: 'Copy', copied: 'Copied', goZoom: 'Continue to Zoom', minutes: 'min',
-        remaining: 'Remaining', paid: 'Paid', installments: 'Installments', payments: 'Payments', noPayments: 'No payments yet.', print: 'Print', receipt: 'Receipt',
+        nextInst: 'Next instalment', lateInst: 'Late instalment', dueOn: 'Due on', payNow: 'Pay now', receiptsTitle: 'My transfer receipts', receiptStatus: { waiting: 'Being checked', recorded: 'Confirmed', rejected: 'Not accepted' }, bankTitle: 'The academy\'s bank accounts',
+        charged: 'Total due', remaining: 'Remaining', paid: 'Paid', installments: 'Installments', payments: 'Payments', noPayments: 'No payments yet.', print: 'Print', receipt: 'Receipt',
         instStatus: { paid: 'Paid', partial: 'Partly paid', due: 'Due', overdue: 'Overdue' },
         method: { cash: 'Cash', bank_transfer: 'Bank transfer', card: 'Card', wallet: 'Wallet', gateway: 'Online payment', cheque: 'Cheque', other: 'Other' },
         certsEmpty: 'Your certificates appear here when they are issued.', openCert: 'View and download PDF', verifyCert: 'Verify', certNo: 'Certificate no.', issued: 'Issued', certKind: { module: 'Module certificate', program: 'Program certificate', legacy: 'Certificate' },
@@ -42,6 +44,8 @@
         cStatus: { open: 'Open', in_progress: 'Being handled', resolved: 'Resolved', closed: 'Closed' }, sentComplaint: 'Your request was sent.',
         pwTitle: 'Change the password', pwCurrent: 'Current password', pwNew: 'New password', pwConfirm: 'Confirm the new password', pwSave: 'Change the password', pwDone: 'Password changed. We emailed you about it.',
         tempTitle: 'Choose a new password', tempText: 'You signed in with a temporary password from the academy. Choose your own password to continue.', tempCurrent: 'The temporary password',
+        rate: 'Rate the lecture', rated: (p) => `Your rating: ${p}%`, rateTitle: 'How was this lecture?', rateHint: 'Your rating goes to the academy only and helps us improve.', rateNote: 'A note (optional)', rateNotePh: 'What did you like, and what could be better?', rateSend: 'Send the rating', rateDone: 'Thank you! Your rating was sent.', rateStars: (n) => `${n} of 5`, ratePick: 'Choose the stars first.',
+        quiz: 'Test yourself', quizBest: (p) => `Best: ${p}%`, quizHint: 'Optional practice: it does not count toward attendance or your certificate. Try as often as you like.', quizSend: 'Show my result', quizResult: (a, b, p) => `${a} of ${b} correct (${p}%)`, quizAgain: 'Try again', quizAnswerAll: 'Answer every question first.', quizRight: 'Right answer', quizYours: 'Your answer',
         pwMismatch: 'The new passwords do not match.', pwShort: 'At least 8 characters.', devicesTitle: 'Other devices', devicesText: 'Signed in on a device you no longer use? Sign it out.', devicesBtn: 'Sign out other devices', devicesDone: (n) => `${n} device(s) signed out.`
     } : {
         hello: 'أهلاً بك', customerNo: 'رقم العميل', logout: 'تسجيل الخروج', loading: 'جارٍ التحميل…', error: 'حدث خطأ. أعد تحميل الصفحة.',
@@ -69,7 +73,8 @@
         lecturesEmpty: 'لا توجد محاضرات بعد. عندما تبدأ مجموعتك تظهر محاضراتها هنا.', join: 'ادخل المحاضرة', recording: 'شاهد التسجيل', cancelledL: 'ملغاة',
         state: { upcoming: 'قادمة', open: 'متاحة الآن', ended: 'انعقدت', cancelled: 'ملغاة' }, attended: 'دخلتها',
         passTitle: 'كود دخول المحاضرة', passText: 'قد يطلب زوم هذا الكود. انسخه ثم تابع إلى زوم.', copy: 'نسخ', copied: 'تم النسخ', goZoom: 'المتابعة إلى زوم', minutes: 'دقيقة',
-        remaining: 'المتبقي', paid: 'المدفوع', installments: 'الأقساط', payments: 'المدفوعات', noPayments: 'لا توجد مدفوعات بعد.', print: 'طباعة', receipt: 'إيصال',
+        nextInst: 'القسط القادم', lateInst: 'قسط متأخر', dueOn: 'موعده', payNow: 'ادفع الآن', receiptsTitle: 'إيصالات التحويل', receiptStatus: { waiting: 'قيد المراجعة', recorded: 'تم التأكيد', rejected: 'لم يُقبل' }, bankTitle: 'حسابات الأكاديمية البنكية',
+        charged: 'إجمالي المستحق', remaining: 'المتبقي', paid: 'المدفوع', installments: 'الأقساط', payments: 'المدفوعات', noPayments: 'لا توجد مدفوعات بعد.', print: 'طباعة', receipt: 'إيصال',
         instStatus: { paid: 'مدفوع', partial: 'مدفوع جزئياً', due: 'مستحق', overdue: 'متأخر' },
         method: { cash: 'نقدي', bank_transfer: 'تحويل بنكي', card: 'بطاقة', wallet: 'محفظة', gateway: 'دفع إلكتروني', cheque: 'شيك', other: 'أخرى' },
         certsEmpty: 'تظهر شهاداتك هنا عند صدورها.', openCert: 'عرض وتحميل PDF', verifyCert: 'تحقق', certNo: 'رقم الشهادة', issued: 'تاريخ الإصدار', certKind: { module: 'شهادة محور', program: 'شهادة إتمام البرنامج', legacy: 'شهادة' },
@@ -78,6 +83,8 @@
         cStatus: { open: 'مفتوح', in_progress: 'قيد المعالجة', resolved: 'تم الحل', closed: 'مغلق' }, sentComplaint: 'تم إرسال طلبك.',
         pwTitle: 'تغيير كلمة المرور', pwCurrent: 'كلمة المرور الحالية', pwNew: 'كلمة المرور الجديدة', pwConfirm: 'تأكيد كلمة المرور الجديدة', pwSave: 'تغيير كلمة المرور', pwDone: 'تم تغيير كلمة المرور، وأرسلنا لك إيميلاً بذلك.',
         tempTitle: 'اختر كلمة مرور جديدة', tempText: 'دخلت بكلمة مرور مؤقتة من الأكاديمية. اختر كلمة مرور خاصة بيك علشان تكمل.', tempCurrent: 'كلمة المرور المؤقتة',
+        rate: 'قيّم المحاضرة', rated: (p) => `تقييمك: ${p}%`, rateTitle: 'إيه رأيك في المحاضرة؟', rateHint: 'تقييمك بيوصل للأكاديمية بس، وبيساعدنا نحسّن.', rateNote: 'ملاحظة (اختياري)', rateNotePh: 'إيه اللي عجبك، وإيه اللي ممكن يبقى أحسن؟', rateSend: 'إرسال التقييم', rateDone: 'شكراً! وصل تقييمك.', rateStars: (n) => `${n} من 5`, ratePick: 'اختار النجوم الأول.',
+        quiz: 'اختبر نفسك', quizBest: (p) => `أفضل نتيجة: ${p}%`, quizHint: 'تدريب اختياري: مش بيتحسب في الحضور ولا في الشهادة. جرّب أكتر من مرة براحتك.', quizSend: 'اعرض نتيجتي', quizResult: (a, b, p) => `${a} صح من ${b} (${p}%)`, quizAgain: 'حاول تاني', quizAnswerAll: 'جاوب على كل الأسئلة الأول.', quizRight: 'الإجابة الصحيحة', quizYours: 'إجابتك',
         pwMismatch: 'كلمتا المرور الجديدتان غير متطابقتين.', pwShort: '8 أحرف على الأقل.', devicesTitle: 'الأجهزة الأخرى', devicesText: 'دخلت من جهاز لم تعد تستخدمه؟ سجّل خروجه.', devicesBtn: 'تسجيل الخروج من الأجهزة الأخرى', devicesDone: (n) => `تم تسجيل الخروج من ${n} جهاز.`
     };
 
@@ -95,9 +102,8 @@
     const h = (v) => esc(v == null ? '' : String(v));
     const fmtDay = (d) => (d ? new Date(d).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }) : '');
     const fmtTime = (d) => (d ? new Date(d).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' }) : '');
-    const money = (amount, currency) => {
-        try { return new Intl.NumberFormat(locale, { style: 'currency', currency: currency || 'USD', maximumFractionDigits: 2 }).format(Number(amount) || 0); } catch { return `${Number(amount) || 0} ${h(currency)}`; }
-    };
+    // HTML: the figure in bold, its currency smaller beside it (currencyLabel is the site's own, in script.js)
+    const money = (amount, currency) => `<span class="pf-money" dir="ltr">${(Number(amount) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })} <small>${h(currencyLabel(currency))}</small></span>`;
     const pick = (ar, en) => (isEN ? en || ar : ar || en) || '';
     const pill = (text, tone = '') => `<span class="pf-pill${tone ? ` pf-pill--${tone}` : ''}">${h(text)}</span>`;
     const empty = (icon, text, extra = '') => `<div class="pf-empty"><i class="fas ${icon}" aria-hidden="true"></i><p>${h(text)}</p>${extra}</div>`;
@@ -126,6 +132,7 @@
         // signed in with a temporary password from customer service: a new password first, nothing else
         if (me.user.mustChangePassword) { forcedPassword(); return; }
         notices();
+        now();
         tabs();
         window.addEventListener('hashchange', show);
         show();
@@ -163,6 +170,28 @@
             busy(resend, true);
             try { await post('/api/auth/resend-verification'); showToast(T.resent); } catch (e) { showToast(errText(e), true); } finally { busy(resend, false); }
         });
+    }
+
+    // What matters today, before anything else: the next lecture and the next instalment
+    async function now() {
+        const [en, fin] = await Promise.all([apiFetch('/api/v2/my/enrollments').catch(() => null), apiFetch('/api/v2/my/finance').catch(() => null)]);
+        const next = ((en && en.items) || []).map((e) => e.path && e.path.next).filter(Boolean).sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt))[0];
+        const inst = ((fin && fin.charges) || []).flatMap((c) => (c.installmentStatus || []).filter((i) => i.status !== 'paid' && i.dueDate).map((i) => ({ ...i, currency: c.currency })))
+            .sort((a, b) => new Date(a.dueDate) - new Date(b.dueDate))[0];
+        if (!next && !inst) return;
+        const late = inst && inst.status === 'overdue';
+        const box = document.createElement('div');
+        box.className = 'pf-now';
+        box.innerHTML = `${next ? `
+            <div class="pf-next"><i class="fas fa-calendar-check" aria-hidden="true"></i>
+                <div><small>${h(T.nextLecture)}</small><b>${h(pick(next.titleAr, next.titleEn))}</b><span>${h(when(next.startsAt))}</span></div>
+                <button type="button" class="pf-btn" data-join="${h(next._id)}"><i class="fas fa-video" aria-hidden="true"></i> ${h(T.join)}</button></div>` : ''}${inst ? `
+            <div class="pf-next pf-next--pay${late ? ' is-late' : ''}"><i class="fas fa-wallet" aria-hidden="true"></i>
+                <div><small>${h(late ? T.lateInst : T.nextInst)}</small><b>${money(inst.remaining || inst.amount, inst.currency)}</b><span>${h(T.dueOn)} ${h(fmtDay(inst.dueDate))}</span></div>
+                <a class="pf-btn" href="#payments">${h(T.payNow)}</a></div>` : ''}`;
+        $('pfTabs').before(box);
+        const j = box.querySelector('[data-join]');
+        if (j) j.addEventListener('click', () => join(j));
     }
 
     function tabs() {
@@ -228,7 +257,7 @@
                         <label class="pf-label">${h(T.idKind)}
                             <select id="c_idKind"><option value="nationalId">${h(T.idNational)}</option><option value="passport">${h(T.idPassport)}</option></select>
                         </label>
-                        <label class="pf-label">${h(T.idNumber)}<input id="c_idNumber" dir="ltr" autocomplete="off" inputmode="text" maxlength="30" /></label>
+                        <label class="pf-label">${h(T.idNumber)}<input id="c_idNumber" dir="ltr" autocomplete="off" inputmode="text" maxlength="30" data-rule="nationalId" /></label>
                     </div>` : ''}
                     <label class="pf-check"><input type="checkbox" id="c_confirm" /> <span>${h(T.confirmCheck)}</span></label>
                     <button type="submit" class="pf-btn">${h(T.save)}</button>
@@ -269,8 +298,12 @@
             </div>`;
 
         const form = $('pfComplete');
+        // the ID number follows the kind chosen: digits for a national ID, letters and digits for a passport
+        const idKind = $('c_idKind');
+        if (idKind && $('c_idNumber')) idKind.addEventListener('change', () => { $('c_idNumber').dataset.rule = idKind.value === 'passport' ? 'passport' : 'nationalId'; });
         if (form) form.addEventListener('submit', async (ev) => {
             ev.preventDefault();
+            if (window.checkRules && !window.checkRules(form)) return;
             const values = {};
             for (const x of openPlain) values[x.field] = $(`c_${x.field}`).value.trim();
             if (needsId && $('c_idNumber').value.trim()) values[$('c_idKind').value] = $('c_idNumber').value.trim();
@@ -300,8 +333,10 @@
             return `<label class="pf-label">${h(T.fields[field])}<input id="${id}" list="pfCountries" maxlength="80"${ph} />${tip}</label>`;
         }
         const ltr = ['nameEn', 'email', 'phone', 'nationalId', 'passport'].includes(field) ? ' dir="ltr"' : '';
+        // the input rules: Arabic / English letters, digits
+        const rule = ['nameAr', 'nameEn', 'phone', 'nationalId', 'passport', 'email'].includes(field) ? ` data-rule="${field}"` : '';
         const type = field === 'email' ? 'email' : field === 'phone' ? 'tel' : 'text';
-        return `<label class="pf-label">${h(T.fields[field])}<input type="${type}" id="${id}"${ltr} maxlength="200"${ph} />${tip}</label>`;
+        return `<label class="pf-label">${h(T.fields[field])}<input type="${type}" id="${id}"${ltr}${rule} maxlength="200"${ph} />${tip}</label>`;
     }
 
     const changesList = (changes) => `<ul class="pf-changes">${changes.map((c) => `<li><b>${h(T.fields[c.field] || c.field)}:</b> <bdi class="pf-from">${h(c.from || '—')}</bdi> <i class="fas fa-arrow-${isEN ? 'right' : 'left'}" aria-hidden="true"></i> <bdi class="pf-to">${h(c.to)}</bdi></li>`).join('')}</ul>`;
@@ -326,6 +361,7 @@
         dlg.addEventListener('close', () => dlg.remove());
         dlg.querySelector('[data-close]').addEventListener('click', () => dlg.close());
         dlg.querySelector('form').addEventListener('submit', async (ev) => {
+            if (window.checkRules && !window.checkRules(ev.target)) { ev.preventDefault(); return; }
             ev.preventDefault();
             const changes = {};
             for (const x of locked) {
@@ -411,8 +447,10 @@
                     <button type="button" class="pf-btn pf-btn--ghost pf-back" data-back><i class="fas fa-arrow-${isEN ? 'left' : 'right'}" aria-hidden="true"></i> ${h(T.allModules)}</button>
                     <h2 class="pf-section__title">${h(pick(m.titleAr, m.titleEn))} <small>${h(pick(p.titleAr, p.titleEn))}</small></h2>
                     <p class="pf-small">${h(T.lecturesEntered(m.entered, m.total))}${m.finished ? ` · ${h(T.moduleClosed)}` : ''}</p>
+                    ${quizBar(m)}
                     ${m.lectures.length ? `<div class="pf-lectures">${m.lectures.map((l) => lectureCard(l)).join('')}</div>` : empty('fa-video', T.noLectures)}
                 </section>`;
+            wireFeedback(panel, m.lectures);
             panel.querySelector('[data-back]').addEventListener('click', () => { openModule = null; show(); });
             panel.querySelectorAll('[data-join]').forEach((b) => b.addEventListener('click', () => join(b)));
             panel.querySelectorAll('[data-rec]').forEach((b) => b.addEventListener('click', () => join(b, `/api/v2/my/lectures/${b.dataset.lecture}/recordings/${b.dataset.rec}`)));
@@ -424,6 +462,7 @@
             <section class="pf-section">
                 <h2 class="pf-section__title">${h(pick(p.titleAr, p.titleEn))}</h2>
                 <p class="pf-small">${h(T.lecturesEntered(p.modules[0].entered, p.modules[0].total))}</p>
+                ${quizBar(p.modules[0])}
                 <div class="pf-lectures">${p.modules[0].lectures.map((l) => lectureCard(l)).join('')}</div>
             </section>` : `
             <section class="pf-section">
@@ -441,7 +480,9 @@
                         ${done ? pill(T.moduleStatus.approved, 'ok') : m.finished ? pill(T.moduleClosed, '') : pill(T.moduleLectures(m.total), m.total ? 'info' : '')}
                     </button>`;
                 }).join('')}</div>
+                ${p.modules.filter((m) => m.quiz).map((m) => quizBar(m, true)).join('')}
             </section>`).join('');
+        wireFeedback(panel, withLectures.flatMap((p) => (p.modules.length === 1 ? p.modules[0].lectures : [])));
         panel.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => { openModule = b.dataset.open; show(); window.scrollTo({ top: document.getElementById('pfTabs').offsetTop - 80, behavior: 'smooth' }); }));
         panel.querySelectorAll('[data-join]').forEach((b) => b.addEventListener('click', () => join(b)));
         panel.querySelectorAll('[data-rec]').forEach((b) => b.addEventListener('click', () => join(b, `/api/v2/my/lectures/${b.dataset.lecture}/recordings/${b.dataset.rec}`)));
@@ -465,8 +506,118 @@
                     <p class="pf-small">${l.module ? `${h(pick(l.module.titleAr, l.module.titleEn))} · ` : ''}${h(fmtTime(l.startsAt))} · ${h(l.durationMin)} ${h(T.minutes)}</p>
                     ${hint}
                     <div class="pf-lecture__foot">${pill(T.state[l.state] || l.state, tone)}${l.entered ? pill(T.attended, 'ok') : ''}${action}</div>
+                    ${canRate(l) ? `<button type="button" class="pf-rate${l.rating ? ' is-rated' : ''}" data-rate="${h(l._id)}">${stars(l.rating ? l.rating.score : 0)}<span>${h(l.rating ? T.rated(l.rating.percent) : T.rate)}</span></button>` : ''}
                 </div>
             </article>`;
+    }
+
+    // ---- lecture ratings and "test yourself" (1 Dec 2026) ----
+    const canRate = (l) => l.state !== 'cancelled' && l.state !== 'upcoming' && (l.entered || (l.attended && l.attended.present));
+    const stars = (n) => `<span class="pf-stars" aria-hidden="true">${[1, 2, 3, 4, 5].map((i) => `<i class="fa${i <= n ? 's' : 'r'} fa-star"></i>`).join('')}</span>`;
+    const quizBar = (m, named) => (m && m.quiz ? `
+        <div class="pf-quizbar">
+            <i class="fas fa-clipboard-question" aria-hidden="true"></i>
+            <div><b>${h(T.quiz)}${named ? ` · ${h(pick(m.titleAr, m.titleEn))}` : ''}</b><small>${h(T.quizHint)}</small></div>
+            ${m.quiz.best !== null && m.quiz.best !== undefined ? pill(T.quizBest(m.quiz.best), m.quiz.best >= 50 ? 'ok' : 'info') : ''}
+            <button type="button" class="pf-btn" data-quiz="${h(m.module)}"><i class="fas fa-pen-to-square" aria-hidden="true"></i> ${h(T.quiz)}</button>
+        </div>` : '');
+
+    function wireFeedback(panel, lectures) {
+        const byId = Object.fromEntries((lectures || []).map((l) => [String(l._id), l]));
+        panel.querySelectorAll('[data-rate]').forEach((b) => b.addEventListener('click', () => rateDialog(byId[b.dataset.rate] || { _id: b.dataset.rate })));
+        panel.querySelectorAll('[data-quiz]').forEach((b) => b.addEventListener('click', () => quizDialog(b.dataset.quiz, b)));
+    }
+
+    function rateDialog(l) {
+        let score = (l.rating && l.rating.score) || 0;
+        const dlg = document.createElement('dialog');
+        dlg.className = 'pf-dialog pf-dialog--small';
+        dlg.innerHTML = `
+            <h3><i class="fas fa-star" aria-hidden="true"></i> ${h(T.rateTitle)}</h3>
+            <p class="pf-small">${h(pick(l.titleAr, l.titleEn))}</p>
+            <div class="pf-starpick" role="radiogroup" aria-label="${h(T.rateTitle)}">${[1, 2, 3, 4, 5].map((i) => `<button type="button" role="radio" aria-checked="false" aria-label="${h(T.rateStars(i))}" data-star="${i}"><i class="fas fa-star" aria-hidden="true"></i></button>`).join('')}<span data-pct></span></div>
+            <label class="pf-label">${h(T.rateNote)}<textarea maxlength="1000" placeholder="${h(T.rateNotePh)}">${h((l.rating && l.rating.comment) || '')}</textarea></label>
+            <p class="pf-small">${h(T.rateHint)}</p>
+            <div class="pf-dialog__actions">
+                <button type="button" class="pf-btn" data-send><i class="fas fa-paper-plane" aria-hidden="true"></i> ${h(T.rateSend)}</button>
+                <button type="button" class="pf-btn pf-btn--ghost" data-close>${h(T.close)}</button>
+            </div>`;
+        document.body.appendChild(dlg);
+        const paint = () => {
+            dlg.querySelectorAll('[data-star]').forEach((b) => {
+                const n = Number(b.dataset.star);
+                b.classList.toggle('is-on', n <= score);
+                b.setAttribute('aria-checked', String(n === score));
+            });
+            dlg.querySelector('[data-pct]').textContent = score ? `${score * 20}%` : '';
+        };
+        paint();
+        dlg.querySelectorAll('[data-star]').forEach((b) => b.addEventListener('click', () => { score = Number(b.dataset.star); paint(); }));
+        dlg.addEventListener('close', () => dlg.remove());
+        dlg.querySelector('[data-close]').addEventListener('click', () => dlg.close());
+        dlg.querySelector('[data-send]').addEventListener('click', async (ev) => {
+            if (!score) { showToast(T.ratePick, true); return; }
+            const btn = ev.currentTarget;
+            busy(btn, true);
+            try {
+                await post(`/api/v2/my/lectures/${l._id}/rating`, { score, comment: dlg.querySelector('textarea').value.trim() });
+                showToast(T.rateDone);
+                dlg.close();
+                show();
+            } catch (e) { showToast(errText(e), true); busy(btn, false); }
+        });
+        dlg.showModal();
+    }
+
+    async function quizDialog(moduleId, opener) {
+        busy(opener, true);
+        let d;
+        try { d = await apiFetch(`/api/v2/my/modules/${moduleId}/quiz`); } catch (e) { showToast(errText(e), true); busy(opener, false); return; }
+        busy(opener, false);
+        const dlg = document.createElement('dialog');
+        dlg.className = 'pf-dialog pf-dialog--quiz';
+        const result = (r) => {
+            dlg.innerHTML = `
+                <h3><i class="fas fa-clipboard-check" aria-hidden="true"></i> ${h(T.quizResult(r.correct, r.total, r.percent))}</h3>
+                <div class="pf-ring pf-ring--quiz" style="--p:${r.percent}" role="img" aria-label="${r.percent}%"><span>${r.percent}%</span></div>
+                <ol class="pf-quiz pf-quiz--review">${r.review.map((q) => `
+                    <li class="${q.right ? 'is-right' : 'is-wrong'}"><b>${h(q.q)}</b>
+                        <span><i class="fas fa-${q.right ? 'check' : 'xmark'}" aria-hidden="true"></i> ${h(T.quizYours)}: ${h(q.options[q.picked] || '—')}</span>
+                        ${q.right ? '' : `<span class="pf-quiz__right">${h(T.quizRight)}: ${h(q.options[q.answer])}</span>`}
+                    </li>`).join('')}</ol>
+                <div class="pf-dialog__actions">
+                    <button type="button" class="pf-btn" data-again><i class="fas fa-rotate" aria-hidden="true"></i> ${h(T.quizAgain)}</button>
+                    <button type="button" class="pf-btn pf-btn--ghost" data-close>${h(T.close)}</button>
+                </div>`;
+            dlg.querySelector('[data-close]').addEventListener('click', () => dlg.close());
+            dlg.querySelector('[data-again]').addEventListener('click', () => { ask(); dlg.scrollTop = 0; });
+            dlg.scrollTop = 0;
+        };
+        const ask = () => {
+            dlg.innerHTML = `
+                <h3><i class="fas fa-clipboard-question" aria-hidden="true"></i> ${h(T.quiz)}: ${h(pick(d.module.titleAr, d.module.titleEn))}</h3>
+                <p class="pf-small">${h(T.quizHint)}</p>
+                <ol class="pf-quiz">${d.questions.map((q, i) => `
+                    <li><fieldset><legend>${h(q.q)}</legend>${q.options.map((o, j) => `
+                        <label class="pf-choice"><input type="radio" name="q${i}" value="${j}"> <span>${h(o)}</span></label>`).join('')}
+                    </fieldset></li>`).join('')}</ol>
+                <div class="pf-dialog__actions">
+                    <button type="button" class="pf-btn" data-send><i class="fas fa-check" aria-hidden="true"></i> ${h(T.quizSend)}</button>
+                    <button type="button" class="pf-btn pf-btn--ghost" data-close>${h(T.close)}</button>
+                </div>`;
+            dlg.querySelector('[data-close]').addEventListener('click', () => dlg.close());
+            dlg.querySelector('[data-send]').addEventListener('click', async (ev) => {
+                const answers = d.questions.map((_, i) => { const c = dlg.querySelector(`input[name="q${i}"]:checked`); return c ? Number(c.value) : null; });
+                if (answers.some((a) => a === null)) { showToast(T.quizAnswerAll, true); return; }
+                const btn = ev.currentTarget;
+                busy(btn, true);
+                try { result(await post(`/api/v2/my/modules/${moduleId}/quiz`, { answers })); } catch (e) { showToast(errText(e), true); busy(btn, false); }
+            });
+        };
+        ask();
+        document.body.appendChild(dlg);
+        dlg.addEventListener('close', () => { dlg.remove(); show(); });
+        dlg.showModal();
     }
 
     // Join a lecture (or open its recording): the server checks membership, counts the entry and
@@ -506,22 +657,32 @@
 
     // ---- my payments ----
     async function renderPayments(panel) {
-        const d = await apiFetch('/api/v2/my/finance');
+        const [d, sent] = await Promise.all([apiFetch('/api/v2/my/finance'), apiFetch('/api/v2/my/receipts').catch(() => ({ items: [] }))]);
         const totals = d.byCurrency.length ? `<div class="pf-stats">${d.byCurrency.map((x) => `
-            <div class="pf-stat"><small>${h(T.remaining)}</small><b>${h(money(x.remaining, x.currency))}</b><span>${h(T.paid)}: ${h(money(x.paid, x.currency))}</span></div>`).join('')}</div>` : '';
+            <div class="pf-stat"><small>${h(T.charged)}</small><b>${money(x.charged, x.currency)}</b></div>
+            <div class="pf-stat pf-stat--ok"><small>${h(T.paid)}</small><b>${money(x.paid, x.currency)}</b></div>
+            <div class="pf-stat${x.remaining > 0 ? ' pf-stat--due' : ''}"><small>${h(T.remaining)}</small><b>${money(x.remaining, x.currency)}</b></div>`).join('')}</div>` : '';
         const inst = d.charges.length ? d.charges.map((c) => `
             <div class="pf-charge"><h3>${h(c.description)}</h3>
-                <ul class="pf-list">${(c.installmentStatus || []).map((i) => `<li><span>${h(fmtDay(i.dueDate))}</span><span class="pf-row">${h(money(i.remaining || i.amount, c.currency))} ${pill(T.instStatus[i.status] || i.status, { paid: 'ok', overdue: 'bad', partial: 'info', due: '' }[i.status])}</span></li>`).join('')}</ul>
+                <ul class="pf-list">${(c.installmentStatus || []).map((i) => `<li><span>${h(fmtDay(i.dueDate))}</span><span class="pf-row">${money(i.remaining || i.amount, c.currency)} ${pill(T.instStatus[i.status] || i.status, { paid: 'ok', overdue: 'bad', partial: 'info', due: '' }[i.status])}</span></li>`).join('')}</ul>
             </div>`).join('') : `<p class="pf-muted">${h(T.noPayments)}</p>`;
         const pays = d.payments.length ? `<ul class="pf-list">${d.payments.map((p) => `
-            <li><span><b dir="ltr">${h(p.receiptNo)}</b><br><span class="pf-small">${h(fmtDay(p.paidAt))} · ${h(T.method[p.method] || p.method)}</span></span><b>${h(money(p.amount, p.currency))}</b></li>`).join('')}</ul>` : `<p class="pf-muted">${h(T.noPayments)}</p>`;
+            <li><span><b dir="ltr">${h(p.receiptNo)}</b><br><span class="pf-small">${h(fmtDay(p.paidAt))} · ${h(T.method[p.method] || p.method)}</span></span><b>${money(p.amount, p.currency)}</b></li>`).join('')}</ul>` : `<p class="pf-muted">${h(T.noPayments)}</p>`;
         panel.innerHTML = `
             <div class="pf-toolbar"><button type="button" class="pf-btn pf-btn--ghost" onclick="window.print()"><i class="fas fa-print" aria-hidden="true"></i> ${h(T.print)}</button></div>
             ${totals}
             <div class="pf-grid pf-grid--even">
                 <section class="pf-card"><h2><i class="fas fa-calendar-days" aria-hidden="true"></i> ${h(T.installments)}</h2>${inst}</section>
                 <section class="pf-card"><h2><i class="fas fa-receipt" aria-hidden="true"></i> ${h(T.payments)}</h2>${pays}</section>
-            </div>`;
+            </div>
+            <section class="pf-card pf-transfer no-print">
+                <div id="pfReceipt"></div>
+                ${sent.items.length ? `<h3>${h(T.receiptsTitle)}</h3><ul class="pf-list">${sent.items.map((r) => `
+                    <li><span>${h(fmtDay(r.at))}${r.amount ? ` · <bdi>${h(r.amount)}</bdi>` : ''}${r.reason ? `<br><span class="pf-small">${h(r.reason)}</span>` : ''}</span>${pill(T.receiptStatus[r.status], { recorded: 'ok', rejected: 'bad', waiting: 'info' }[r.status])}</li>`).join('')}</ul>` : ''}
+                <details class="pf-banks"><summary>${h(T.bankTitle)}</summary><div id="pfBanks"></div></details>
+            </section>`;
+        receiptBox($('pfReceipt'), { send: (body) => apiFetch('/api/v2/my/receipts', { method: 'POST', body }) });
+        window.NibrasBank.render($('pfBanks'));
     }
 
     // ---- my certificates: only issued ones (a certificate waiting for payment is not shown) ----

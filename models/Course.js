@@ -34,7 +34,17 @@ const courseSchema = new mongoose.Schema({
     // Meta & Delivery
     duration: { type: String, default: '' },
     deliveryMethod: { type: String, default: 'عن بُعد (أونلاين)' },
+    // the English page's wording of the same (5 Dec 2026); empty = the Arabic one
+    durationEn: { type: String, default: '' },
+    deliveryMethodEn: { type: String, default: '' },
+    certificateTypeEn: { type: String, default: '' },
     price: { type: Number, required: true, default: 0, min: 0 },
+    // A course's second price, with the certificate as a PDF only; "price" is then with the printed
+    // certificate delivered to the door (23 Dec 2026). 0 = one price, nothing to choose.
+    pdfPrice: { type: Number, default: 0, min: 0 },
+    // A few words under the price ("everything included")
+    priceNoteAr: { type: String, default: '', maxlength: 120 },
+    priceNoteEn: { type: String, default: '', maxlength: 120 },
     discountPercent: { type: Number, default: 0, min: 0, max: 90 },
     currency: { type: String, default: 'US$' },
     image: { type: String, default: '' },
@@ -64,10 +74,9 @@ const courseSchema = new mongoose.Schema({
 }, { timestamps: true, toJSON: { virtuals: true }, toObject: { virtuals: true } });
 
 // The price a learner pays. Every total is computed from this on the server, never taken from the browser.
-courseSchema.virtual('finalPrice').get(function () {
-    const discount = Math.min(Math.max(this.discountPercent || 0, 0), 90);
-    return Math.round((this.price || 0) * (100 - discount)) / 100;
-});
+const afterDiscount = (price, percent) => Math.round((price || 0) * (100 - Math.min(Math.max(percent || 0, 0), 90))) / 100;
+courseSchema.virtual('finalPrice').get(function () { return afterDiscount(this.price, this.discountPercent); });
+courseSchema.virtual('finalPdfPrice').get(function () { return afterDiscount(this.pdfPrice, this.discountPercent); });
 
 // Auto-fill legacy fields if missing
 courseSchema.pre('save', function() {

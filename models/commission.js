@@ -45,11 +45,15 @@ const lineSchema = new mongoose.Schema({
     date: { type: Date, required: true, index: true },
     period: { type: String, required: true, index: true },
     reversalOf: { type: ObjectId, ref: 'CommissionLine', default: null },
+    // The payment whose correction made this line, when the original line was already paid out
+    correctionOf: { type: ObjectId, ref: 'Payment', default: null, index: true },
     note: { type: String, default: '', maxlength: 500 },
     status: { type: String, enum: ['due', 'approved', 'paid', 'cancelled'], default: 'due', index: true },
     approvedBy: { type: ObjectId, ref: 'User', default: null },
     approvedAt: { type: Date, default: null },
     payout: { type: ObjectId, ref: 'CommissionPayout', default: null },
+    // the approved payroll sheet that paid it with the salary, instead of a payout
+    payroll: { type: ObjectId, ref: 'PayrollRun', default: null },
     cancelReason: { type: String, default: '' },
     createdBy: { type: ObjectId, ref: 'User', default: null }
 }, { timestamps: true });
@@ -58,7 +62,11 @@ lineSchema.index(
     { payment: 1, refund: 1, kind: 1, beneficiary: 1, role: 1 },
     { unique: true, partialFilterExpression: { payment: { $type: 'objectId' } } }
 );
-lineSchema.plugin(protectRecords, { mutable: ['status', 'approvedBy', 'approvedAt', 'payout', 'cancelReason'] });
+lineSchema.plugin(protectRecords, {
+    mutable: ['status', 'approvedBy', 'approvedAt', 'payout', 'payroll', 'cancelReason'],
+    // changed only when the payment they came from is corrected, and only while they are unpaid
+    correctable: ['share', 'rate', 'commissionable', 'amount', 'currency', 'date', 'period', 'team', 'enrollment', 'note']
+});
 
 // Paying out approved lines to one beneficiary from a cash or bank account
 const payoutSchema = new mongoose.Schema({

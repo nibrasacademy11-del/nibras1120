@@ -12,12 +12,12 @@
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://www.nibras-ac.com/pages/ar/program-detail.html" />
   <meta property="og:image" content="https://www.nibras-ac.com/assets/img/logo.png" />
-  <link rel="icon" type="image/png" href="/assets/img/logo.png" />
+  <link rel="icon" type="image/png" sizes="96x96" href="/assets/img/favicon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=El+Messiri:wght@500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=El+Messiri:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261130" />
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261224f" />
 </head>
 <body>
 
@@ -29,8 +29,8 @@
     </div>
     <div id="cartItems" class="cart-items"></div>
     <div class="cart-footer">
-      <div class="cart-total"><span>الإجمالي:</span><strong id="cartTotal">0.00 US$</strong></div>
-      <a href="/pages/ar/checkout.html" class="btn-primary">إرسال طلب التسجيل <i class="fab fa-whatsapp"></i></a>
+      <div class="cart-total"><span>الإجمالي:</span><strong id="cartTotal">0 ر.س</strong></div>
+      <a href="/pages/ar/checkout.html" class="btn-primary">إتمام الدفع <i class="fas fa-credit-card" aria-hidden="true"></i></a>
     </div>
   </div>
   <div id="cartOverlay" class="cart-overlay" onclick="toggleCart(event)"></div>
@@ -43,16 +43,16 @@
   <nav id="navbar" class="navbar">
     <div class="nav-container">
       <a href="/index.html" class="nav-logo">
-        <img src="/assets/img/logo.png" alt="أكاديمية نبراس للتدريب والتأهيل المهني" width="54" height="54" />
+        <img src="/assets/img/logo-216.webp" alt="أكاديمية نبراس للتدريب والتأهيل المهني" width="54" height="54" />
         <span>أكاديمية نبراس</span>
       </a>
       <ul class="nav-links" id="navLinks">
         <li><a href="/index.html" class="nav-link">الرئيسية</a></li>
-        <li><a href="/pages/ar/about.html" class="nav-link">عن نبراس</a></li>
-        <li><a href="/pages/ar/programs.html" class="nav-link active">البرامج والخدمات</a></li>
+        <li><a href="/pages/ar/programs.html" class="nav-link active">البرامج</a></li>
         <li><a href="/pages/ar/corporate.html" class="nav-link">حلول الشركات</a></li>
+        <li><a href="/pages/ar/application.html" class="nav-link">استمارة التسجيل</a></li>
+        <li><a href="/pages/ar/about.html" class="nav-link">عن نبراس</a></li>
         <li><a href="/pages/ar/contact.html" class="nav-link">تواصل معنا</a></li>
-        <li><a href="/pages/ar/verify.html" class="nav-link">التحقق من الشهادات</a></li>
       </ul>
       <div class="nav-actions">
         <a href="/pages/en/program-detail.html" class="lang-switch-btn"><i class="fas fa-globe"></i> English</a>
@@ -67,11 +67,11 @@
   <div class="mobile-menu" id="mobileMenu">
     <ul>
       <li><a href="/index.html">الرئيسية</a></li>
-      <li><a href="/pages/ar/about.html">عن نبراس</a></li>
-      <li><a href="/pages/ar/programs.html">البرامج والخدمات</a></li>
+      <li><a href="/pages/ar/programs.html">البرامج</a></li>
       <li><a href="/pages/ar/corporate.html">حلول الشركات</a></li>
+      <li><a href="/pages/ar/application.html">استمارة التسجيل</a></li>
+      <li><a href="/pages/ar/about.html">عن نبراس</a></li>
       <li><a href="/pages/ar/contact.html">تواصل معنا</a></li>
-      <li><a href="/pages/ar/verify.html">التحقق من الشهادات</a></li>
       <li id="mobileNavAuth"><a href="/pages/ar/login.html" class="mobile-btn">تسجيل الدخول</a></li>
     </ul>
   </div>
@@ -97,6 +97,7 @@
         <span><i class="fas fa-clock text-gold"></i> المدة: <strong id="progDuration">—</strong></span>
         <span><i class="fas fa-laptop-house text-gold"></i> طريقة الدراسة: <strong id="progDelivery">عن بُعد (محاضرات مباشرة ومسجلة)</strong></span>
         <span><i class="fas fa-award text-gold"></i> الشهادة: <strong id="progCertType">شهادة مهنية معتمدة</strong></span>
+        <span id="progStartWrap" hidden><i class="fas fa-calendar-days text-gold"></i> يبدأ: <strong id="progStart"></strong></span>
       </div>
     </div>
   </section>
@@ -134,6 +135,15 @@
               <i class="fas fa-list-ul"></i> المحاور والموضوعات الرئيسية
             </h3>
             <ul id="progTopics" class="topic-grid">
+            </ul>
+          </div>
+
+          <!-- Groups: dates and times, from the staff portal -->
+          <div id="groupsSec" class="detail-section" hidden>
+            <h3 style="margin-bottom: 15px">
+              <i class="fas fa-calendar-days"></i> المواعيد والمجموعات
+            </h3>
+            <ul id="progGroups" class="group-list">
             </ul>
           </div>
 
@@ -175,7 +185,7 @@
             <div class="checkout-card-body">
             <div style="text-align: center; margin-bottom: 20px">
               <span style="margin-bottom: 5px">رسوم الاستثمار المهني</span>
-              <div class="tagline" id="progPrice">0.00 US$</div>
+              <div class="tagline" id="progPrice">0 ر.س</div>
               <span class="status-badge status-available" id="progStatusTag">متاح للتسجيل</span>
             </div>
 
@@ -210,15 +220,17 @@
       <div class="container">
         <div class="footer-grid">
           <div class="footer-brand">
-            <img src="/assets/img/logo.png" alt="أكاديمية نبراس" width="72" height="72" loading="lazy" />
+            <img src="/assets/img/logo-216.webp" alt="أكاديمية نبراس" width="72" height="72" loading="lazy" />
             <h4>نبراس للتدريب والتأهيل المهني</h4>
             <p>معرفة تُطوّر. مهارات تُمكّن. مستقبل نصنعه معاً.</p>
-            <div class="social-links">
+            <div class="footer-social-row"><div class="social-links">
               <a href="https://www.facebook.com/nibars8883" class="social-link" aria-label="Facebook" target="_blank" rel="noopener"><i class="fab fa-facebook-f"></i></a>
               <a href="https://www.instagram.com/nibars8883" class="social-link" aria-label="Instagram" target="_blank" rel="noopener"><i class="fab fa-instagram"></i></a>
               <a href="https://x.com/nibras8883" class="social-link" aria-label="X" target="_blank" rel="noopener"><i class="fab fa-x-twitter"></i></a>
               <a href="https://www.linkedin.com/in/nibras-academy-5803a239b" class="social-link" aria-label="LinkedIn" target="_blank" rel="noopener"><i class="fab fa-linkedin-in"></i></a>
               <a href="https://wa.me/201112220796" class="social-link" aria-label="WhatsApp" target="_blank" rel="noopener"><i class="fab fa-whatsapp"></i></a>
+            </div>
+              <div class="footer-pay" aria-label="طرق الدفع"><img src="/assets/img/payments/tabby.svg" alt="تابي" width="60" height="24" loading="lazy" /><img src="/assets/img/payments/tamara.webp" alt="تمارا" width="73" height="24" loading="lazy" /></div>
             </div>
           </div>
           <div class="footer-links-col">
@@ -226,19 +238,20 @@
             <ul>
               <li><a href="/index.html">الرئيسية</a></li>
               <li><a href="/pages/ar/about.html">عن نبراس</a></li>
-              <li><a href="/pages/ar/programs.html">البرامج والخدمات</a></li>
               <li><a href="/pages/ar/corporate.html">حلول الشركات</a></li>
+              <li><a href="/articles">المقالات</a></li>
+              <li><a href="/pages/ar/application.html">استمارة التسجيل</a></li>
               <li><a href="/pages/ar/contact.html">تواصل معنا</a></li>
             </ul>
           </div>
           <div class="footer-links-col">
-            <h5>البرامج والمسارات</h5>
+            <h5>البرامج</h5>
             <ul>
+              <li><a href="/pages/ar/programs.html">كل البرامج</a></li>
               <li><a href="/pages/ar/pro_courses.html">الدورات التدريبية</a></li>
               <li><a href="/pages/ar/diploma.html">الدبلومات المهنية</a></li>
               <li><a href="/pages/ar/masters.html">الماجستير المهني</a></li>
               <li><a href="/pages/ar/phd.html">الدكتوراه المهنية</a></li>
-              <li><a href="/pages/ar/corporate.html">تدريب الشركات</a></li>
             </ul>
           </div>
           <div class="footer-links-col">
@@ -267,14 +280,14 @@
   <button class="scroll-top" id="scrollTop" aria-label="العودة للأعلى"><i class="fas fa-arrow-up"></i></button>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="/assets/js/site-content.js?v=20261130"></script>
+  <script src="/assets/js/site-content.js?v=20261224f"></script>
 
   <script src="/assets/js/specialties.js?v=20261101"></script>
-  <script src="/assets/js/script.js?v=20261130"></script>
+  <script src="/assets/js/script.js?v=20261224f"></script>
   <script>
     document.addEventListener('DOMContentLoaded', async () => {
       const urlParams = new URLSearchParams(window.location.search);
-      const id = urlParams.get('id') || urlParams.get('slug');
+      const id = urlParams.get('id') || urlParams.get('slug') || window.__PROGRAM_SLUG;
 
       if (id) {
         const lBtn = document.getElementById('langSwitchBtn');
@@ -313,7 +326,7 @@
         };
         document.getElementById('progTypeBadge').textContent = typeLabels[p.type] || p.type || 'برنامج مهني';
         document.getElementById('progSpecialtyBadge').textContent = specialtyOf(p).ar;
-        document.getElementById('progCover').src = coverOf(p);
+        setPic(document.getElementById('progCover'), coverOf(p), '(max-width: 960px) 94vw, 420px');
         document.getElementById('progDuration').textContent = p.duration || 'مرن';
         document.getElementById('progDelivery').textContent = p.deliveryMethod || 'عن بُعد (محاضرات مباشرة ومسجلة)';
         document.getElementById('progCertType').textContent = p.certificateType || 'شهادة مهنية معتمدة';
@@ -329,12 +342,32 @@
           document.getElementById('objectivesSec').style.display = 'none';
         }
 
-        // Topics
+        // Topics: the program's modules from the staff portal (with their hours), else the written list
         const topicsEl = document.getElementById('progTopics');
-        if (p.topicsAr && p.topicsAr.length) {
+        const mods = Array.isArray(data.modules) ? data.modules : [];
+        if (mods.length) {
+          topicsEl.innerHTML = mods.map((m) => `<li><strong>${esc(m.titleAr)}</strong>${m.hours ? ` <small class="muted">· ${m.hours} ساعة</small>` : ''}${m.descriptionAr ? `<br><small class="muted">${esc(m.descriptionAr)}</small>` : ''}</li>`).join('');
+        } else if (p.topicsAr && p.topicsAr.length) {
           topicsEl.innerHTML = p.topicsAr.map(t => `<li>${esc(t)}</li>`).join('');
         } else {
           document.getElementById('topicsSec').style.display = 'none';
+        }
+
+        // Groups: start and end dates, the times, how it is taught, seats left
+        const groups = Array.isArray(data.groups) ? data.groups : [];
+        const day = (v) => (v ? new Date(v).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
+        const DELIVERY = { online: 'أونلاين', onsite: 'حضوري', hybrid: 'أونلاين وحضوري' };
+        if (groups.length) {
+          document.getElementById('progGroups').innerHTML = groups.map((g) => `<li class="group-item">
+            <strong>${esc(g.nameAr)}</strong>
+            <span>${g.startDate ? `<i class="fas fa-calendar-day"></i> ${day(g.startDate)}${g.endDate ? ` – ${day(g.endDate)}` : ''}` : '<i class="fas fa-calendar-day"></i> يُحدد قريباً'}</span>
+            ${g.schedule ? `<span><i class="fas fa-clock"></i> ${esc(g.schedule)}</span>` : ''}
+            <span><i class="fas fa-laptop-house"></i> ${DELIVERY[g.delivery] || ''}</span>
+            ${g.seatsLeft === 0 ? '<span class="status-badge status-unavailable">اكتمل العدد</span>' : g.seatsLeft ? `<span class="status-badge status-available">باقي ${g.seatsLeft} مقعد</span>` : ''}
+          </li>`).join('');
+          document.getElementById('groupsSec').hidden = false;
+          const next = groups.find((g) => g.startDate && new Date(g.startDate) >= new Date(new Date().toDateString()));
+          if (next) { document.getElementById('progStart').textContent = day(next.startDate); document.getElementById('progStartWrap').hidden = false; }
         }
 
         // Audience
@@ -355,6 +388,7 @@
 
         // Pricing & Status
         document.getElementById('progPrice').innerHTML = priceHtml(p);
+        mountCertificateChoice(p);
 
         const statusTag = document.getElementById('progStatusTag');
         const btnCart = document.getElementById('btnAddToCart');

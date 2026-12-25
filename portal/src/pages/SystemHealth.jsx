@@ -14,7 +14,7 @@ export default function SystemHealth() {
             <div className="grid grid--4">
               <div className="card stat"><small>{t('database')}</small><strong className={d.database.ok ? 'ok' : 'warn'}>{d.database.ok ? `✓ ${d.database.latencyMs} ms` : '✗'}</strong><small className="muted">{d.database.name}</small></div>
               <div className="card stat"><small>{t('appVersion')}</small><strong dir="ltr">{d.version.commit}</strong><small className="muted" dir="ltr">{d.version.node} {d.version.region}</small></div>
-              <div className="card stat"><small>{t('adminsWithout2fa')}</small><strong className={d.security.adminsWithout2fa ? 'warn' : 'ok'}>{d.security.adminsWithout2fa}</strong><small className="muted">{t('superAdmins')}: {d.security.superAdmins}</small></div>
+              <div className="card stat"><small>{t('superAdmins')}</small><strong>{d.security.superAdmins}</strong></div>
               <div className="card stat"><small>{t('waitingWork')}</small><strong>{d.waiting.pendingPayments + d.waiting.pendingApprovals}</strong><small className="muted">{t('pendingConfirm')}: {d.waiting.pendingPayments} · {t('approvalsNav')}: {d.waiting.pendingApprovals} · {t('commissionsNav')}: {d.waiting.dueCommissions}</small></div>
             </div>
             <section className="card">
@@ -27,6 +27,18 @@ export default function SystemHealth() {
                   </li>
                 ))}
               </ul>
+            </section>
+            <section className="card">
+              <h2>{t('bk_title')} <Pill tone={d.backups.on && !d.backups.error ? 'ok' : 'warn'}>{t(d.backups.on && !d.backups.error ? 'bk_on' : 'bk_off')}</Pill></h2>
+              <p className="muted">{t(d.backups.on ? 'bk_hint' : 'bk_offHint')}</p>
+              {d.backups.error && <div className="alert alert--error" dir="ltr">{d.backups.error}</div>}
+              {d.backups.items.length > 0 && (
+                <ul className="plain-list">
+                  {d.backups.items.map((b) => (
+                    <li key={b.name}><span dir="ltr">{b.day}</span><span className="muted" dir="ltr">{(b.size / 1024 / 1024).toFixed(1)} MB</span><a className="btn btn--small btn--ghost" href={`/api/v2/system/backups/${b.name}`} download>{t('bk_download')}</a></li>
+                  ))}
+                </ul>
+              )}
             </section>
             <section className="card">
               <h2>{t('recentErrors')}</h2>

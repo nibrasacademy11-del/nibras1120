@@ -7,11 +7,12 @@ const { pathToFileURL } = require('url');
 
 const load = () => import(pathToFileURL(path.join(__dirname, '..', 'portal', 'src', 'components', 'navigation.js')).href);
 // every page a menu reaches: the items and their tabs
-const pages = (items) => [...new Set(items.flatMap((i) => [i.to, ...(i.tabs || []).map((x) => x.to)]))];
+const pages = (items) => [...new Set(items.flatMap((i) => [i.to, ...(i.tabs || []).flatMap((x) => [x.to, ...(x.sub || []).map((y) => y.to)])]))];
 
 test('every role has a short menu', async () => {
     const { menuItems } = await load();
-    for (const [role, max] of [['super_admin', 7], ['assistant', 7], ['team_leader', 6], ['employee', 5], ['customer', 6]]) {
+    // the owner got «حسابي» (9 Dec 2026), customer service has its own menu
+    for (const [role, max] of [['super_admin', 8], ['assistant', 8], ['team_manager', 6], ['team_leader', 6], ['customer_service', 6], ['employee', 5], ['customer', 6]]) {
         const n = menuItems({ role }).length;
         assert.ok(n <= max, `${role}: ${n}`);
     }
@@ -26,16 +27,17 @@ test('an employee sees their own work, never money, settings, the website or oth
 
 test('a team leader adds their team, nothing administrative', async () => {
     const { menuItems } = await load();
-    const p = pages(menuItems({ role: 'team_leader' }));
-    for (const shown of ['/my-team', '/performance', '/access-requests']) assert.ok(p.includes(shown), shown);
-    for (const hidden of ['/finance', '/payroll', '/settings', '/employees', '/audit']) assert.ok(!p.includes(hidden), hidden);
+    for (const role of ['team_leader', 'team_manager']) {
+        const p = pages(menuItems({ role }));
+        for (const shown of ['/my-team', '/performance', '/access-requests']) assert.ok(p.includes(shown), shown);
+        for (const hidden of ['/finance', '/payroll', '/settings', '/employees', '/audit']) assert.ok(!p.includes(hidden), hidden);
+    }
 });
 
-test('the assistant: everything except the money, the audit log and the settings', async () => {
+test('the general manager reaches every page of the owner (12 Dec 2026)', async () => {
     const { menuItems } = await load();
     const p = pages(menuItems({ role: 'assistant' }));
-    for (const shown of ['/', '/reports', '/customers', '/requests', '/complaints', '/programs', '/certificates', '/employees', '/website', '/user-accounts']) assert.ok(p.includes(shown), shown);
-    for (const hidden of ['/finance', '/commissions', '/payroll', '/settings', '/audit']) assert.ok(!p.includes(hidden), hidden);
+    for (const page of pages(menuItems({ role: 'super_admin' }))) assert.ok(p.includes(page), page);
 });
 
 test('the owner has everything; customer requests are one page; a program holds its groups', async () => {
@@ -54,4 +56,16 @@ test('old roles get their replacement menu; cms shows only the website', async (
     assert.deepEqual(pages(menuItems({ role: 'admin' })), pages(menuItems({ role: 'employee' })));
     assert.deepEqual(pages(menuItems({ role: 'customer_support' })), pages(menuItems({ role: 'assistant' })));
     assert.deepEqual(menuItems({ role: 'super_admin', zone: 'cms' }).map((i) => i.to), ['/website', '/security']);
+});
+
+test('money and the team have few tabs; the merged pages keep their place under them (24 Dec 2026)', async () => {
+    const { menuItems, itemFor, tabFor } = await load();
+    const items = menuItems({ role: 'super_admin' });
+    const team = itemFor(items, '/employees');
+    assert.equal(team.tabs.length, 4);
+    for (const [page, tab] of [['/teams', '/employees'], ['/my-team', '/employees'], ['/leaves', '/attendance'], ['/commissions', '/payroll'], ['/performance', '/performance']]) {
+        assert.equal(itemFor(items, page), team, page);
+        assert.equal(tabFor(team, page).to, tab, page);
+    }
+    for (const page of ['/finance', '/payments/abc', '/approvals', '/periods']) assert.equal(itemFor(items, page).key, 'nv_money', page);
 });

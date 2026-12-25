@@ -4,6 +4,7 @@ import { useAuth } from '../auth.jsx';
 import { useI18n } from '../i18n.jsx';
 import { Loading, useLoad } from '../components/ui.jsx';
 import { BrandBand } from '../components/Print.jsx';
+import { Bars } from './MyDay.jsx';
 import { CalendarHeat, Columns, Donut, Funnel, GroupedColumns, HBars, LineChart, ProgressBars, Sparkline, StackedRows, ValueTable } from '../components/Charts.jsx';
 
 // The owner's home (PLAN-V2 §7): a sticky bar with the period and the filters (program, employee,
@@ -118,13 +119,17 @@ function ChartCard({ title, hint, children, table, wide }) {
   );
 }
 
-function Attention({ a }) {
+export function Attention({ a }) {
   const { t } = useI18n();
   const items = [
-    // money waiting for a decision: the owner only (the assistant's data comes without it)
+    // what customers sent from the website and nobody answered yet
+    ...(a.webOrders === undefined ? [] : [['/web-orders', 'oh_att_webOrders', a.webOrders, 'hot']]),
+    // money waiting for a decision: only with the money permissions
     ...(a.payments === undefined ? [] : [['/approvals', 'oh_att_payments', a.payments + a.approvals + a.refunds, 'hot']]),
+    ...(a.receipts ? [['/finance?tab=receipts', 'oh_att_receipts', a.receipts, 'hot']] : []),
     ['/tasks', 'oh_att_tasks', a.tasksOverdue, 'warm'],
     ['/complaints', 'oh_att_complaints', a.complaintsOpen, 'warm'],
+    ...(a.dataRequests ? [['/requests', 'oh_att_requests', a.dataRequests, 'warm']] : []),
     ['/leaves', 'oh_att_leaves', a.leaves, 'warm'],
     ['/performance', 'oh_att_reviews', a.reviewsDraft, '']
   ];
@@ -132,7 +137,7 @@ function Attention({ a }) {
 }
 
 export default function OwnerHome() {
-  const { t, en, label } = useI18n();
+  const { t, en, label, fmtDay } = useI18n();
   const { me } = useAuth();
   const [params, setParams] = useSearchParams();
   const p = useMemo(presets, []);
@@ -160,7 +165,7 @@ export default function OwnerHome() {
       <div className="oh-head no-print">
         <div>
           <h1 className="page-title">{t('dbOwnerTitle')}</h1>
-          <p className="muted" style={{ margin: 0 }}>{t('welcome')}، {me.user.name.split(' ')[0]}</p>
+          <p className="muted" style={{ margin: 0 }}>{t('welcome')}، {me.user.name}</p>
         </div>
         <button type="button" className="btn btn--ghost" onClick={() => window.print()}>{t('printPdf')}</button>
       </div>
@@ -174,7 +179,7 @@ export default function OwnerHome() {
           const tabs = seeMoney ? TABS : TABS.filter((k) => k !== 'money');
           const tab = tabs.includes(tabParam) ? tabParam : 'overview';
           const currencies = [...new Set([...mm.collected, ...mm.expenses, ...mm.owedNow].map((x) => x.currency))];
-          const cur = currencies.includes(params.get('cur')) ? params.get('cur') : (currencies.includes('EGP') ? 'EGP' : currencies[0] || 'EGP');
+          const cur = currencies.includes(params.get('cur')) ? params.get('cur') : (currencies.includes('SAR') ? 'SAR' : currencies[0] || 'SAR');
           const fm = money(cur);
           const flow = mm.trend.filter((x) => x.currency === cur).map((x) => ({ d: x.d, v: x.amount }));
           const out = mm.expenseTrend.filter((x) => x.currency === cur).map((x) => ({ d: x.d, v: x.amount }));
@@ -196,6 +201,13 @@ export default function OwnerHome() {
             : <HBars rows={rows} format={format} values={false} empty={t('in_none')} />);
           const progressRows = (l.programProgress || []).map((r) => ({ label: r.key, value: r.avg, n: r.n }));
           const calendar = st.calendar || [];
+          const coming = mm.coming?.expected?.[cur];
+          const late = mm.coming?.late?.[cur] || [];
+          const lateRows = late.map((r) => ({ label: t(`oh_age_${r.key}`), value: r.amount, display: `${fm(r.amount)} (${r.customers})` }));
+          const named = (list) => (list || []).map((r) => ({ label: label({ ar: r.key, en: r.en || r.key }), value: r.n }));
+          const hours = (h) => (h === null || h === undefined ? '—' : h < 1 ? `${Math.max(1, Math.round(h * 60))} ${t('in_minutes')}` : h < 48 ? `${h} ${t('in_hours')}` : `${Math.round(h / 24)} ${t('in_days')}`);
+          const byRating = (l.quality?.ratings || []).map((r) => ({ label: label({ ar: r.key, en: r.en }), value: r.avg, display: `${r.avg} / 5 (${r.n})` }));
+          const byQuiz = (l.quality?.quizzes || []).map((r) => ({ label: label({ ar: r.key, en: r.en }), value: r.avg, display: `${r.avg}% (${r.people})` }));
 
           return (
             <>
@@ -271,6 +283,10 @@ export default function OwnerHome() {
                   </div>
                   <div className="oh-grid">
                     <ChartCard wide title={`${t('oh_c_inOut')} (${cur})`} hint={d.unit === 'month' ? t('oh_c_perMonth') : t('oh_c_perDay')} table={inOutTable}>{inOutChart}</ChartCard>
+                    <ChartCard title={`${t('oh_c_coming')} (${cur})`} hint={t('oh_c_comingHint')} table={coming && <ValueTable rows={[...coming.byMonth.filter((x) => x.v).map((x) => ({ label: x.d, value: x.v })), ...(coming.later ? [{ label: t('oh_later'), value: coming.later }] : [])]} format={fm} labels={vt} share={false} />}>
+                      <GroupedColumns keys={coming && coming.byMonth.some((x) => x.v) ? coming.byMonth.map((x) => x.d) : []} series={[{ name: t('oh_c_coming'), color: 'var(--s3)', points: coming?.byMonth || [] }]} format={fm} empty={t('in_none')} />
+                    </ChartCard>
+                    <ChartCard title={`${t('oh_c_lateAge')} (${cur})`} hint={t('oh_c_lateAgeHint')} table={<ValueTable rows={lateRows} labels={vt} />}><HBars rows={lateRows} color="var(--s8)" values={false} empty={t('oh_noLate')} /></ChartCard>
                     <ChartCard title={t('oh_c_method')} table={<ValueTable rows={byMethod} format={fm} labels={vt} />}>{part(byMethod, cur, fm)}</ChartCard>
                     <ChartCard title={t('oh_c_program')} table={<ValueTable rows={byProgram} format={fm} labels={vt} />}><HBars rows={byProgram} format={fm} values={false} empty={t('in_none')} /></ChartCard>
                     <ChartCard title={t('oh_c_account')} table={<ValueTable rows={byAccount} format={fm} labels={vt} />}><HBars rows={byAccount} format={fm} values={false} empty={t('in_none')} /></ChartCard>
@@ -304,8 +320,23 @@ export default function OwnerHome() {
                     <ChartCard wide title={t('oh_newCustomersTrend')} hint={d.unit === 'month' ? t('oh_c_perMonth') : t('oh_c_perDay')}><Columns points={s.trend} color="var(--s7)" name={t('in_leads')} empty={t('in_none')} /></ChartCard>
                     <ChartCard title={t('oh_c_source')} table={<ValueTable rows={s.bySource.map((r) => ({ label: en('source', r.key), value: r.n, display: `${r.n} (${t('in_won')} ${r.won})` }))} labels={vt} />}><HBars rows={s.bySource.map((r) => ({ label: en('source', r.key), value: r.n }))} values={false} empty={t('in_none')} /></ChartCard>
                     <ChartCard title={t('oh_c_status')} table={<ValueTable rows={['lead', 'interested', 'customer', 'lost', 'inactive'].map((k) => ({ label: en('status', k), value: s.statusNow?.[k] || 0 }))} labels={vt} />}><Donut values={false} items={['lead', 'interested', 'customer', 'lost', 'inactive'].map((k) => ({ label: en('status', k), value: s.statusNow?.[k] || 0 }))} centerLabel={t('oh_allCustomers')} empty={t('in_none')} /></ChartCard>
-                    <ChartCard title={t('oh_c_country')} table={<ValueTable rows={s.byCountry.map((r) => ({ label: r.key, value: r.n }))} labels={vt} />}><HBars rows={s.byCountry.map((r) => ({ label: r.key, value: r.n }))} color="var(--s3)" values={false} empty={t('in_none')} /></ChartCard>
+                    <ChartCard title={t('oh_c_country')} table={<ValueTable rows={named(s.byCountry)} labels={vt} />}><HBars rows={named(s.byCountry)} color="var(--s3)" values={false} empty={t('in_none')} /></ChartCard>
+                    <ChartCard title={t('oh_c_nationality')} table={<ValueTable rows={named(s.byNationality)} labels={vt} />}><HBars rows={named(s.byNationality)} color="var(--s4)" values={false} empty={t('in_none')} /></ChartCard>
+                    <ChartCard title={t('oh_c_job')} table={<ValueTable rows={named(s.byJob)} labels={vt} />}><HBars rows={named(s.byJob)} color="var(--s6)" values={false} empty={t('in_none')} /></ChartCard>
                     <ChartCard title={`${t('oh_c_lost')} (${s.lost})`} table={<ValueTable rows={s.lostReasons.map((r) => ({ label: r.key, value: r.n }))} labels={vt} />}><HBars rows={s.lostReasons.map((r) => ({ label: r.key, value: r.n }))} color="var(--s8)" values={false} empty={t('in_none')} /></ChartCard>
+                    <ChartCard wide title={t('oh_c_replies')} hint={t('oh_c_repliesHint')}>
+                      {!s.replies?.sent ? <p className="muted">{t('in_none')}</p> : (
+                        <>
+                          <p className="oh-facts"><span>{t('oh_r_sent')} <b>{s.replies.sent}</b></span><span>{t('oh_r_median')} <b>{hours(s.replies.medianHours)}</b></span><span className={s.replies.waiting ? 'is-bad' : ''}>{t('oh_r_waiting')} <b>{s.replies.waiting}</b></span></p>
+                          {s.replies.people.length > 0 && (
+                            <div className="table-wrap"><table className="table">
+                              <thead><tr><th>{t('in_employee')}</th><th>{t('oh_r_answered')}</th><th>{t('oh_r_median')}</th><th>{t('oh_r_day')}</th><th>{t('oh_r_waiting')}</th></tr></thead>
+                              <tbody>{s.replies.people.map((r) => <tr key={r.id}><td><strong>{r.name}</strong></td><td>{r.answered}</td><td className="nowrap">{hours(r.medianHours)}</td><td>{r.withinDay === null ? '—' : `${r.withinDay}%`}</td><td>{r.waiting}</td></tr>)}</tbody>
+                            </table></div>
+                          )}
+                        </>
+                      )}
+                    </ChartCard>
                     <ChartCard wide title={t('in_byEmployee')}>
                       {!s.byEmployee.length ? <p className="muted">{t('in_none')}</p> : (
                         <div className="table-wrap"><table className="table">
@@ -330,6 +361,22 @@ export default function OwnerHome() {
                     <ChartCard wide title={t('oh_c_progress')} hint={t('oh_c_progressHint')}><ProgressBars rows={progressRows} unit={t('oh_learners')} empty={t('in_none')} /></ChartCard>
                     <ChartCard title={t('oh_enrollTrend')} hint={d.unit === 'month' ? t('oh_c_perMonth') : t('oh_c_perDay')}><Columns points={l.trend} color="var(--s4)" name={t('in_enrolled')} empty={t('in_none')} /></ChartCard>
                     <ChartCard title={t('in_enrolledByProgram')} table={<ValueTable rows={l.byProgram.map((r) => ({ label: r.key, value: r.n }))} labels={vt} />}><HBars rows={l.byProgram.map((r) => ({ label: r.key, value: r.n }))} color="var(--s4)" values={false} empty={t('in_none')} /></ChartCard>
+                    <ChartCard title={`${t('oh_c_ratings')}${l.quality?.average ? ` · ${l.quality.average.avg} / 5` : ''}`} hint={t('oh_c_ratingsHint')} table={<ValueTable rows={byRating} labels={vt} share={false} />}>
+                      <HBars rows={byRating} max={5} color="var(--s1)" values={false} empty={t('in_none')} />
+                      {l.quality?.lowest?.length > 0 && <><h4>{t('oh_lowest')}</h4><ul className="oh-list">{l.quality.lowest.map((x, i) => <li key={i}><span>{x.title}<br /><small className="muted">{fmtDay(x.at)}</small></span><b className="nowrap" dir="ltr">{x.avg} / 5 ({x.n})</b></li>)}</ul></>}
+                    </ChartCard>
+                    <ChartCard title={t('oh_c_quiz')} hint={t('oh_c_quizHint')} table={<ValueTable rows={byQuiz} labels={vt} share={false} />}><HBars rows={byQuiz} max={100} color="var(--s7)" values={false} empty={t('in_none')} /></ChartCard>
+                    <ChartCard wide title={`${t('oh_c_finished')}${l.finished?.total ? ` (${l.finished.total})` : ''}`} hint={t('oh_c_finishedHint')}>
+                      {!l.finished?.total ? <p className="muted">{t('in_none')}</p> : (
+                        <>
+                          <div className="table-wrap"><table className="table">
+                            <thead><tr><th>{t('oh_fin_name')}</th><th>{t('oh_fin_done')}</th><th>{t('oh_fin_next')}</th><th>{t('in_employee')}</th></tr></thead>
+                            <tbody>{l.finished.items.map((x) => <tr key={x.id}><td><Link to={`/customers/${x.id}`}>{x.name}</Link><br /><small className="muted">{x.customerNo}</small></td><td>{label({ ar: x.finished, en: x.finishedEn })}<br /><small className="muted">{fmtDay(x.at)}</small></td><td><strong>{label(x.next)}</strong></td><td>{x.owner || t('unassigned')}</td></tr>)}</tbody>
+                          </table></div>
+                          {l.finished.total > l.finished.items.length && <p className="no-print"><Link className="btn btn--ghost btn--small" to="/customers?list=finished">{t('oh_fin_all')} ({l.finished.total})</Link></p>}
+                        </>
+                      )}
+                    </ChartCard>
                     <ChartCard title={t('oh_c_groups')} table={<ValueTable rows={(l.byGroup || []).map((r) => ({ label: r.key, value: r.rate, display: `${r.rate}%` }))} labels={vt} share={false} />}><HBars rows={(l.byGroup || []).map((r) => ({ label: r.key, value: r.rate, display: `${r.rate}%` }))} max={100} color="var(--s3)" values={false} empty={t('in_none')} /></ChartCard>
                     <ChartCard title={t('oh_c_paper')} table={<ValueTable rows={['none', 'printed', 'ready', 'shipped', 'delivered'].map((k) => ({ label: t(`oh_paper_${k}`), value: l.paper?.[k] || 0 }))} labels={vt} />}><Donut values={false} items={['none', 'printed', 'ready', 'shipped', 'delivered'].map((k) => ({ label: t(`oh_paper_${k}`), value: l.paper?.[k] || 0 }))} centerLabel={t('in_certificates')} empty={t('in_none')} /></ChartCard>
                   </div>
@@ -345,6 +392,13 @@ export default function OwnerHome() {
                     <Tile label={t('in_resolveTime')} color="var(--s4)" icon="◷" value={sv.avgResolveHours === null ? '—' : `${sv.avgResolveHours} ${t('in_hours')}`} />
                   </div>
                   <div className="oh-grid">
+                    {st.targets && (
+                      <ChartCard wide title={`${t('tg_title')} · ${st.targets.month}`}>
+                        {!st.targets.teams.length && !st.targets.people.length
+                          ? <p className="muted">{t('tg_none')} <Link to="/targets">{t('oh_setTargets')}</Link></p>
+                          : <div className="tg-members">{[...st.targets.teams, ...st.targets.people].map((x) => <div key={x.id}><strong>{label({ ar: x.name, en: x.nameEn || x.name })}</strong><Bars x={x} /></div>)}</div>}
+                      </ChartCard>
+                    )}
                     <ChartCard wide title={t('oh_c_calendar')} hint={t('oh_c_calendarHint')}>
                       <CalendarHeat days={calendar} empty={t('in_none')} scale={[t('oh_cal_low'), t('oh_cal_high')]} label={(c) => `${c.date}: ${c.rate === null ? '—' : `${c.rate}%`} · ${t('in_present')} ${c.present + c.late} · ${t('in_absent')} ${c.absent} · ${t('in_leave')} ${c.leave}`} />
                     </ChartCard>

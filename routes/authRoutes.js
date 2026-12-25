@@ -13,7 +13,12 @@ const officeLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 200, message: t
 
 router.post('/register', officeLimiter, authLimiter, authController.register);
 router.post('/login', officeLimiter, authLimiter, authController.login);
-router.post('/login/2fa', officeLimiter, authController.loginTwoFactor);
+// the phone app: returns a session token instead of setting a cookie (8 Dec 2026)
+router.post('/app/login', officeLimiter, authLimiter, authController.mobileLogin);
+router.get('/app/config', authController.appConfig);
+// a website page opened from the app already signed in (one use, one minute)
+router.post('/app/handoff', authRequired, officeLimiter, authController.appHandoff);
+router.get('/app/open/:token', officeLimiter, authController.appOpen);
 router.post('/logout', authController.logout);
 router.post('/forgot-password', officeLimiter, authLimiter, authController.forgotPassword);
 router.post('/reset-password', officeLimiter, authController.resetPassword);
@@ -23,6 +28,7 @@ const resendLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 5, message: too
 router.post('/resend-verification', authRequired, officeLimiter, resendLimiter, authController.resendVerification);
 router.get('/me', authRequired, authController.getMe);
 router.get('/zone', authController.getZone);
+router.get('/staff-session', authController.staffSession);
 router.get('/profile', authRequired, authController.getUserProfile);
 router.get('/users', authRequired, adminRequired, authController.getAllUsers);
 router.get('/users/:id', authRequired, adminRequired, validId(), authController.getSingleUser);

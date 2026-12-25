@@ -15,7 +15,7 @@ const workflow = require('../../lib/moduleWorkflow');
 const audit = require('../../lib/audit');
 const { customerAccess } = require('../../lib/customerAccess');
 const { HttpError, parseDate } = require('../../lib/http');
-const { addEvent, getSetting } = require('./service');
+const { addEvent, contacted, getSetting, quietFor, WAITING } = require('./service');
 
 // The CRM at a glance: the customer file's summary, ready-made lists of customers who need
 // something, bulk follow-ups, WhatsApp messages from templates, and the leads board.
@@ -29,9 +29,10 @@ const siteUrl = () => (process.env.SITE_URL || 'https://www.nibras-ac.com').repl
 
 // ---- ready lists ----
 
-const LISTS = ['overdue', 'low_attendance', 'cert_unpaid', 'paper_pending', 'stale'];
+const LISTS = ['waiting', 'overdue', 'low_attendance', 'cert_unpaid', 'paper_pending', 'stale', 'finished'];
 
 async function listIds(name) {
+    if (name === 'waiting') return (await Customer.distinct('_id', { archived: false, status: { $nin: ['merged', 'lost'] }, ...WAITING })).map(String);
     if (name === 'overdue') {
         const rows = await require('../finance/hubController')._unpaidRows({});
         return [...new Set(rows.filter((r) => r.late).map((r) => String(r.customerId)))];
@@ -59,11 +60,13 @@ async function listIds(name) {
         return [...ids];
     }
     if (name === 'paper_pending') {
-        return (await Certificate.distinct('customer', { kind: { $in: ['module', 'program'] }, status: 'Valid', 'delivery.paper.status': { $ne: 'delivered' }, customer: { $ne: null } })).map(String);
+        return (await Certificate.distinct('customer', { kind: { $in: ['module', 'program'] }, status: 'Valid', 'delivery.paper.status': { $ne: 'delivered' }, 'delivery.paper.needed': { $ne: false }, customer: { $ne: null } })).map(String);
     }
     if (name === 'stale') {
-        return (await Customer.distinct('_id', { archived: false, status: { $in: ['lead', 'interested'] }, $or: [{ lastContactAt: null }, { lastContactAt: { $lt: new Date(Date.now() - 7 * 864e5) } }] })).map(String);
+        return (await Customer.distinct('_id', { archived: false, status: { $in: ['lead', 'interested'] }, ...quietFor(7) })).map(String);
     }
+    // finished a program, in no other now, and there is one that suits them next
+    if (name === 'finished') return (await require('../reports/deeper').finishers()).items.map((x) => String(x.id));
     throw new HttpError(400, 'Unknown list.');
 }
 exports.LISTS = LISTS;
@@ -80,7 +83,7 @@ exports.summary = async (req, res) => {
     const [enrollments, memberships, certs, tasks, complaints] = await Promise.all([
         Enrollment.find({ customer: customer._id, status: { $ne: 'cancelled' } }).select('enrollmentNo programTitleAr programTitleEn status modules modulesRequired').sort({ enrolledAt: -1 }).lean(),
         CohortMember.find({ customer: customer._id, status: 'active' }).populate('cohort', 'nameAr nameEn').lean(),
-        Certificate.find({ customer: customer._id, kind: { $in: ['module', 'program'] }, status: { $in: ['Valid', 'Suspended'] } }).select('delivery.paper.status delivery.emailedAt delivery.viewedAt').lean(),
+        Certificate.find({ customer: customer._id, kind: { $in: ['module', 'program'] }, status: { $in: ['Valid', 'Suspended'] } }).select('delivery.paper.status delivery.paper.needed delivery.emailedAt delivery.viewedAt').lean(),
         Task.countDocuments({ customer: customer._id, status: 'open' }),
         Complaint.countDocuments({ customer: customer._id, status: { $in: ['open', 'in_progress'] } })
     ]);
@@ -115,7 +118,7 @@ exports.summary = async (req, res) => {
         programs: enrollments.map((e) => ({ _id: e._id, enrollmentNo: e.enrollmentNo, titleAr: e.programTitleAr, titleEn: e.programTitleEn, status: e.status, progress: workflow.completion(e.modules, e.modulesRequired) })),
         attendance,
         money,
-        certificates: { issued: certs.length, emailed: certs.filter((c) => c.delivery?.emailedAt).length, viewed: certs.filter((c) => c.delivery?.viewedAt).length, delivered: paperCount('delivered'), paperPending: certs.length - paperCount('delivered') },
+        certificates: { issued: certs.length, emailed: certs.filter((c) => c.delivery?.emailedAt).length, viewed: certs.filter((c) => c.delivery?.viewedAt).length, delivered: paperCount('delivered'), paperPending: certs.filter((x) => x.delivery?.paper?.status !== 'delivered' && x.delivery?.paper?.needed !== false).length },
         tasks, complaints
     });
 };
@@ -131,6 +134,8 @@ exports.bulkTasks = async (req, res) => {
     if (fixed) {
         const u = await User.findById(fixed).select('status role');
         if (!u || u.status === 'disabled' || !P.isStaffRole(u.role)) throw new HttpError(400, 'الموظف غير نشط. / The employee is not active.');
+        // the same rule as one task: yourself, your team (team leader), anyone (all)
+        await require('./activityController')._assertTaskAssignee(req, fixed);
     }
     const dueAt = parseDate(req.body.dueAt);
     const customers = await Customer.find({ _id: { $in: ids } }).select('owner team customerNo');
@@ -176,7 +181,7 @@ exports.whatsapp = async (req, res) => {
     }
     text = fillTemplate(text, { name: customer.nameAr, customerNo: customer.customerNo, owner: req.user.name, academy: profile.nameAr, owed, portal: `${siteUrl()}/portal/` });
     await Communication.create({ customer: customer._id, channel: 'whatsapp', direction: 'outbound', kind: tpl ? `template:${tpl.key}` : 'whatsapp', summary: text.slice(0, 3000), at: new Date(), by: req.user.id });
-    await Customer.updateOne({ _id: customer._id }, { $set: { lastContactAt: new Date() } });
+    await contacted(customer._id, { by: req.user.id });
     await addEvent(req, customer._id, 'communication', `WhatsApp: ${tpl ? tpl.titleAr : 'message'}`, { section: 'contact' });
     res.json({ link: R.waLink(phone, text), text });
 };

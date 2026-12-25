@@ -5,10 +5,11 @@ const siteController = require('../controllers/siteController');
 const { authRequired, requirePermission } = require('../middleware/auth');
 const validId = require('../middleware/validId');
 
-// The admin panel shrinks images before upload; 4MB stays under Vercel's 4.5MB body limit
+// Website images and brochures are kept at full quality (9 Dec 2026): no shrinking, and a size
+// limit shared by every upload (lib/storage.js)
 const upload = multer({
     storage: multer.memoryStorage(),
-    limits: { fileSize: 4 * 1024 * 1024, files: 1, fields: 5 }
+    limits: { fileSize: require('../lib/storage').MAX_BYTES, files: 1, fields: 5 }
 });
 
 function uploadImage(req, res, next) {

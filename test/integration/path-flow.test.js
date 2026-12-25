@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 
+const settledCharge = require('../support/settledCharge');
 const TEST_URI = process.env.TEST_MONGO_URI;
 function liveUri() {
     try {
@@ -92,6 +93,7 @@ test('learning path flow', { skip }, async (t) => {
             const r = await o('POST', '/api/v2/enrollments', { customer: String(file._id), program: String(master._id) });
             assert.equal(r.status, 201, JSON.stringify(r.data));
             enrollment = r.data.item;
+            await settledCharge(file._id);
             assert.equal(String(enrollment.cohort?._id || enrollment.cohort), group._id, 'the open group that starts soonest');
             assert.ok(await CohortMember.exists({ cohort: group._id, customer: file._id, status: 'active' }));
         });

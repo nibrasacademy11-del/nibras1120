@@ -148,7 +148,7 @@ const REPORTS = [
         async run(req, f) {
             const filter = { status: 'active' };
             if (f.currency) filter.currency = String(f.currency).toUpperCase();
-            const charges = await F.Charge.find(filter).populate('customer', 'customerNo nameAr').populate('owner', 'name').limit(10000).lean();
+            const charges = await F.Charge.find(filter).populate({ path: 'customer', select: 'customerNo nameAr owner', populate: { path: 'owner', select: 'name' } }).populate('owner', 'name').limit(10000).lean();
             const totals = await L.chargeTotals(charges.map((c) => c._id));
             const now = new Date();
             const rows = [];
@@ -158,7 +158,7 @@ const REPORTS = [
                 const bal = M.chargeBalance({ net: c.netAmount, applied: t.applied, refunded: t.refunded }, dec);
                 for (const i of M.installmentStatus(c.installments || [], bal.paid, now, dec)) {
                     if (i.status === 'paid' || (f.state && i.status !== f.state)) continue;
-                    rows.push({ customer: `${c.customer?.customerNo || ''} ${c.customer?.nameAr || ''}`, chargeNo: c.chargeNo, description: c.description, no: i.no, dueDate: day(i.dueDate), amount: i.amount, remaining: i.remaining, currency: c.currency, state: i.status, owner: c.owner?.name || '' });
+                    rows.push({ customer: `${c.customer?.customerNo || ''} ${c.customer?.nameAr || ''}`, chargeNo: c.chargeNo, description: c.description, no: i.no, dueDate: day(i.dueDate), amount: i.amount, remaining: i.remaining, currency: c.currency, state: i.status, owner: c.customer?.owner?.name || c.owner?.name || '' });
                 }
             }
             rows.sort((a, b) => a.dueDate - b.dueDate);
@@ -414,7 +414,7 @@ async function performance(req, f, scope, by) {
 
 // Reports are for staff; customers see their own data in their portal pages instead
 // The finance group (payments, balances, profit, revenue, commissions) and the audit log are the
-// owner's only: the assistant sees every other report.
+// owner's and the general manager's only.
 const OWNER_GROUPS = ['finance', 'admin'];
 const allowed = (r, grants) => P.hasScope(grants[r.permission], r.minScope || 'own') && (!OWNER_GROUPS.includes(r.group) || P.seesMoney(grants));
 

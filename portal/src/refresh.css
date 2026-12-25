@@ -16,8 +16,8 @@
   
   /* Modern High-Contrast Typography */
   --ink: #0f172a;
-  --text: #334155;
-  --muted: #64748b;
+  --text: #1e293b;
+  --muted: #475569;
   --muted-light: #94a3b8;
   
   /* Brand Luxury Palette */
@@ -510,9 +510,12 @@ body {
   gap: 6px;
   border-bottom: 1px solid var(--border);
   margin-bottom: 18px;
-  padding-bottom: 2px;
-  overflow-x: auto;
-  scrollbar-width: none;
+  padding-bottom: 6px;
+  /* all the tabs in view: a row that is too long goes on to a second line, never off the screen
+     behind a hidden scrollbar (a mouse could not reach the last tabs; 5 Dec 2026) */
+  flex-wrap: wrap;
+  row-gap: 6px;
+  overflow: visible;
 }
 
 .tab {
@@ -1374,6 +1377,8 @@ body {
 /* choosing a role (sign-in accounts) */
 .role-pick { display: grid; gap: 8px; margin-bottom: 10px; }
 .role-pick__opt { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px; cursor: pointer; }
+.team-picks { display: grid; gap: 6px; }
+.team-picks .check { padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px; cursor: pointer; }
 .role-pick__opt input { grid-row: span 2; accent-color: var(--primary); }
 .role-pick__opt small { grid-column: 2; }
 .role-pick__opt.on { border-color: var(--primary); background: rgba(112, 26, 43, 0.05); }
@@ -1458,3 +1463,148 @@ html:has(dialog[open]), html:has(dialog[open]) body { overflow: hidden; }
 .acc-pick.on { border-color: var(--primary); background: rgba(112, 26, 43, 0.05); }
 .acc-modules { margin-top: 18px; }
 .acc-modules h3 { font-size: 0.98rem; margin: 0 0 6px; }
+
+/* the input rules (21 Nov 2026): the message under a field written in the wrong letters */
+label[data-rule-msg]::after { content: attr(data-rule-msg); display: block; margin-top: 4px; font-size: .8rem; font-weight: 500; line-height: 1.5; color: #b42318; }
+input[aria-invalid="true"] { border-color: #b42318 !important; box-shadow: 0 0 0 3px rgba(180, 35, 24, .12) !important; }
+
+/* the flexible customer search (21 Nov 2026) */
+.smart-search__box { display: flex; align-items: center; gap: 10px; border: 1.5px solid var(--gold, #b98a35); border-radius: 12px; padding: 4px 12px; background: var(--card, #fff); }
+.smart-search__box input { flex: 1; border: 0 !important; box-shadow: none !important; font-size: 1.02rem; padding: 10px 0; background: transparent; }
+.smart-search__icon { font-size: 1.3rem; color: var(--gold, #b98a35); }
+.smart-search tr.clickable { cursor: pointer; }
+
+/* issuing by hand: one, a bundle for one person, the same for many (21 Nov 2026) */
+.manual-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.manual-mode { display: grid; gap: 4px; text-align: start; padding: 14px 16px; border: 1.5px solid var(--border); border-radius: 14px; background: var(--card, #fff); cursor: pointer; font: inherit; color: inherit; transition: border-color .15s, box-shadow .15s, transform .15s; }
+.manual-mode:hover { border-color: var(--gold, #b98a35); transform: translateY(-1px); }
+.manual-mode.on { border-color: var(--wine, #5a020e); box-shadow: 0 0 0 3px rgba(90, 2, 14, .12); background: linear-gradient(180deg, #fff, #fbf3e3); }
+.manual-mode__icon { font-size: 1.3rem; color: var(--gold, #b98a35); }
+.manual-mode small { color: var(--muted, #6b5e63); line-height: 1.5; }
+@media (max-width: 720px) { .manual-modes { grid-template-columns: 1fr; } }
+.bundle-card { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; background: var(--bg); }
+.bundle-card__head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.bundle-quick { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.bundle-quick input[type="number"] { width: 70px; }
+.bundle-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.bundle-thumb { display: grid; gap: 4px; padding: 6px; border: 1px solid var(--border); border-radius: 10px; background: var(--card, #fff); cursor: zoom-in; font: inherit; }
+.bundle-thumb .cert-scaler { margin-bottom: 0; pointer-events: none; }
+.bundle-download { display: grid; gap: 8px; }
+.bundle-download .choice { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; }
+.bundle-download .choice span { display: grid; gap: 2px; }
+.bundle-form { display: flex; flex-direction: column; align-items: stretch; gap: 16px; max-width: none; margin-top: 0; }
+.bundle-form > .card, .bundle-form > .row { width: 100%; margin: 0; }
+.bundle-quick select { width: auto; min-width: 160px; }
+
+/* picking a person from a search while typing (24 Nov 2026) */
+.pick-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 360px; overflow: auto; }
+.pick-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--card, #fff); }
+.join-invites { border-color: var(--gold, #b98a35); background: linear-gradient(180deg, #fff, #fbf3e3); }
+
+/* the employee picker you can type in (24 Nov 2026) */
+.combo { position: relative; }
+.combo input { width: 100%; }
+.combo__list { position: absolute; inset-inline: 0; top: calc(100% + 4px); z-index: 50; margin: 0; padding: 4px; list-style: none; max-height: 260px; overflow: auto; background: var(--card, #fff); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 12px 30px rgba(0,0,0,.12); }
+.combo__list li { padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+.combo__list li.hi { background: rgba(185,138,53,.14); }
+.combo__list li.on { font-weight: 700; color: var(--wine, #5a020e); }
+
+/* the temporary password shown in a row, with a copy button (1 Dec 2026) */
+.temp-pass-inline { display: inline-flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.temp-pass-inline code { padding: .2rem .6rem; border-radius: 8px; border: 1px dashed var(--primary-border); background: var(--surface, #fff); font-size: 1rem; letter-spacing: .06em; }
+/* my link (1 Dec 2026) */
+.ref-link { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin: .4rem 0; }
+.ref-link code { flex: 1 1 260px; padding: .55rem .8rem; border-radius: 10px; border: 1px dashed var(--primary-border); background: var(--surface, #fff); overflow-wrap: anywhere; }
+/* the quiz editor (1 Dec 2026) */
+.quiz-q { border: 1px solid var(--border, #e5dccd); border-radius: 12px; padding: .8rem; margin-bottom: .8rem; display: grid; gap: .5rem; }
+.quiz-q__head { display: flex; gap: .5rem; align-items: flex-start; }
+.quiz-q__head textarea { flex: 1; min-height: 2.6rem; }
+.quiz-opt { display: flex; align-items: center; gap: .5rem; }
+.quiz-opt input[type=text] { flex: 1; }
+.quiz-opt label { display: inline-flex; align-items: center; gap: .3rem; white-space: nowrap; font-size: .85rem; }
+.stars-inline { color: #b98a35; letter-spacing: 1px; }
+
+/* articles: the star that puts an article first (5 Dec 2026) */
+.star-btn { border: 0; background: none; font-size: 1.35rem; line-height: 1; cursor: pointer; color: var(--muted, #9a8f93); padding: 2px 4px; }
+.star-btn.on { color: #c9971f; }
+.star-btn:focus-visible { outline: 2px solid currentColor; border-radius: 4px; }
+
+/* a row with many buttons (the website's programs): the buttons go on two lines instead of
+   pushing the table past the screen (5 Dec 2026) */
+.table td.actions.actions--wrap { white-space: normal; min-width: 190px; }
+.table td.actions.actions--wrap > * { margin-inline: 0 6px; }
+
+/* the installments of a charge while editing (23 Dec 2026): on a phone the four columns fit the
+   screen, so the amount shows without sliding the table */
+@media (max-width: 720px) {
+  .plan-table { table-layout: fixed; width: 100%; min-width: 0; }
+  .plan-table th, .plan-table td { padding: .45rem .25rem; }
+  .plan-table th:nth-child(1) { width: 1.6rem; }
+  .plan-table th:nth-child(2) { width: 44%; }
+  .plan-table th:nth-child(4) { width: 3.3rem; }
+  .plan-table input { width: 100%; min-width: 0; padding-inline: .4rem; font-size: .85rem; }
+  .plan-table .btn--small { padding-inline: .5rem; }
+}
+
+/* A receipt with tax has four columns: on a phone it gets less air, and scrolls inside its own card
+   if the numbers are very long, instead of pushing the page wider than the screen */
+@media screen and (max-width: 640px) {
+  .sample-doc { padding: 12px; }
+  .receipt-body { overflow-x: auto; }
+  .receipt-table th, .receipt-table td { padding: 8px 5px; font-size: .8rem; white-space: normal; }
+}
+
+/* ====================================================================================
+   FIGURES THAT READ AT A GLANCE (23 Dec 2026)
+   Amounts are bold and dark, each under its own name; on a phone a payment or an
+   installment is a card, so its amount and status never hide past the edge.
+   ==================================================================================== */
+
+.money { font-weight: 700; }
+.money small { font-size: .78em; font-weight: 600; color: var(--muted); }
+.table { font-size: .95rem; }
+.table thead th { font-size: .85rem; letter-spacing: 0; color: var(--text); }
+.table td .money { color: var(--ink); }
+.charge-name { font-size: 1.05rem; color: var(--ink); }
+
+.money-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 10px; margin: 12px 0; }
+.money-fact { padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-hover); }
+.money-fact dt { font-size: .88rem; font-weight: 600; color: var(--muted); }
+.money-fact dd { margin: 2px 0 0; font-size: 1.25rem; color: var(--ink); }
+.money-fact--ok dd { color: #047857; }
+.money-fact--due { background: var(--danger-bg); border-color: var(--danger-border); }
+.money-fact--due dd { color: #be123c; }
+
+/* The payments table is the wide one: it turns into cards on small laptops and tablets too */
+@media screen and (max-width: 1240px) {
+  .table-wrap--wide { border: 0; background: none; box-shadow: none; overflow: visible; }
+  .table-wrap--wide .table, .table-wrap--wide tbody { display: block; }
+  .table-wrap--wide thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .table-wrap--wide tbody tr { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px 14px; padding: 14px; margin-bottom: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow-xs); }
+  .table-wrap--wide tbody td { display: block; padding: 0; border: 0; overflow-wrap: anywhere; }
+  .table-wrap--wide td[data-label]::before { content: attr(data-label); display: block; font-size: .85rem; font-weight: 600; color: var(--muted); }
+  .table-wrap--wide .cell-first { order: -2; }
+  .table-wrap--wide .cell-first strong { font-size: 1.25rem; }
+  .table-wrap--wide .cell-second { order: -1; }
+  .table-wrap--wide .cell-actions { grid-column: 1 / -1; }
+  .table-wrap--wide .cell-actions:empty { display: none; }
+}
+
+@media screen and (max-width: 760px) {
+  .money-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .money-fact { padding: 8px 12px; }
+  .money-fact dd { font-size: 1.1rem; }
+  .money-fact:last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+  .table-wrap--cards { border: 0; background: none; box-shadow: none; overflow: visible; }
+  .table-wrap--cards .table, .table-wrap--cards tbody { display: block; }
+  .table-wrap--cards thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .table-wrap--cards tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; padding: 14px; margin-bottom: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow-xs); }
+  .table-wrap--cards tbody td { display: block; padding: 0; border: 0; overflow-wrap: anywhere; }
+  .table-wrap--cards td[data-label]::before { content: attr(data-label); display: block; font-size: .85rem; font-weight: 600; color: var(--muted); }
+  .table-wrap--cards .cell-first { order: -2; }
+  .table-wrap--cards .cell-first strong { font-size: 1.25rem; }
+  .table-wrap--cards .cell-second { order: -1; }
+  .table-wrap--cards .cell-actions { grid-column: 1 / -1; }
+  .table-wrap--cards .cell-actions:empty { display: none; }
+}

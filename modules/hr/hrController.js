@@ -51,10 +51,13 @@ exports.saveDepartment = async (req, res) => {
 
 exports.listTeams = async (req, res) => {
     const filter = req.scope === 'all' ? {} : { _id: { $in: req.user.teamIds } };
-    const teams = await Team.find(filter).populate('leader', 'name email').populate('department', 'nameAr nameEn').sort({ active: -1, nameAr: 1 }).lean();
+    const teams = await Team.find(filter).populate('leader', 'name email').populate('manager', 'name').populate('department', 'nameAr nameEn').sort({ active: -1, nameAr: 1 }).lean();
     const counts = await Employee.aggregate([{ $match: { status: 'active', team: { $in: teams.map((t) => t._id) } } }, { $group: { _id: '$team', n: { $sum: 1 } } }]);
     const byTeam = Object.fromEntries(counts.map((c) => [String(c._id), c.n]));
-    res.json({ items: teams.map((t) => ({ ...t, members: byTeam[String(t._id)] || 0 })) });
+    // a leader who is not a member of the team keeps their own customers outside it: the page says so
+    const leaders = await Employee.find({ user: { $in: teams.map((t) => t.leader?._id).filter(Boolean) } }).select('user team').lean();
+    const teamOfLeader = Object.fromEntries(leaders.map((e) => [String(e.user), String(e.team || '')]));
+    res.json({ items: teams.map((t) => ({ ...t, members: byTeam[String(t._id)] || 0, leaderOutside: !!t.leader && teamOfLeader[String(t.leader._id)] !== String(t._id) })) });
 };
 
 exports.saveTeam = async (req, res) => {
@@ -86,6 +89,26 @@ exports.saveTeam = async (req, res) => {
         await audit.record(req, { action: 'team.created', resource: 'teams', resourceId: doc._id, summary: `Team ${doc.nameAr}` });
     }
     res.json({ item: doc });
+};
+
+// The teams one manager runs (role team_manager), chosen together. A team has one manager, so a team
+// taken here leaves the manager it had. Its leader and members stay as they are.
+exports.setManagedTeams = async (req, res) => {
+    const user = await User.findById(req.params.id).select('name role status');
+    if (!user || user.status === 'disabled' || P.normalizeRole(user.role) !== 'team_manager') throw new HttpError(400, 'اختر شخص دوره «مدير الفرق». / Choose someone whose role is teams manager.', 'NOT_A_MANAGER');
+    if (!Array.isArray(req.body.teams) || req.body.teams.length > 200 || !req.body.teams.every(oid)) throw new HttpError(400, 'اختر الفرق. / Choose the teams.');
+    const ids = [...new Set(req.body.teams.map(String))];
+    const chosen = await Team.find({ _id: { $in: ids } }).select('nameAr manager').lean();
+    if (chosen.length !== ids.length) throw new HttpError(400, 'فيه فريق مش موجود. / A team was not found.');
+    const before = await Team.find({ manager: user._id }).select('nameAr').lean();
+    await Team.updateMany({ manager: user._id, _id: { $nin: ids } }, { $set: { manager: null } });
+    await Team.updateMany({ _id: { $in: ids } }, { $set: { manager: user._id } });
+    const names = (list) => list.map((x) => x.nameAr).sort().join('، ');
+    if (names(before) !== names(chosen)) {
+        await audit.record(req, { action: 'team.manager_set', resource: 'teams', resourceId: user._id, summary: `Teams of ${user.name}`, changes: { teams: { from: names(before), to: names(chosen) } } });
+        if (chosen.length) await require('../crm/service').notify(user._id, { type: 'team.manager', titleAr: `بقيت مدير: ${names(chosen)}`, titleEn: `You now manage: ${names(chosen)}`, link: '/my-team' });
+    }
+    res.json({ teams: chosen.map((x) => ({ _id: x._id, nameAr: x.nameAr })) });
 };
 
 // ---- employees ----
@@ -133,14 +156,44 @@ async function loadInScope(req) {
 }
 
 exports.getEmployee = async (req, res) => {
-    res.json({ item: await loadInScope(req) });
+    const item = await loadInScope(req);
+    const user = item.user && (item.user._id || item.user);
+    res.json({ item, open: await openWork(user), ...(P.isManagement(req.user.role) ? { owed: await moneyOpen(user) } : {}) });
 };
+
+// Money still open with an employee: commissions not paid to them, and advances not repaid by them
+async function moneyOpen(userId) {
+    const { CommissionLine } = require('../../models/commission');
+    const { Advance } = require('../../models/payroll');
+    const M = require('../../lib/money');
+    const [lines, advances] = await Promise.all([
+        CommissionLine.aggregate([{ $match: { beneficiary: userId, status: { $in: ['due', 'approved'] } } }, { $group: { _id: '$currency', amount: { $sum: '$amount' } } }]),
+        Advance.aggregate([{ $match: { user: userId, status: 'active' } }, { $group: { _id: '$currency', amount: { $sum: { $subtract: ['$amount', '$repaid'] } } } }])
+    ]);
+    const list = (rows) => rows.map((r) => ({ currency: r._id, amount: M.round(r.amount, 3) })).filter((r) => r.amount);
+    return { commissions: list(lines), advances: list(advances) };
+}
+
+// What an employee still has in their hands: it needs someone to receive it before they leave
+async function openWork(userId) {
+    const Customer = require('../../models/Customer');
+    const Task = require('../../models/Task');
+    const Enrollment = require('../../models/Enrollment');
+    const Complaint = require('../../models/Complaint');
+    const [customers, tasks, enrollments, complaints] = await Promise.all([
+        Customer.countDocuments({ owner: userId, status: { $ne: 'merged' } }),
+        Task.countDocuments({ assignee: userId, status: 'open' }),
+        Enrollment.countDocuments({ owner: userId, status: { $in: ['active', 'on_hold'] } }),
+        Complaint.countDocuments({ assignee: userId, status: { $in: ['open', 'in_progress'] } })
+    ]);
+    return { customers, tasks, enrollments, complaints, any: customers + tasks + enrollments + complaints > 0 };
+}
 
 function checkRoleAssignment(req, role, currentRole) {
     if (!P.ROLES.includes(role) || role === 'customer') throw new HttpError(400, 'دور غير صالح لموظف. / Not a staff role.');
     const touchesAdmin = ADMIN_ROLES.includes(role) || (currentRole && ADMIN_ROLES.includes(P.normalizeRole(currentRole)));
     if (touchesAdmin && req.user.role !== 'super_admin') {
-        throw new HttpError(403, 'فقط مدير النظام يمكنه منح أو سحب صلاحية المدير. / Only the super admin hands out admin roles.');
+        throw new HttpError(403, 'فقط رئيس مجلس الإدارة يمكنه منح أو سحب صلاحية رئيس مجلس الإدارة. / Only the chairman hands out the chairman role.');
     }
 }
 
@@ -233,8 +286,8 @@ exports.updateEmployee = async (req, res) => {
         const scope = P.scopeFor(req.user.grants, 'teams.assign');
         const deptTeams = (req.user.departmentTeamIds || []).map(String);
         const inDept = scope === 'department' && (!before.team || deptTeams.includes(before.team)) && (!next.team || deptTeams.includes(String(next.team)));
-        if (scope !== 'all' && !inDept) throw new HttpError(403, 'نقل الموظفين بين الفرق للمالك والموارد البشرية. / Only the owner and HR move employees between teams.', 'FORBIDDEN');
-        if (String(emp.user._id || emp.user) === String(req.user.id) && req.user.role !== 'super_admin') throw new HttpError(403, 'لا يمكنك نقل نفسك. / You cannot move yourself.', 'SELF_APPROVAL');
+        if (scope !== 'all' && !inDept) throw new HttpError(403, 'نقل الموظفين بين الفرق لرئيس مجلس الإدارة والمدير التنفيذي. / Only the chairman and the CEO move employees between teams.', 'FORBIDDEN');
+        if (String(emp.user._id || emp.user) === String(req.user.id) && !P.isManagement(req.user.role)) throw new HttpError(403, 'لا يمكنك نقل نفسك. / You cannot move yourself.', 'SELF_APPROVAL');
         if (next.team) {
             const target = await Team.findById(next.team).select('active department');
             if (!target || !target.active) throw new HttpError(400, 'الفريق مش موجود أو موقوف. / The team does not exist or is inactive.');
@@ -263,12 +316,14 @@ exports.updateEmployee = async (req, res) => {
             user.role = req.body.role;
             user.tokenVersion = (user.tokenVersion || 0) + 1;
             await user.save();
+            await require('../../lib/teams').releaseTeams(user._id, P.normalizeRole(from), P.normalizeRole(user.role));
             await sessions.revokeAllSessions(user._id, { reason: 'role_changed' });
             await audit.record(req, { action: 'user.role_changed', resource: 'users', resourceId: user._id, summary: `Role of ${user.email}`, changes: { role: { from, to: user.role } } });
         }
     }
 
     await emp.save();
+    if (teamChanged) await require('../../lib/teams').moveRecordsToTeam(emp.user._id || emp.user, next.team || null);
     if (teamChanged) {
         const { notify } = require('../crm/service');
         const newTeam = next.team ? await Team.findById(next.team).select('nameAr leader').lean() : null;
@@ -282,6 +337,113 @@ exports.updateEmployee = async (req, res) => {
     }
     res.json({ item: await Employee.findById(emp._id).populate('user', 'email role status').populate('team', 'nameAr nameEn').populate('department', 'nameAr nameEn') });
 };
+
+// Who receives an employee's work: someone else of the staff who still works here
+async function receiver(id, from) {
+    const target = id && (await User.findById(id).select('name status role'));
+    if (!target || target.status === 'disabled' || !P.isStaffRole(target.role) || String(target._id) === String(from)) {
+        throw new HttpError(400, 'اختر موظفاً نشطاً لاستلام العملاء. / Choose an active employee to receive the customers.', 'BAD_RECEIVER');
+    }
+    return target;
+}
+
+const movedText = (m) => `${m.customers} customers, ${m.tasks} tasks, ${m.enrollments} enrollments, ${m.complaints} complaints and ${m.certificates} certificates`;
+
+// (24 Dec 2026) Everything an employee holds moves to another, and both keep working
+exports.transferEmployeeData = async (req, res) => {
+    const emp = await loadInScope(req);
+    const from = emp.user._id;
+    const target = await receiver(oid(req.body.transferTo), from);
+    const reason = str(req.body.reason, 500) || `Moved from ${emp.nameAr}`;
+    const moved = await transferAllFrom(req, { from, to: target._id, reason, summary: `Transferred from ${emp.nameAr} to ${target.name}` });
+    await audit.record(req, { action: 'employee.data_transferred', resource: 'employees', resourceId: emp._id, summary: `Employee ${emp.employeeNo} → ${target.name}: ${movedText(moved)}`, reason, meta: { from: String(from), to: String(target._id), ...moved } });
+    res.json({ moved });
+};
+
+// (24 Dec 2026, the owner's request) An employee is deleted for good: the sign-in account and
+// everything personal (email, phone, password, attendance, leave, reviews, targets). Their work moves
+// to someone else first. Receipts, commissions, salary sheets and the audit log are the academy's
+// accounts and are kept; for those the account record is emptied to a name only, which nobody can
+// sign in with and no list shows. The same email can be used again for a new employee.
+exports.deleteEmployee = async (req, res) => {
+    const emp = await loadInScope(req);
+    const user = emp.user && (await User.findById(emp.user._id));
+    if (!user) throw new HttpError(404, 'Not found.');
+    if (String(user._id) === String(req.user.id)) throw new HttpError(400, 'لا يمكنك حذف حسابك. / You cannot delete your own account.', 'SELF');
+    assertNotPrimaryOwner(user);
+    if (P.isAdminRole(user.role) && req.user.role !== 'super_admin') throw new HttpError(403, 'فقط رئيس مجلس الإدارة يمكنه حذف حساب رئيس مجلس إدارة. / Only a chairman deletes a chairman account.', 'OWNER_ONLY');
+    if (str(req.body.confirm, 40).toUpperCase() !== emp.employeeNo.toUpperCase()) {
+        throw new HttpError(400, `اكتب رقم الموظف ${emp.employeeNo} للتأكيد. / Type the employee number ${emp.employeeNo} to confirm.`, 'CONFIRM_REQUIRED');
+    }
+    const id = user._id;
+    const to = oid(req.body.transferTo);
+    if (!to && (await openWork(id)).any) throw new HttpError(400, 'لسه معاه عملاء أو شغل مفتوح. اختار مين يستلمهم. / They still have customers or open work. Choose who receives them.', 'TRANSFER_REQUIRED');
+    const target = to ? await receiver(to, id) : null;
+    const reason = str(req.body.reason, 500);
+
+    // Signed out first, so nothing new is recorded in their name meanwhile
+    user.status = 'disabled';
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
+    await user.save();
+    await sessions.revokeAllSessions(id, { reason: 'employee_deleted' });
+
+    let moved = { customers: 0, tasks: 0, enrollments: 0, complaints: 0, certificates: 0 };
+    if (target) {
+        moved = await transferAllFrom(req, { from: id, to: target._id, reason: reason || `Employee deleted: ${emp.nameAr}`, summary: `Transferred from ${emp.nameAr} to ${target.name}` });
+        await handOverSplits(req, id, target._id);
+    }
+
+    const now = new Date();
+    const { AttendanceRecord, LeaveRequest } = require('../../models/attendance');
+    await Promise.all([
+        Team.updateMany({ leader: id, 'leaderHistory.0': { $exists: true } }, { $set: { leader: null, 'leaderHistory.$[h].to': now } }, { arrayFilters: [{ 'h.to': null }] }),
+        Department.updateMany({ manager: id }, { $set: { manager: null } }),
+        // the account may have started as a customer's: the customer's file stays, without a sign-in
+        require('../../models/Customer').updateMany({ user: id }, { $set: { user: null } }),
+        AttendanceRecord.deleteMany({ user: id }),
+        LeaveRequest.deleteMany({ user: id }),
+        require('../../models/PerformanceReview').deleteMany({ user: id }),
+        require('../../models/Target').deleteMany({ user: id }),
+        require('../../models/TeamJoinRequest').deleteMany({ user: id }),
+        require('../../models/TeamInvitation').deleteMany({ user: id }),
+        require('../../models/ProfileRequest').deleteMany({ user: id }),
+        require('../../models/AccessRequest').updateMany({ requester: id, status: 'pending' }, { $set: { status: 'cancelled' } }),
+        require('../../models/Notification').deleteMany({ user: id }),
+        require('../../models/LoginAttempt').deleteMany({ user: id }),
+        require('../../models/Session').deleteMany({ user: id })
+    ]);
+    await Team.updateMany({ leader: id }, { $set: { leader: null } });
+    await Team.updateMany({ manager: id }, { $set: { manager: null } });
+    const email = user.email;
+    await User.updateOne({ _id: id }, {
+        $set: {
+            name: emp.nameAr, email: `deleted-${id}@deleted.invalid`, phone: '', whatsapp: '', status: 'disabled', deletedAt: now, extraGrants: [], enrolledCourses: [], emailVerifiedAt: null,
+            password: await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10), tempPasswordEnc: '', mustChangePassword: false,
+            twoFactor: { enabled: false, secretEnc: '', pendingSecretEnc: '', lastStep: -1, recoveryCodes: [] }, mailbox: { address: '', mode: 'mailbox', passEnc: '', connectedAt: null }
+        },
+        $unset: { refCode: 1, resetPasswordToken: 1, resetPasswordExpire: 1, emailVerifyToken: 1, emailVerifyExpire: 1, lastLoginAt: 1 }
+    });
+    await Employee.deleteOne({ _id: emp._id });
+    await audit.record(req, { action: 'employee.deleted', resource: 'employees', resourceId: emp._id, summary: `Employee ${emp.employeeNo} ${emp.nameAr} (${email}) deleted for good${target ? `; to ${target.name}: ${movedText(moved)}` : ''}`, reason, meta: { user: String(id), to: target ? String(target._id) : null, ...moved } });
+    res.json({ moved });
+};
+
+// Payments still to come on an enrollment they had a share in: the share goes to whoever took over
+async function handOverSplits(req, from, to) {
+    const { CommissionSplit } = require('../../models/commission');
+    for (const s of await CommissionSplit.find({ 'beneficiaries.user': from })) {
+        const old = s.beneficiaries.map((b) => ({ user: b.user, share: b.share }));
+        const shares = new Map();
+        for (const b of old) {
+            const who = String(b.user) === String(from) ? String(to) : String(b.user);
+            shares.set(who, (shares.get(who) || 0) + b.share);
+        }
+        s.history.push({ beneficiaries: old, reason: s.reason, setBy: s.setBy, at: new Date() });
+        s.beneficiaries = [...shares].map(([user, share]) => ({ user, share }));
+        s.setBy = req.user.id;
+        await s.save();
+    }
+}
 
 // An employee leaves: the account is disabled and signed out, and their customers and open tasks
 // move to another employee. Nothing is deleted; history and ownership records stay.
@@ -297,12 +459,14 @@ exports.offboardEmployee = async (req, res) => {
     assertNotPrimaryOwner(user);
     if (P.isAdminRole(user.role) && req.user.role !== 'super_admin') throw new HttpError(403, 'Forbidden.');
 
+    // Nobody leaves with customers in their name: someone has to receive them
+    if (!transferTo) {
+        const open = await openWork(user._id);
+        if (open.any) throw new HttpError(400, `معاه ${open.customers} عميل و${open.tasks} مهمة مفتوحة. اختار الموظف اللي هيستلمهم. / They still have ${open.customers} customers and ${open.tasks} open tasks. Choose who receives them.`, 'TRANSFER_REQUIRED');
+    }
     let moved = { customers: 0, tasks: 0, enrollments: 0, complaints: 0 };
     if (transferTo) {
-        const target = await User.findById(transferTo).select('status role');
-        if (!target || target.status === 'disabled' || !P.isStaffRole(target.role) || String(target._id) === String(user._id)) {
-            throw new HttpError(400, 'اختر موظفاً نشطاً لاستلام العملاء. / Choose an active employee to receive the customers.');
-        }
+        const target = await receiver(transferTo, user._id);
         moved = await transferAllFrom(req, { from: user._id, to: target._id, reason: `Employee left: ${reason}` });
     }
 
@@ -318,6 +482,7 @@ exports.offboardEmployee = async (req, res) => {
     await user.save();
     await sessions.revokeAllSessions(user._id, { reason: 'employee_left' });
     await Team.updateMany({ leader: user._id }, { $set: { leader: null } });
+    await Team.updateMany({ manager: user._id }, { $set: { manager: null } });
 
     await audit.record(req, { action: 'employee.left', resource: 'employees', resourceId: emp._id, summary: `Employee ${emp.employeeNo} left; moved ${moved.customers} customers, ${moved.tasks} tasks, ${moved.enrollments} enrollments and ${moved.complaints} complaints`, reason, meta: { transferTo: transferTo && String(transferTo), ...moved } });
     res.json({ message: 'تم.', moved });

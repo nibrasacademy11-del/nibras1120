@@ -1,15 +1,16 @@
-import { BulkActions, ReadyLists } from './Crm360.jsx';
-import { useState } from 'react';
+import { BulkActions, CustomersView, ReadyLists } from './Crm360.jsx';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useI18n } from '../i18n.jsx';
-import { EnumSelect, ErrorBox, Field, Loading, Modal, Pager, Pill, StaffSelect, useAction, useLoad, useStaff } from '../components/ui.jsx';
+import { EnumSelect, ErrorBox, Field, Loading, Modal, Pager, Pill, StaffSelect, useAction, useLoad, useStaff, useTyped } from '../components/ui.jsx';
 import CountrySelect from '../components/CountrySelect.jsx';
 import { ProfileRequestsBanner } from './ProfileRequests.jsx';
+import { rulesOk } from '../rules.js';
 
 const STATUSES = ['lead', 'interested', 'customer', 'lost', 'inactive'];
-const SOURCES = ['website', 'facebook', 'instagram', 'tiktok', 'whatsapp', 'phone', 'referral', 'walk_in', 'corporate', 'event', 'other'];
+export const SOURCES = ['website', 'facebook', 'instagram', 'tiktok', 'snapchat', 'google', 'whatsapp', 'phone', 'referral', 'walk_in', 'corporate', 'event', 'other'];
 
 export function DuplicateList({ matches }) {
   const { t, en } = useI18n();
@@ -34,10 +35,29 @@ export function DuplicateList({ matches }) {
   );
 }
 
+// While the owner types a number: is it free? (asked half a second after typing stops)
+export function NumberCheck({ value, except }) {
+  const { t } = useI18n();
+  const [state, setState] = useState(null);
+  useEffect(() => {
+    setState(null);
+    if (!value.trim()) return undefined;
+    let live = true;
+    const q = new URLSearchParams({ no: value, except: except || '' });
+    const timer = setTimeout(() => {
+      api('/api/v2/customers/number-free?' + q).then((r) => live && setState(r)).catch((e) => live && setState({ free: false, message: e.message }));
+    }, 500);
+    return () => { live = false; clearTimeout(timer); };
+  }, [value, except]);
+  if (!state) return null;
+  return state.free ? <small className="ok">✓ {t('numberFree')} <span dir="ltr">{state.number}</span></small> : <small className="error-text">{state.message}</small>;
+}
+
 export function CustomerForm({ onClose, onCreated }) {
   const { t, en } = useI18n();
-  const { can } = useAuth();
-  const [f, setF] = useState({ nameAr: '', nameEn: '', phone: '', email: '', whatsapp: '', country: '', city: '', source: 'phone', sourceDetail: '', status: 'lead', nationality: '', nationalId: '', passport: '', owner: '' });
+  const { can, me } = useAuth();
+  const typesNumber = ['super_admin', 'assistant'].includes(me?.user?.role);
+  const [f, setF] = useState({ customerNo: '', nameAr: '', nameEn: '', phone: '', email: '', whatsapp: '', country: '', city: '', source: 'phone', sourceDetail: '', status: 'lead', nationality: '', nationalId: '', passport: '', owner: '' });
   const [dups, setDups] = useState(null);
   const { busy, error, setError, run } = useAction();
   const set = (k) => (e) => setF({ ...f, [k]: e.target ? e.target.value : e });
@@ -52,6 +72,7 @@ export function CustomerForm({ onClose, onCreated }) {
         contact: { phone: f.phone, email: f.email, whatsapp: f.whatsapp, city: f.city },
         identity: canIdentity ? { nationality: f.nationality, nationalId: f.nationalId, passport: f.passport } : undefined,
         owner: f.owner || undefined,
+        customerNo: typesNumber && f.customerNo.trim() ? f.customerNo.trim() : undefined,
         confirmNotDuplicate: confirm === true
       };
       const d = await run(() => api('/api/v2/customers', { method: 'POST', body }));
@@ -66,12 +87,13 @@ export function CustomerForm({ onClose, onCreated }) {
 
   return (
     <Modal title={t('newCustomer')} onClose={onClose} wide>
-      <form className="form-grid" onSubmit={(e) => { e.preventDefault(); submit(false); }}>
-        <Field label={`${t('nameAr')} *`}><input required value={f.nameAr} onChange={set('nameAr')} /></Field>
-        <Field label={t('nameEn')}><input dir="ltr" value={f.nameEn} onChange={set('nameEn')} /></Field>
-        <Field label={t('phone')}><input dir="ltr" inputMode="tel" value={f.phone} onChange={set('phone')} /></Field>
-        <Field label={t('email')}><input dir="ltr" type="email" value={f.email} onChange={set('email')} /></Field>
-        <Field label={t('whatsapp')}><input dir="ltr" value={f.whatsapp} onChange={set('whatsapp')} /></Field>
+      <form className="form-grid" onSubmit={(e) => { e.preventDefault(); if (rulesOk(e.currentTarget)) submit(false); }}>
+        {typesNumber && <Field label={t('customerNo')} hint={t('customerNoHint')}><input dir="ltr" data-rule="customerNo" value={f.customerNo} onChange={set('customerNo')} placeholder={t('customerNoAuto')} /><NumberCheck value={f.customerNo} /></Field>}
+        <Field label={`${t('nameAr')} *`}><input required data-rule="nameAr" value={f.nameAr} onChange={set('nameAr')} /></Field>
+        <Field label={t('nameEn')}><input dir="ltr" data-rule="nameEn" value={f.nameEn} onChange={set('nameEn')} /></Field>
+        <Field label={t('phone')}><input dir="ltr" inputMode="tel" data-rule="phone" value={f.phone} onChange={set('phone')} /></Field>
+        <Field label={t('email')}><input dir="ltr" type="email" data-rule="email" value={f.email} onChange={set('email')} /></Field>
+        <Field label={t('whatsapp')}><input dir="ltr" data-rule="phone" value={f.whatsapp} onChange={set('whatsapp')} /></Field>
         <Field label={t('country')}><CountrySelect value={f.country} onChange={set('country')} /></Field>
         <Field label={t('city')}><input value={f.city} onChange={set('city')} /></Field>
         <Field label={t('source')}><EnumSelect group="source" options={SOURCES} value={f.source} onChange={set('source')} /></Field>
@@ -80,11 +102,11 @@ export function CustomerForm({ onClose, onCreated }) {
         {canIdentity && (
           <>
             <Field label={t('nationality')}><CountrySelect value={f.nationality} onChange={set('nationality')} /></Field>
-            <Field label={t('nationalId')}><input dir="ltr" autoComplete="off" value={f.nationalId} onChange={set('nationalId')} /></Field>
-            <Field label={t('passport')}><input dir="ltr" autoComplete="off" value={f.passport} onChange={set('passport')} /></Field>
+            <Field label={t('nationalId')}><input dir="ltr" autoComplete="off" data-rule="nationalId" value={f.nationalId} onChange={set('nationalId')} /></Field>
+            <Field label={t('passport')}><input dir="ltr" autoComplete="off" data-rule="passport" value={f.passport} onChange={set('passport')} /></Field>
           </>
         )}
-        {canAssign && <Field label={t('owner')}><StaffSelect value={f.owner} onChange={set('owner')} allowEmpty /></Field>}
+        {canAssign && <Field label={t('owner')}><StaffSelect value={f.owner} onChange={set('owner')} allowEmpty teamIds={can('customers.manage', 'all') ? undefined : me.user.teamIds || []} meId={me.user.id} /></Field>}
 
         {dups && (
           <div className="field--wide">
@@ -106,6 +128,9 @@ export function CustomerForm({ onClose, onCreated }) {
 
 function AssignBar({ ids, onDone }) {
   const { t } = useI18n();
+  const { can, me } = useAuth();
+  // a team leader moves customers only between the members of their team
+  const teamIds = can('customers.manage', 'all') ? undefined : me.user.teamIds || [];
   const [to, setTo] = useState('');
   const [even, setEven] = useState([]);
   const [mode, setMode] = useState('one');
@@ -122,8 +147,8 @@ function AssignBar({ ids, onDone }) {
         <option value="one">{t('assignSelected')}</option>
         <option value="even">{t('assignEven')}</option>
       </select>
-      {mode === 'one' ? <StaffSelect value={to} onChange={setTo} /> : (
-        <StaffMulti value={even} onChange={setEven} />
+      {mode === 'one' ? <StaffSelect value={to} onChange={setTo} teamIds={teamIds} meId={me.user.id} /> : (
+        <StaffMulti value={even} onChange={setEven} teamIds={teamIds} meId={me.user.id} />
       )}
       <button type="button" className="btn btn--primary" disabled={busy || (mode === 'one' ? !to : even.length < 1)} onClick={() => submit().catch(() => {})}>{t('confirm')}</button>
       <ErrorBox error={error} />
@@ -131,9 +156,10 @@ function AssignBar({ ids, onDone }) {
   );
 }
 
-function StaffMulti({ value, onChange }) {
+function StaffMulti({ value, onChange, teamIds, meId }) {
   const { lang } = useI18n();
-  const staff = useStaff();
+  const all = useStaff() || [];
+  const staff = teamIds ? all.filter((s) => s.id === meId || (s.team && teamIds.includes(String(s.team)))) : all;
   return (
     <select multiple size={4} value={value} onChange={(e) => onChange([...e.target.selectedOptions].map((o) => o.value))}>
       {(staff || []).map((s) => <option key={s.id} value={s.id}>{lang === 'en' && s.nameEn ? s.nameEn : s.name}</option>)}
@@ -141,12 +167,64 @@ function StaffMulti({ value, onChange }) {
   );
 }
 
+// The flexible search (21 Nov 2026): every customer, found even when what is typed is a little
+// off; each result says whether it matches exactly or is close. A file the searcher cannot open
+// shows the name, the number and who the customer is with, and asks for access from the file.
+export function SmartSearch() {
+  const { t } = useI18n();
+  const navigate = useNavigate();
+  const [q, setQ] = useState('');
+  const [state, setState] = useState({ loading: false, items: null });
+  useEffect(() => {
+    const text = q.trim();
+    if (text.length < 2) { setState({ loading: false, items: null }); return undefined; }
+    let live = true;
+    setState((s) => ({ ...s, loading: true }));
+    const timer = setTimeout(() => {
+      api('/api/v2/customers/search?' + new URLSearchParams({ q: text })).then((r) => live && setState({ loading: false, items: r.items })).catch(() => live && setState({ loading: false, items: [] }));
+    }, 300);
+    return () => { live = false; clearTimeout(timer); };
+  }, [q]);
+  const on = { customerNo: t('ss_onNumber'), phone: t('ss_onPhone'), name: t('ss_onName'), email: t('ss_onEmail'), identity: t('ss_onIdentity') };
+  return (
+    <section className="card smart-search">
+      <label className="smart-search__box">
+        <span className="smart-search__icon" aria-hidden="true">⌕</span>
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('ss_placeholder')} autoComplete="off" />
+        {state.loading && <small className="muted">…</small>}
+      </label>
+      <p className="muted"><small>{t('ss_hint')}</small></p>
+      {state.items && (!state.items.length ? <p className="muted">{t('noResults')}</p> : (
+        <div className="table-wrap">
+          <table className="table">
+            <thead><tr><th>{t('customerNo')}</th><th>{t('name')}</th><th>{t('phone')} / {t('email')}</th><th>{t('owner')}</th><th>{t('ss_match')}</th><th /></tr></thead>
+            <tbody>
+              {state.items.map((c) => (
+                <tr key={c.id} className="clickable" onClick={() => navigate('/customers/' + c.id)}>
+                  <td dir="ltr" className="nowrap">{c.customerNo}</td>
+                  <td><strong>{c.name}</strong>{c.nameEn ? <><br /><small className="muted" dir="ltr">{c.nameEn}</small></> : null}</td>
+                  <td>{c.contact ? <span dir="ltr">{[c.contact.phone, c.contact.email].filter(Boolean).join(' · ') || '—'}</span> : <small className="muted">{t('ss_hidden')}</small>}</td>
+                  <td>{c.owner ? c.owner.name : t('unassigned')}{c.team?.name ? <><br /><small className="muted">{c.team.name}</small></> : null}</td>
+                  <td><span className={'pill ' + (c.match === 'exact' ? 'pill--ok' : 'pill--gold')}>{c.match === 'exact' ? t('ss_exact') : t('ss_close')}</span> <small className="muted">{on[c.matchedOn] || ''}</small></td>
+                  <td>{c.access === 'basic' ? <span className="btn btn--small btn--ghost">{t('requestAccess')}</span> : <span className="btn btn--small btn--ghost">{t('open_file')}</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 export default function Customers() {
   const { t, en, fmtDay } = useI18n();
-  const { can } = useAuth();
+  const { can, me } = useAuth();
+  const searchesAll = ['super_admin', 'assistant', 'team_manager', 'team_leader', 'customer_service'].includes(me?.user?.role);
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState(params.get('q') || '');
+  useTyped(q, (v) => { if (v !== (params.get('q') || '')) setParam('q', v); });
   const [creating, setCreating] = useState(false);
   const [selected, setSelected] = useState([]);
   const page = parseInt(params.get('page') || '1', 10);
@@ -170,9 +248,14 @@ export default function Customers() {
     <>
       <div className="page-head">
         <h1 className="page-title">{t('customers')}</h1>
-        {can('customers.create') && <button type="button" className="btn btn--primary" onClick={() => setCreating(true)}>+ {t('newCustomer')}</button>}
+        <div className="row">
+          <CustomersView on="list" />
+          {can('customers.manage', 'all') && <Link className="btn btn--ghost" to="/duplicates">{t('duplicates')}</Link>}
+          {can('customers.create') && <button type="button" className="btn btn--primary" onClick={() => setCreating(true)}>+ {t('newCustomer')}</button>}
+        </div>
       </div>
       <ProfileRequestsBanner />
+      {searchesAll && <SmartSearch />}
 
       <form className="card filters" onSubmit={(e) => { e.preventDefault(); setParam('q', q.trim()); }}>
         <Field label={t('search')}><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('searchHint')} /></Field>
@@ -188,6 +271,7 @@ export default function Customers() {
         <button className="btn btn--primary">{t('apply')}</button>
       </form>
 
+      {params.get('ad') && <div className="ready-lists"><span className="chip chip--on">{t('cu_fromAd')}</span><button type="button" className="link" onClick={() => setParam('ad', '')}>{t('cu_clear')}</button></div>}
       <ReadyLists value={params.get('list') || ''} onChange={(v) => setParam('list', v)} />
       {canAssign && selected.length > 0 && <AssignBar ids={selected} onDone={() => { setSelected([]); state.reload(); }} />}
       {selected.length > 0 && <div className="card assign-bar"><strong>{selected.length} {t('selected')}</strong><BulkActions ids={selected} onDone={() => { setSelected([]); state.reload(); }} /></div>}
@@ -196,7 +280,7 @@ export default function Customers() {
         <Loading state={state}>
           {(d) => { const showAccounts = d.items.some((c) => c.account !== undefined); return (!d.items.length ? <p className="muted">{t('noResults')}</p> : (
             <>
-              <div className="table-wrap">
+              <div className="table-wrap table-wrap--cards cu-cards">
                 <table className="table table--hover">
                   <thead>
                     <tr>
@@ -207,16 +291,16 @@ export default function Customers() {
                   <tbody>
                     {d.items.map((c) => (
                       <tr key={c.id} onClick={() => navigate(`/customers/${c.id}`)}>
-                        {canSelect && <td onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={c.customerNo} checked={selected.includes(c.id)} onChange={() => toggle(c.id)} /></td>}
-                        <td dir="ltr" className="nowrap">{c.customerNo}</td>
-                        <td><strong>{c.nameAr || c.name}</strong>{c.tags && c.tags.length > 0 && <div className="tags">{c.tags.map((x) => <span key={x} className="tag">{x}</span>)}</div>}</td>
-                        <td dir="ltr" className="nowrap">{c.contact ? c.contact.phone : '—'}</td>
-                        <td><Pill value={c.status}>{en('status', c.status)}</Pill></td>
-                        <td>{c.owner ? c.owner.name : <span className="muted">{t('unassigned')}</span>}</td>
-                        <td>{en('source', c.source)}</td>
-                        <td className="nowrap">{fmtDay(c.registeredAt)}</td>
-                        <td className="nowrap">{c.nextFollowUpAt ? fmtDay(c.nextFollowUpAt) : '—'}</td>
-                        {showAccounts && <td className="nowrap">{!c.account ? <span className="muted">{t('ca_none_short')}</span> : <Pill tone={{ verified: 'ok', temporary: 'warn', unverified: 'muted', disabled: 'muted' }[c.account.state]}>{t({ verified: 'ca_verified', temporary: 'ca_temporary', unverified: 'ca_notVerified', disabled: 'inactive' }[c.account.state])}</Pill>}</td>}
+                        {canSelect && <td className="cell-pick" onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={c.customerNo} checked={selected.includes(c.id)} onChange={() => toggle(c.id)} /></td>}
+                        <td data-label={t('customerNo')} className="nowrap"><bdi dir="ltr">{c.customerNo}</bdi></td>
+                        <td className="cell-name"><strong>{c.nameAr || c.name}</strong>{c.tags && c.tags.length > 0 && <div className="tags">{c.tags.map((x) => <span key={x} className="tag">{x}</span>)}</div>}</td>
+                        <td data-label={t('phone')} className="nowrap"><bdi dir="ltr">{c.contact ? c.contact.phone : '—'}</bdi></td>
+                        <td className="cell-status"><Pill value={c.status}>{en('status', c.status)}</Pill></td>
+                        <td data-label={t('owner')}>{c.owner ? c.owner.name : <span className="muted">{t('unassigned')}</span>}</td>
+                        <td data-label={t('source')} className="cell-extra">{en('source', c.source)}</td>
+                        <td data-label={t('registeredAt')} className="nowrap">{fmtDay(c.registeredAt)}</td>
+                        <td data-label={t('nextFollowUp')} className={`nowrap${c.nextFollowUpAt ? '' : ' cell-extra'}`}>{c.nextFollowUpAt ? fmtDay(c.nextFollowUpAt) : '—'}</td>
+                        {showAccounts && <td data-label={t('ca_col')} className="nowrap cell-extra">{!c.account ? <span className="muted">{t('ca_none_short')}</span> : <Pill tone={{ verified: 'ok', temporary: 'warn', unverified: 'muted', disabled: 'muted' }[c.account.state]}>{t({ verified: 'ca_verified', temporary: 'ca_temporary', unverified: 'ca_notVerified', disabled: 'inactive' }[c.account.state])}</Pill>}</td>}
                       </tr>
                     ))}
                   </tbody>

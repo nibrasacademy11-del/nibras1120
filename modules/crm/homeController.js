@@ -7,7 +7,7 @@ const Employee = require('../../models/Employee');
 const audit = require('../../lib/audit');
 const P = require('../../lib/permissions');
 const { HttpError } = require('../../lib/http');
-const { notify, SETTING_DEFAULTS, getSetting } = require('./service');
+const { notify, SETTING_DEFAULTS, getSetting, quietFor, WAITING } = require('./service');
 
 // Dashboard numbers, notifications, the reminder job and CRM settings
 
@@ -46,7 +46,7 @@ exports.dashboard = async (req, res) => {
             })()
         ]);
         out.mine = { customers: mine, tasksOverdue: overdue, tasksToday: today, accessPending: pendingAccess };
-        const stale = await Customer.countDocuments({ owner: me.id, archived: false, status: { $in: ['lead', 'interested'] }, $or: [{ lastContactAt: null }, { lastContactAt: { $lt: new Date(Date.now() - 7 * 864e5) } }] });
+        const stale = await Customer.countDocuments({ owner: me.id, archived: false, status: { $in: ['lead', 'interested'] }, ...quietFor(7) });
         out.mine.noContact7Days = stale;
     }
 
@@ -67,7 +67,11 @@ exports.dashboard = async (req, res) => {
         out.team = { customers: counts, members, byOwner };
     }
 
-    if (custScope === 'all') {
+    // The general manager does everything the owner does but does not see the academy's totals and
+    // charts on the home page (12 Dec 2026): only what waits for a decision
+    if (P.normalizeRole(me.role) === 'assistant') {
+        out.attention = await require('../reports/insightsController').attention();
+    } else if (custScope === 'all') {
         const [counts, newThisMonth, unassigned, bySource, byCountry] = await Promise.all([
             statusCounts({}),
             Customer.countDocuments({ registeredAt: { $gte: startOfMonth() }, status: { $ne: 'merged' } }),

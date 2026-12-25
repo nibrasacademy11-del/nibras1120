@@ -8,7 +8,7 @@
     // Pages whose wine header can carry an image, in the order the admin lists them
     const heroPages = [
         { key: 'about', ar: 'عن نبراس', en: 'About' },
-        { key: 'programs', ar: 'البرامج والخدمات', en: 'Programs & Services' },
+        { key: 'programs', ar: 'البرامج', en: 'Programs' },
         { key: 'pro_courses', ar: 'الدورات التدريبية', en: 'Training Courses' },
         { key: 'diploma', ar: 'الدبلومات المهنية', en: 'Professional Diplomas' },
         { key: 'masters', ar: 'الماجستير المهني', en: 'Professional Masters' },
@@ -17,7 +17,7 @@
         { key: 'corporate', ar: 'حلول الشركات', en: 'Corporate Solutions' },
         { key: 'contact', ar: 'تواصل معنا', en: 'Contact' },
         { key: 'verify', ar: 'التحقق من الشهادات', en: 'Verify Certificate' },
-        { key: 'checkout', ar: 'طلب التسجيل', en: 'Enrollment Request' },
+        { key: 'checkout', ar: 'إتمام الدفع', en: 'Payment' },
         { key: 'privacy', ar: 'سياسة الخصوصية', en: 'Privacy Policy' },
         { key: 'terms', ar: 'الشروط والأحكام', en: 'Terms & Conditions' },
         { key: 'refund', ar: 'سياسة الاسترداد', en: 'Refund Policy' },
@@ -26,6 +26,15 @@
 
     // Each track links to its catalog page
     const trackPages = { course: 'pro_courses.html', diploma: 'diploma.html', master: 'masters.html', phd: 'phd.html' };
+
+    // The programs page before a track is chosen. A track's heading is its card below.
+    const allPrograms = {
+        crumbAr: 'البرامج', crumbEn: 'Programs',
+        titleAr: 'البرامج المهنية', titleEn: 'Professional Programs',
+        taglineAr: 'من تطوير مهارة... إلى بناء مسار مهني متقدم', taglineEn: 'From building a skill... to an advanced career path',
+        descAr: 'دورات ودبلومات وماجستير ودكتوراه مهنية، تُقدَّم عن بُعد بمحاضرات مباشرة ومسجلة. اختر النوع أو التخصص، أو ابحث بالاسم.',
+        descEn: 'Professional courses, diplomas, master\'s and doctorates, delivered online with live and recorded lectures. Choose a type or a specialty, or search by name.'
+    };
 
     const pathways = [
         {
@@ -97,20 +106,10 @@
         }
     ];
 
-    // "Our services" cards on the programs page. A point written "Label: text" shows its label in bold.
+    // The two services on the corporate page. A point written "Label: text" shows its label in bold.
     const serviceCards = [
         {
-            key: 'individuals', icon: 'fa-user-check', image: '', href: '#pathways',
-            titleAr: 'للأفراد والمهنيين', titleEn: 'For Individuals & Professionals',
-            subtitleAr: 'طوّر مهاراتك... وابنِ مسارك المهني', subtitleEn: 'Build your skills... and your career path',
-            textAr: 'نوفر للأفراد والمهنيين برامج وخدمات متكاملة تساعدهم على تطوير المعرفة، وبناء المهارات، واختيار المسار الأقرب لأهدافهم.',
-            textEn: 'Integrated programs and services that help individuals and professionals grow their knowledge, build skills and choose the path closest to their goals.',
-            pointsAr: ['دورات وبرامج في تخصصات متنوعة', 'محتوى يجمع بين المعرفة والتطبيق', 'خيارات تعلم تراعي التزاماتك اليومية', 'متابعة وتقييم خلال الرحلة التدريبية'],
-            pointsEn: ['Courses and programs across many specialties', 'Content that combines knowledge and practice', 'Learning options that fit your daily commitments', 'Follow-up and assessment throughout your journey'],
-            linkAr: 'استكشف برامج الأفراد', linkEn: 'Explore programs'
-        },
-        {
-            key: 'companies', icon: 'fa-building', image: '', href: 'corporate.html',
+            key: 'companies', icon: 'fa-building', image: '', href: 'contact.html?type=corporate#contactFormSection',
             titleAr: 'للشركات والمؤسسات', titleEn: 'For Companies & Institutions',
             subtitleAr: 'التدريب الذي يبدأ من احتياج المؤسسة', subtitleEn: "Training that starts from the organization's needs",
             textAr: 'نعمل مع الشركات والمؤسسات على تطوير حلول تدريبية مخصصة ترتبط بأهدافها وتواكب التحول في بيئات العمل:',
@@ -120,7 +119,7 @@
             linkAr: 'اطلب حلاً تدريبياً لمؤسستك', linkEn: 'Request a training solution'
         },
         {
-            key: 'centers', icon: 'fa-book-open', image: '', href: 'corporate.html#request',
+            key: 'centers', icon: 'fa-book-open', image: '', href: 'contact.html?type=centers#contactFormSection',
             titleAr: 'لمراكز التدريب والمعاهد', titleEn: 'For Training Centers & Institutes',
             subtitleAr: 'محتوى تدريبي احترافي يدعم برامجك', subtitleEn: 'Professional training content for your programs',
             textAr: 'نقدم حلولاً لتطوير وإعداد الحقائب التدريبية والمحتوى المتخصص لمراكز التدريب والجهات التعليمية:',
@@ -180,5 +179,5 @@
         ctaAr: 'مش متأكد؟ كلّمنا ونساعدك تختار', ctaEn: 'Not sure? Talk to us and we will help you choose'
     };
 
-    return { heroPages, trackPages, pathways, stats, guideCards, serviceCards, platforms, links, masterCompare, limits: { stats: 8, testimonials: 30, links: 15, compareRows: 12 } };
+    return { heroPages, trackPages, allPrograms, pathways, stats, guideCards, serviceCards, platforms, links, masterCompare, limits: { stats: 8, testimonials: 30, links: 15, compareRows: 12 } };
 });

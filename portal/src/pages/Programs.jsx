@@ -3,15 +3,20 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useI18n } from '../i18n.jsx';
-import { ErrorBox, Field, Loading, Modal, Pager, Pill, useAction, useLoad } from '../components/ui.jsx';
+import { light } from '../media.js';
+import { ErrorBox, Field, Loading, Modal, Pager, Pill, useAction, useLoad, useTyped } from '../components/ui.jsx';
 import { ProgramForm } from './Website.jsx';
 import { LectureForm } from './Groups.jsx';
+import { LectureRatings, QuizEditor, starsText } from './ModuleFeedback.jsx';
 
 // The lectures of one module, on the program page: everyone enrolled sees them at once. The owner
 // presses "the module is finished": whoever entered all its lectures gets the module's certificate.
-function ModuleLectures({ programId, module: m, lectures, enrolled, canEdit, zoomConnected, onChanged }) {
+function ModuleLectures({ programId, module: m, lectures, enrolled, canEdit, zoomConnected, onChanged, ratings = {} }) {
   const { t, fmtDate } = useI18n();
   const [form, setForm] = useState(null);
+  const [quiz, setQuiz] = useState(false);
+  const [rated, setRated] = useState(null);
+  const quizCount = m?.quiz?.questions?.length || 0;
   const [confirm, setConfirm] = useState(false);
   const [msg, setMsg] = useState('');
   const { busy, error, run } = useAction();
@@ -29,6 +34,7 @@ function ModuleLectures({ programId, module: m, lectures, enrolled, canEdit, zoo
         <strong>{t('pg_lectures')} ({mine.length})</strong>
         {m?.finishedAt && <Pill tone="ok">{t('pg_finished')}</Pill>}
         <span className="grow" />
+        {m && (canEdit || quizCount > 0) && <button type="button" className="btn btn--small btn--ghost" onClick={() => setQuiz(true)}>📝 {t('qz_title')}{quizCount ? ` (${t('qz_count').replace('{n}', quizCount)})` : ''}</button>}
         {canEdit && <button type="button" className="btn btn--small" onClick={() => setForm({})}>+ {t('pg_addLecture')}</button>}
         {canEdit && m && !m.finishedAt && mine.length > 0 && <button type="button" className="btn btn--small btn--primary" onClick={() => setConfirm(true)}>{t('pg_finish')}</button>}
         {canEdit && m?.finishedAt && <button type="button" className="btn btn--small btn--ghost" disabled={busy} onClick={reopen}>{t('pg_reopen')}</button>}
@@ -40,6 +46,7 @@ function ModuleLectures({ programId, module: m, lectures, enrolled, canEdit, zoo
               <span className="grow"><strong>{l.titleAr}</strong><br /><small className="muted">{fmtDate(l.startsAt)} · {l.durationMin} {t('minutesShort')}{l.recordings?.length ? ` · ${t('pg_hasRecording')}` : ''}</small></span>
               {l.zoom?.joinUrl || l.zoom?.managed ? <Pill tone="ok">{t('pg_hasLink')}</Pill> : <Pill tone="warn">{t('pg_noLink')}</Pill>}
               <small className="muted nowrap">{t('pg_entered')} {l.entered || 0} / {enrolled}</small>
+              {ratings[l._id] && <button type="button" className="btn btn--small btn--ghost nowrap" title={t('lr_open')} onClick={() => setRated(l)}><span className="stars-inline">{starsText(ratings[l._id].average)}</span> {ratings[l._id].percent}% ({ratings[l._id].count})</button>}
               {canEdit && l.status !== 'cancelled' && <button type="button" className="btn btn--small btn--ghost" onClick={() => setForm({ item: l })}>{t('edit')}</button>}
             </li>
           ))}
@@ -48,6 +55,8 @@ function ModuleLectures({ programId, module: m, lectures, enrolled, canEdit, zoo
       {msg && <div className="alert alert--ok">{msg}</div>}
       <ErrorBox error={error} />
       {form && <LectureForm postUrl={`/api/v2/programs/${programId}/lectures`} lecture={form.item} modules={m ? [m] : []} zoomConnected={zoomConnected} onClose={() => setForm(null)} onSaved={() => { setForm(null); onChanged(); }} />}
+      {quiz && m && <QuizEditor module={m} canEdit={canEdit} onClose={() => setQuiz(false)} onSaved={onChanged} />}
+      {rated && <LectureRatings lecture={rated} onClose={() => setRated(null)} />}
       {confirm && (
         <Modal title={`${t('pg_finish')}: ${m?.titleAr || ''}`} onClose={() => setConfirm(false)}>
           <div className="stack">
@@ -65,6 +74,7 @@ export default function Programs() {
   const navigate = useNavigate();
   const [q, setQ] = useState('');
   const [query, setQuery] = useState({ q: '', type: '', page: 1 });
+  useTyped(q, (v) => setQuery((x) => ({ ...x, q: v, page: 1 })));
   const params = new URLSearchParams({ page: String(query.page), limit: '100' });
   if (query.q) params.set('q', query.q);
   if (query.type) params.set('type', query.type);
@@ -141,7 +151,7 @@ function ModuleForm({ programId, mod, onClose, onSaved }) {
       <form className="form-grid" onSubmit={submit}>
         <Field label={`${t('nameAr')} *`}><input required value={f.titleAr} onChange={set('titleAr')} /></Field>
         <Field label={t('nameEn')}><input dir="ltr" value={f.titleEn} onChange={set('titleEn')} /></Field>
-        <Field label={t('codeLabel')}><input dir="ltr" value={f.code} onChange={set('codeLabel')} /></Field>
+        <Field label={t('codeLabel')}><input dir="ltr" value={f.code} onChange={set('code')} /></Field>
         <Field label={t('hoursLabel')}><input type="number" min={0} value={f.hours} onChange={set('hours')} /></Field>
         <Field label={t('description')} wide><textarea rows={3} value={f.descriptionAr} onChange={set('descriptionAr')} /></Field>
         <Field label={`${t('description')} (EN)`} wide><textarea dir="ltr" rows={2} value={f.descriptionEn} onChange={set('descriptionEn')} /></Field>
@@ -179,12 +189,13 @@ function CohortForm({ programId, cohort, modules = [], onClose, onSaved }) {
         <Field label={t('nameEn')}><input dir="ltr" value={f.nameEn} onChange={set('nameEn')} /></Field>
         <Field label={t('startDate')}><input type="date" value={f.startDate} onChange={set('startDate')} /></Field>
         <Field label={t('endDate')}><input type="date" value={f.endDate} onChange={set('endDate')} /></Field>
-        <Field label={t('schedule')}><input value={f.schedule} onChange={set('schedule')} /></Field>
+        <Field label={t('schedule')} hint={t('pg_scheduleHint')}><input value={f.schedule} onChange={set('schedule')} placeholder={t('pg_schedulePh')} /></Field>
         <Field label={t('instructor')}><input value={f.instructor} onChange={set('instructor')} /></Field>
         <Field label={t('delivery')}><select value={f.delivery} onChange={set('delivery')}>{['online', 'onsite', 'hybrid'].map((x) => <option key={x} value={x}>{t(x)}</option>)}</select></Field>
         <Field label={t('capacity')} hint={t('capacityHint')}><input type="number" min={0} value={f.capacity} onChange={set('capacity')} /></Field>
         <Field label={t('status')}><select value={f.status} onChange={set('status')}>{['planned', 'open', 'running', 'finished', 'cancelled'].map((x) => <option key={x} value={x}>{t(`coSt_${x}`)}</option>)}</select></Field>
-        <Field label={t('note')} wide><input value={f.notes} onChange={set('notes')} /></Field>
+        <Field label={t('note')} hint={t('pg_noteHint')} wide><input value={f.notes} onChange={set('notes')} /></Field>
+        <p className="muted field--wide"><small>{t('pg_groupOnSite')}</small></p>
         {modules.length > 0 && (
           <fieldset className="field--wide checks">
             <legend>{t('grpModules')} <small className="muted">{t('grpModulesHint')}</small></legend>
@@ -207,6 +218,8 @@ export function ProgramDetail() {
   const specialties = useLoad(can('website.manage', 'all') ? '/api/v2/website/specialties' : null);
   const lectures = useLoad(`/api/v2/programs/${id}/lectures`, [id]);
   const zoomStatus = useLoad(can('programs.update', 'all') ? '/api/v2/zoom/status' : null);
+  const ratingsState = useLoad(can('programs.update', 'all') ? `/api/v2/programs/${id}/ratings` : null, [id]);
+  const ratings = Object.fromEntries((ratingsState.data?.items || []).map((r) => [r.lecture._id, r]));
   const [dialog, setDialog] = useState(null);
   const [rule, setRule] = useState(null);
   const canEdit = can('programs.update', 'all');
@@ -239,9 +252,9 @@ export function ProgramDetail() {
                 {can('website.manage', 'all') && <button type="button" className="btn btn--small" onClick={() => setDialog({ kind: 'site' })}>{t('edit')}</button>}
               </div>
               <div className="program-site__row">
-                {p.image ? <img src={p.image} alt="" className="program-site__img" loading="lazy" /> : <div className="program-site__img program-site__img--empty" aria-hidden="true">▤</div>}
+                {p.image ? <img src={light(p.image, 480)} alt="" className="program-site__img" loading="lazy" /> : <div className="program-site__img program-site__img--empty" aria-hidden="true">▤</div>}
                 <div className="program-site__info">
-                  <div><strong>{t('wsPrice')}:</strong> <span dir="ltr">{p.price} {p.currency}</span>{p.discountPercent ? ` (−${p.discountPercent}%)` : ''}</div>
+                  <div><strong>{t('wsPrice')}:</strong> <span dir="ltr">{p.price} {p.currency}{p.pdfPrice ? ` · PDF ${p.pdfPrice} ${p.currency}` : ''}</span>{p.discountPercent ? ` (−${p.discountPercent}%)` : ''}</div>
                   <div><strong>{t('status')}:</strong> {t(`wsStatus_${p.status}`)}{p.featured ? ` · ${t('wsFeatured')}` : ''}</div>
                   {p.descriptionAr && <p className="muted program-site__desc">{p.descriptionAr}</p>}
                   <a href={`/pages/ar/program-detail.html?slug=${encodeURIComponent(p.slug || p._id)}`} target="_blank" rel="noopener noreferrer">{t('pg_viewOnSite')} ↗</a>
@@ -260,7 +273,7 @@ export function ProgramDetail() {
               {!active.length || (active.length === 1 && active[0].auto) ? (
                 <>
                   <p className="muted">{t('pg_noModulesHint')}</p>
-                  <ModuleLectures programId={id} module={active[0] || null} lectures={lectures.data?.items || []} enrolled={lectures.data?.enrolled || 0} canEdit={canEdit} zoomConnected={!!zoomStatus.data?.configured} onChanged={() => { lectures.reload(); state.reload(); }} />
+                  <ModuleLectures programId={id} module={active[0] || null} lectures={lectures.data?.items || []} enrolled={lectures.data?.enrolled || 0} canEdit={canEdit} zoomConnected={!!zoomStatus.data?.configured} ratings={ratings} onChanged={() => { lectures.reload(); state.reload(); }} />
                 </>
               ) : (
                 <ol className="module-list">
@@ -283,7 +296,7 @@ export function ProgramDetail() {
                           </div>
                         )}
                       </div>
-                      <ModuleLectures programId={id} module={m} lectures={lectures.data?.items || []} enrolled={lectures.data?.enrolled || 0} canEdit={canEdit} zoomConnected={!!zoomStatus.data?.configured} onChanged={() => { lectures.reload(); state.reload(); }} />
+                      <ModuleLectures programId={id} module={m} lectures={lectures.data?.items || []} enrolled={lectures.data?.enrolled || 0} canEdit={canEdit} zoomConnected={!!zoomStatus.data?.configured} ratings={ratings} onChanged={() => { lectures.reload(); state.reload(); }} />
                     </li>
                   ))}
                 </ol>

@@ -13,6 +13,8 @@ const siteSettingsSchema = new mongoose.Schema({
     // the links in the footer ({ platform, url, label }) and the professional/academic master's table
     links: editable,
     masterCompare: { type: mongoose.Schema.Types.Mixed, default: undefined },
+    // the starter articles already added once (lib/starterArticles.js), so a deleted one stays deleted
+    starterArticles: { type: [String], default: undefined },
 
     academyNameAr: { type: String, default: 'أكاديمية نبراس للتدريب والتأهيل المهني' },
     academyNameEn: { type: String, default: 'Nibras Academy for Training & Professional Qualification' },
@@ -21,8 +23,8 @@ const siteSettingsSchema = new mongoose.Schema({
     phone: { type: String, default: '01112220796' },
     email: { type: String, default: 'info@nibras-ac.com' },
     whatsapp: { type: String, default: '201112220796' },
-    addressAr: { type: String, default: 'الشيخ زايد، القاهرة، مصر' },
-    addressEn: { type: String, default: 'Sheikh Zayed, Cairo, Egypt' },
+    addressAr: { type: String, default: 'الشيخ زايد، الجيزة، مصر' },
+    addressEn: { type: String, default: 'Sheikh Zayed, Giza, Egypt' },
     mapUrl: { type: String, default: 'https://maps.google.com/?q=Sheikh+Zayed+City+Giza' },
     socialLinks: {
         facebook: { type: String, default: 'https://www.facebook.com/nibars8883' },

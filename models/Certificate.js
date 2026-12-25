@@ -25,6 +25,8 @@ const certificateSchema = new mongoose.Schema({
     kind: { type: String, enum: ['legacy', 'module', 'program', 'manual'], default: 'legacy', index: true },
     // course, master, phd, diploma or degree: which of the academy's designed sheets it is printed on
     docType: { type: String, default: '' },
+    // the bundle it was issued in, by hand with others (CB-00001), to open and download them again
+    batchNo: { type: String, default: '', index: true },
     customer: { type: ObjectId, ref: 'Customer', default: null, index: true },
     enrollment: { type: ObjectId, ref: 'Enrollment', default: null, index: true },
     module: { type: ObjectId, ref: 'ProgramModule', default: null },
@@ -54,6 +56,8 @@ const certificateSchema = new mongoose.Schema({
         emailCount: { type: Number, default: 0 },
         viewedAt: { type: Date, default: null },          // the customer first opened it in the portal
         paper: {
+            // false: the customer chose the certificate as a PDF only, so no paper copy waits for them
+            needed: { type: Boolean, default: true },
             status: { type: String, enum: ['none', 'printed', 'ready', 'shipped', 'delivered'], default: 'none', index: true },
             method: { type: String, enum: ['', 'pickup', 'shipping'], default: '' },
             printedAt: { type: Date, default: null },
@@ -68,7 +72,9 @@ const certificateSchema = new mongoose.Schema({
         log: [{ _id: false, step: String, note: String, by: { type: ObjectId, ref: 'User' }, byName: String, at: Date }]
     },
     // Issued although the customer still owed money (an explicit, recorded decision)
-    paymentWaiver: { type: String, default: '' }
+    paymentWaiver: { type: String, default: '' },
+    // corrections by the owner or the assistant after issuing (5 Dec 2026): what changed, by whom
+    edits: [{ _id: false, at: Date, by: { type: ObjectId, ref: 'User' }, byName: String, reason: String, changes: mongoose.Schema.Types.Mixed }]
 }, {
     timestamps: true,
     toJSON: { virtuals: true },
@@ -81,17 +87,21 @@ certificateSchema.index(
     { unique: true, partialFilterExpression: { status: { $in: ['Valid', 'Suspended'] }, kind: { $in: ['module', 'program'] } } }
 );
 
-// Certificates are never deleted. Issued certificates keep their content; only the status moves.
+// Certificates are not deleted by accident: only the owner's explicit delete (5 Dec 2026), which
+// passes { allowDelete: true } and is written to the audit log with a copy of the certificate.
 for (const op of ['deleteOne', 'deleteMany', 'findOneAndDelete', 'findOneAndRemove']) {
     certificateSchema.pre(op, function () {
+        const opts = typeof this.getOptions === 'function' ? this.getOptions() : {};
+        if (op === 'deleteOne' && opts && opts.allowDelete === true) return;
         throw new Error('Certificates cannot be deleted; cancel them instead.');
     });
 }
-const ISSUED_MUTABLE = new Set(['status', 'statusReason', 'statusHistory', 'replacedBy', 'userId', 'updatedAt', 'pdf_data', 'pdf_url', 'pdf_mimetype', 'delivery']);
+const ISSUED_MUTABLE = new Set(['status', 'statusReason', 'statusHistory', 'replacedBy', 'userId', 'updatedAt', 'pdf_data', 'pdf_url', 'pdf_mimetype', 'delivery', 'edits']);
 // a hand-written certificate may also be linked to a customer later (or unlinked)
 const LINK_FIELDS = new Set(['customer', 'owner', 'team']);
 certificateSchema.pre('save', function () {
-    if (this.isNew || this.kind === 'legacy') return;
+    // the owner's correction (certificateController.update) may change the content
+    if (this.isNew || this.kind === 'legacy' || this.$locals.correcting) return;
     const bad = this.modifiedPaths().map((p) => p.split('.')[0]).filter((p) => !ISSUED_MUTABLE.has(p) && !(this.kind === 'manual' && LINK_FIELDS.has(p)));
     if (bad.length) throw new Error(`An issued certificate cannot be edited (${[...new Set(bad)].join(', ')}); reissue it instead.`);
 });

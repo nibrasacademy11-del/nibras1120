@@ -3,7 +3,9 @@ const Enrollment = require('../../models/Enrollment');
 const Course = require('../../models/Course');
 const ProgramModule = require('../../models/ProgramModule');
 const Cohort = require('../../models/Cohort');
+const Certificate = require('../../models/Certificate');
 const Customer = require('../../models/Customer');
+const Inquiry = require('../../models/Inquiry');
 const Team = require('../../models/Team');
 const User = require('../../models/User');
 const audit = require('../../lib/audit');
@@ -12,17 +14,20 @@ const workflow = require('../../lib/moduleWorkflow');
 const { teamOf } = require('../../lib/teams');
 const { nextNumber } = require('../../lib/sequence');
 const { customerAccess } = require('../../lib/customerAccess');
-const { HttpError, assertVersion, paging } = require('../../lib/http');
+const { HttpError, assertVersion, paging, parseDate } = require('../../lib/http');
 const { addEvent, notify, getSetting } = require('../crm/service');
 const groups = require('./groups');
 const progress = require('./progress');
 const CohortMember = require('../../models/CohortMember');
+const remaining = require('../finance/remaining');
+const F = require('../../models/finance');
 
 // Enrollments: a customer in a program, with each module progressing on its own
 
 const oid = (v) => (v && mongoose.Types.ObjectId.isValid(v) ? new mongoose.Types.ObjectId(String(v)) : null);
 const str = (v, max = 500) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const FIELDS = { owner: 'owner', team: 'team' };
+const ENDED = ['withdrawn', 'cancelled'];
 const POP = [
     { path: 'customer', select: 'customerNo nameAr nameEn owner' },
     { path: 'owner', select: 'name' },
@@ -76,6 +81,7 @@ async function view(req, enrollment) {
         permissions: ctx ? {
             canUpdate: ctx.roles.worker,
             canManage: inScope(req, 'enrollments.manage', enrollment),
+            canChangeProgram: Enrollment.OPEN_STATUSES.includes(e.status) && P.hasScope(P.scopeFor(req.user.grants, 'enrollments.update'), 'team') && ctx.roles.worker,
             needsTeamLeader: ctx.needsTeamLeader
         } : {}
     };
@@ -173,7 +179,7 @@ exports.create = async (req, res) => {
     if (String(owner) !== req.user.id && req.scope === 'own' && String(owner) !== String(customer.owner)) {
         throw new HttpError(403, 'لا يمكنك إسناد التسجيل لموظف آخر. / You cannot assign the enrollment to someone else.');
     }
-    const e = await createEnrollment(req, { customer, program, cohort, owner, enrolledAt: req.body.enrolledAt ? new Date(req.body.enrolledAt) : new Date(), notes: str(req.body.notes, 2000), waiting });
+    const e = await createEnrollment(req, { customer, program, cohort, owner, enrolledAt: req.body.enrolledAt ? new Date(req.body.enrolledAt) : new Date(), notes: str(req.body.notes, 2000), waiting, certificate: ['delivery', 'pdf'].includes(req.body.certificateDelivery) ? req.body.certificateDelivery : '' });
     res.status(201).json({ item: await view(req, await Enrollment.findById(e._id).populate(POP)) });
 };
 
@@ -189,8 +195,18 @@ async function singleModule(program) {
 
 exports._singleModule = (program) => singleModule(program);
 
+// A course with two prices: the certificate the customer chose in their last order on the website,
+// printed and delivered or as a PDF only. Programs with one price have no choice ('').
+async function certificateChoice(customerId, programId) {
+    const course = await Course.findById(programId).select('pdfPrice').lean();
+    if (!course || !(course.pdfPrice > 0)) return '';
+    const last = await Inquiry.findOne({ customer: customerId, items: { $elemMatch: { course: programId, certificate: { $in: ['delivery', 'pdf'] } } } }).sort({ createdAt: -1 }).select('items').lean();
+    const item = last && last.items.find((i) => String(i.course) === String(programId));
+    return item ? item.certificate : 'delivery';
+}
+
 // Creates an enrollment with the program's current modules; also used when a group adds members
-async function createEnrollment(req, { customer, program, cohort = null, owner = null, enrolledAt = new Date(), notes = '', waiting = false }) {
+async function createEnrollment(req, { customer, program, cohort = null, owner = null, enrolledAt = new Date(), notes = '', waiting = false, certificate = '' }) {
     const team = owner ? await teamOf(owner) : null;
     let modules = await ProgramModule.find({ program: program._id, active: true }).sort({ order: 1 }).lean();
     if (!modules.length) modules = [await singleModule(program)];
@@ -217,6 +233,7 @@ async function createEnrollment(req, { customer, program, cohort = null, owner =
             modules: modules.map(snapshot),
             modulesRequired: program.modulesRequired || 0,
             waitingSince: waiting ? new Date() : null,
+            certificateDelivery: certificate || await certificateChoice(customer._id, program._id),
             notes,
             createdBy: req.user.id
         });
@@ -251,12 +268,31 @@ exports.update = async (req, res) => {
     assertVersion(e, req.body.__v);
     const reason = str(req.body.reason, 500);
     const changes = {};
+    let ending = false;
+    let drop = null;
 
     if (req.body.status !== undefined && req.body.status !== e.status) {
         if (!Enrollment.ENROLLMENT_STATUSES.includes(req.body.status)) throw new HttpError(400, 'Invalid status.');
         if (STATUS_NEEDS_REASON.includes(req.body.status) && !reason) throw new HttpError(400, 'السبب مطلوب. / A reason is required.', 'REASON_REQUIRED');
         if (req.body.status === 'completed' && P.scopeFor(req.user.grants, 'enrollments.approve') !== 'all') throw new HttpError(403, 'Forbidden.');
         if (req.body.status === 'cancelled' && !inScope(req, 'enrollments.manage', e)) throw new HttpError(403, 'Forbidden.');
+        // Withdrawn or cancelled: the group place is freed, and whoever does it says what happens to
+        // the money still owed on the program
+        ending = ENDED.includes(req.body.status) && !ENDED.includes(e.status);
+        if (ending) {
+            const owed = await remaining.remainingOn(e._id);
+            if (owed.length) {
+                if (!['keep', 'drop'].includes(req.body.remaining)) {
+                    const t = remaining.text(owed);
+                    throw new HttpError(409, `لسه على العميل ${t} من البرنامج ده. اختار: يفضل عليه ولا يتشال؟ / The customer still owes ${t} on this program. Choose whether it stays owed or is dropped.`, 'REMAINING_CHOICE');
+                }
+                if (req.body.remaining === 'drop') {
+                    if (P.scopeFor(req.user.grants, 'payments.approve') !== 'all') throw new HttpError(403, 'شيل المتبقي لرئيس مجلس الإدارة والمدير التنفيذي. اختار «يفضل عليه» واطلبه منهم. / Only the chairman and the CEO drop money owed. Keep it and ask them.', 'FORBIDDEN');
+                    await remaining.assertCanDrop(owed);
+                    drop = owed;
+                }
+            }
+        }
         changes.status = { from: e.status, to: req.body.status };
         e.status = req.body.status;
         e.statusReason = reason;
@@ -280,6 +316,21 @@ exports.update = async (req, res) => {
         e.cohort = cohort ? cohort._id : null;
     }
     if (req.body.notes !== undefined) e.notes = str(req.body.notes, 2000);
+    // The customer changed their mind about the printed certificate: the ones already issued follow
+    if (['delivery', 'pdf'].includes(req.body.certificateDelivery) && req.body.certificateDelivery !== e.certificateDelivery) {
+        changes.certificateDelivery = { from: e.certificateDelivery || 'delivery', to: req.body.certificateDelivery };
+        e.certificateDelivery = req.body.certificateDelivery;
+        await Certificate.updateMany({ enrollment: e._id, status: { $in: ['Valid', 'Suspended'] } }, { $set: { 'delivery.paper.needed': e.certificateDelivery !== 'pdf' } });
+    }
+    if (req.body.enrolledAt !== undefined) {
+        const at = parseDate(req.body.enrolledAt);
+        if (!P.isManagement(req.user.role)) throw new HttpError(403, 'تاريخ التسجيل يعدّله رئيس مجلس الإدارة أو المدير التنفيذي. / Only the chairman and the CEO change the enrollment date.');
+        if (!at || at > new Date()) throw new HttpError(400, 'تاريخ التسجيل غير صالح. / Invalid enrollment date.');
+        if (+at !== +e.enrolledAt) {
+            changes.enrolledAt = { from: e.enrolledAt, to: at };
+            e.enrolledAt = at;
+        }
+    }
 
     // Moving the enrollment to another employee follows the same rules as a customer transfer
     if (req.body.owner !== undefined && String(req.body.owner) !== String(e.owner?._id || '')) {
@@ -299,11 +350,109 @@ exports.update = async (req, res) => {
     }
 
     await e.save();
+    if (ending) {
+        await CohortMember.updateMany(
+            { customer: e.customer._id || e.customer, status: 'active', $or: [{ enrollment: e._id }, ...(e.cohort ? [{ cohort: e.cohort._id || e.cohort }] : [])] },
+            { $set: { status: 'removed', removedAt: new Date(), removedBy: req.user.id, removeReason: reason.slice(0, 300) } }
+        );
+        if (drop) await remaining.dropRemaining(req, drop, reason.slice(0, 300));
+    }
+    // Back again after withdrawing: the place in the group comes back too
+    if (changes.status && ENDED.includes(changes.status.from) && Enrollment.OPEN_STATUSES.includes(e.status) && e.cohort) {
+        const cohort = await Cohort.findById(e.cohort._id || e.cohort);
+        if (cohort && cohort.status !== 'cancelled') await groups.addMember({ cohort, customer: await Customer.findById(e.customer._id || e.customer), enrollment: e._id, by: req.user.id, via: 'enrollment' });
+    }
     if (Object.keys(changes).length) {
         await addEvent(req, e.customer._id, 'enrollment_updated', `${e.enrollmentNo}: ${Object.keys(changes).join(', ')}`, { meta: changes });
         await audit.record(req, { action: 'enrollment.updated', resource: 'enrollments', resourceId: e._id, summary: e.enrollmentNo, reason, changes });
     }
     res.json({ item: await view(req, await Enrollment.findById(e._id).populate(POP)) });
+};
+
+// (24 Dec 2026) Enrolled in the wrong program by mistake: the team leader (their team), the general
+// manager and the owner put it right without cancelling and enrolling again. The number, employee,
+// date, money and commissions stay; the modules, the group and the text of its charges follow the new
+// program. The amount is never changed here: whoever does it sees what is recorded.
+exports.changeProgram = async (req, res) => {
+    const e = await load(req, req.params.id, 'enrollments.update');
+    assertVersion(e, req.body.__v);
+    if (!Enrollment.OPEN_STATUSES.includes(e.status)) throw new HttpError(409, 'التسجيل ده منتهي، فتخصصه متغيرش. / This enrollment is closed, so its program cannot change.', 'NOT_OPEN');
+    const program = await Course.findById(oid(req.body.program)).select('titleAr titleEn modulesRequired');
+    if (!program) throw new HttpError(400, 'اختر البرنامج. / Choose the program.');
+    if (String(program._id) === String(e.program)) throw new HttpError(400, 'ده نفس التخصص المسجل. / This is already the enrolled program.', 'SAME_PROGRAM');
+    const customer = await Customer.findById(e.customer._id);
+    if (await Enrollment.exists({ _id: { $ne: e._id }, customer: customer._id, program: program._id, status: { $in: Enrollment.OPEN_STATUSES } })) {
+        throw new HttpError(409, 'العميل مسجل في هذا البرنامج بالفعل. / The customer is already enrolled in this program.', 'ALREADY_ENROLLED');
+    }
+    if (await Certificate.exists({ enrollment: e._id, status: { $in: ['Valid', 'Suspended'] } })) {
+        throw new HttpError(409, 'طلعت شهادة على التخصص الحالي. لازم تتلغي الأول. / A certificate was issued for the current program; it has to be cancelled first.', 'HAS_CERTIFICATE');
+    }
+    if (e.modules.some((m) => m.status !== 'not_started') && req.body.resetProgress !== true) {
+        throw new HttpError(409, 'فيه محاور اتسجل فيها تقدم على التخصص الحالي، وهتبدأ من الأول في التخصص الجديد. / Some modules already have progress, which starts over in the new program.', 'HAS_PROGRESS');
+    }
+
+    let cohort = null;
+    if (req.body.cohort) {
+        cohort = await Cohort.findOne({ _id: oid(req.body.cohort), program: program._id });
+        if (!cohort) throw new HttpError(400, 'المجموعة لا تتبع هذا البرنامج. / The group is not part of this program.');
+        if (cohort.capacity > 0 && (await groups.activeCount(cohort._id)) >= cohort.capacity) throw new HttpError(409, 'المجموعة مكتملة. / The group is full.', 'COHORT_FULL');
+    } else {
+        cohort = await groups.nearestOpenGroup(program._id);
+    }
+    let modules = await ProgramModule.find({ program: program._id, active: true }).sort({ order: 1 }).lean();
+    if (!modules.length) modules = [await singleModule(program)];
+
+    const reason = str(req.body.reason, 500);
+    const old = { titleAr: e.programTitleAr, titleEn: e.programTitleEn, cohort: e.cohort };
+    const changes = {
+        program: { from: old.titleAr, to: program.titleAr },
+        cohort: { from: old.cohort ? old.cohort.nameAr : null, to: cohort ? cohort.nameAr : null },
+        // what the old modules had reached stays readable in the audit log
+        modules: { from: e.modules.map((m) => `${m.titleAr}: ${m.status}`), to: modules.map((m) => m.titleAr) }
+    };
+    e.program = program._id;
+    e.programTitleAr = program.titleAr;
+    e.programTitleEn = program.titleEn || '';
+    e.modules = modules.map(snapshot);
+    e.modulesRequired = program.modulesRequired || 0;
+    e.eligibleForFinalCertificate = false;
+    e.cohort = cohort ? cohort._id : null;
+    e.waitingSince = cohort ? null : new Date();
+    e.certificateDelivery = await certificateChoice(customer._id, program._id);
+    if (e.certificateDelivery && ['delivery', 'pdf'].includes(req.body.certificateDelivery)) e.certificateDelivery = req.body.certificateDelivery;
+    try {
+        await e.save();
+    } catch (err) {
+        if (err.code === 11000) throw new HttpError(409, 'العميل مسجل في هذا البرنامج بالفعل. / The customer is already enrolled in this program.', 'ALREADY_ENROLLED');
+        throw err;
+    }
+
+    await CohortMember.updateMany(
+        { customer: customer._id, status: 'active', $or: [{ enrollment: e._id }, ...(old.cohort ? [{ cohort: old.cohort._id }] : [])] },
+        { $set: { status: 'removed', removedAt: new Date(), removedBy: req.user.id, removeReason: 'اتغيّر التخصص' } }
+    );
+    if (cohort) await groups.addMember({ cohort, customer, enrollment: e._id, by: req.user.id, via: 'enrollment' });
+    const charges = await F.Charge.find({ enrollment: e._id, status: 'active' });
+    for (const ch of charges) {
+        if (!old.titleAr || !ch.description.includes(old.titleAr)) continue;
+        ch.$locals.correcting = true;
+        ch.description = ch.description.split(old.titleAr).join(program.titleAr).slice(0, 300);
+        await ch.save();
+    }
+
+    await addEvent(req, customer._id, 'enrollment_updated', `${e.enrollmentNo}: ${old.titleAr} ← ${program.titleAr}`, { meta: changes });
+    await audit.record(req, { action: 'enrollment.program_changed', resource: 'enrollments', resourceId: e._id, summary: `${e.enrollmentNo} ${customer.customerNo}: ${old.titleAr} → ${program.titleAr}`, reason, changes });
+    const owner = e.owner && (e.owner._id || e.owner);
+    if (owner && String(owner) !== String(req.user.id)) {
+        await notify(owner, {
+            type: 'enrollment_program_changed', link: `/enrollments/${e._id}`,
+            titleAr: `اتغيّر تخصص ${customer.nameAr} إلى: ${program.titleAr}`, titleEn: `${customer.nameAr}'s program is now: ${program.titleEn || program.titleAr}`
+        });
+    }
+    res.json({
+        item: await view(req, await Enrollment.findById(e._id).populate(POP)),
+        charges: charges.map((ch) => ({ chargeNo: ch.chargeNo, amount: ch.netAmount, currency: ch.currency }))
+    });
 };
 
 // Adds program modules created after the customer enrolled
@@ -421,7 +570,7 @@ exports.transition = async (req, res) => {
 };
 
 async function notifyAdmins(message) {
-    const admins = await User.find({ role: 'super_admin', status: 'active' }).select('_id').lean();
+    const admins = await User.find({ role: { $in: P.MANAGEMENT_ROLES }, status: 'active' }).select('_id').lean();
     for (const a of admins) await notify(a._id, message);
 }
 

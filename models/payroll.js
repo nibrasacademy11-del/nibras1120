@@ -32,8 +32,14 @@ const lineSchema = new mongoose.Schema({
     teamName: String,
     currency: { type: String, default: 'EGP' },
     basic: { type: Number, default: 0 },
-    // approved or paid commission lines of the month, in the salary currency
+    // approved commissions not paid yet, of this month and the ones before it, in the salary currency
     commission: { type: Number, default: 0 },
+    // the commission lines counted here: approving the sheet marks exactly these as paid
+    commissionLines: [{ type: ObjectId, ref: 'CommissionLine' }],
+    // the month's commissions already paid out on their own (shown, not added to the net)
+    commissionPaid: { type: Number, default: 0 },
+    // money to take back that is more than this month's pay: it waits for a later sheet
+    commissionHeld: { type: Number, default: 0 },
     // commissions in other currencies are listed, not added to the net
     otherCommissions: [{ currency: String, amount: Number, _id: false }],
     bonus: { type: Number, default: 0 },
@@ -53,6 +59,8 @@ const lineSchema = new mongoose.Schema({
         earlyLeaveMinutes: { type: Number, default: 0 }
     },
     net: { type: Number, default: 0 },
+    // filled for someone who left: the last day, so HR can deduct the days after it
+    leftAt: { type: Date, default: null },
     acknowledgedAt: { type: Date, default: null }
 }, { _id: false });
 
@@ -60,6 +68,8 @@ const runSchema = new mongoose.Schema({
     month: { type: String, required: true, unique: true, match: /^\d{4}-\d{2}$/ },
     status: { type: String, enum: ['draft', 'approved'], default: 'draft', index: true },
     lines: [lineSchema],
+    // true when approving it marked its commissions as paid (every sheet approved since 23 Dec 2026)
+    settlesCommissions: { type: Boolean, default: false },
     notes: { type: String, default: '', maxlength: 1000 },
     createdBy: { type: ObjectId, ref: 'User' },
     approvedBy: { type: ObjectId, ref: 'User', default: null },

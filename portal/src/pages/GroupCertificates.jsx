@@ -7,7 +7,7 @@ import { ErrorBox, Field, Loading, Modal, Pill, useAction, useLoad } from '../co
 // The group's certificates: the rule for issuing them, approving a module for everyone,
 // and each member's certificates with what holds them back
 
-const REASON_TONE = { not_approved: 'muted', low_attendance: 'gold', unpaid: 'warn', issued: 'ok' };
+const REASON_TONE = { not_approved: 'muted', low_attendance: 'gold', unpaid: 'warn', no_charge: 'warn', issued: 'ok' };
 export const owed = (list) => (list || []).map((x) => `${Number(x.remaining).toLocaleString('en-US')} ${x.currency}`).join(' + ');
 
 function RuleForm({ group, data, onSaved }) {
@@ -117,7 +117,7 @@ export default function GroupCertificates({ group }) {
                   <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label={t('status')}>
                     <option value="">{t('gcFilterAll')} ({d.items.length})</option>
                     <option value="ready">{t('gcReady')} ({ready.length})</option>
-                    {['unpaid', 'low_attendance', 'not_approved', 'issued'].map((r) => <option key={r} value={r}>{t(`reason_${r}`)} ({d.items.filter((i) => i.reason === r).length})</option>)}
+                    {['unpaid', 'no_charge', 'low_attendance', 'not_approved', 'issued'].map((r) => <option key={r} value={r}>{t(`reason_${r}`)} ({d.items.filter((i) => i.reason === r).length})</option>)}
                   </select>
                   {d.canIssue && <button type="button" className="btn btn--primary" disabled={busy || !ready.length} onClick={issue}>{t('gcIssueReady')} ({ready.length})</button>}
                 </div>

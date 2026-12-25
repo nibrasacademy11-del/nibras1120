@@ -5,6 +5,7 @@ import { useAuth } from '../auth.jsx';
 import { useI18n } from '../i18n.jsx';
 import { ErrorBox, Field, Loading, Modal, Pill, fromLocalInput, toLocalInput, useAction, useLoad } from '../components/ui.jsx';
 import GroupCertificates from './GroupCertificates.jsx';
+import { LectureRatings, starsText } from './ModuleFeedback.jsx';
 
 // Training groups: their lectures (Zoom), members (with bulk add) and attendance
 
@@ -127,6 +128,12 @@ export function GroupDetail() {
 function LecturesTab({ group, modules, zoomConnected, canManage }) {
   const { t, label, fmtDate } = useI18n();
   const state = useLoad(`/api/v2/groups/${group._id}/lectures`);
+  const { can } = useAuth();
+  // the customers' ratings of each lecture (1 Dec 2026)
+  const programId = group.program?._id || group.program;
+  const ratingsState = useLoad(can('programs.update', 'all') && programId ? `/api/v2/programs/${programId}/ratings` : null, [programId]);
+  const ratings = Object.fromEntries((ratingsState.data?.items || []).map((r) => [r.lecture._id, r]));
+  const [rated, setRated] = useState(null);
   const [dialog, setDialog] = useState(null);
   const [msg, setMsg] = useState('');
   const done = () => { setDialog(null); state.reload(); };
@@ -165,7 +172,10 @@ function LecturesTab({ group, modules, zoomConnected, canManage }) {
                       {l.zoom?.joinUrl && <div className="row"><CopyButton text={l.zoom.joinUrl} /><small className="muted">{t('lecGeneralLink')}</small></div>}
                     </td>
                     <td><Pill tone={STATE_TONE[l.state]}>{t(`lecState_${l.state}`)}</Pill>{l.recordings?.length ? <><br /><small>{t('lecRecordings')}: {l.recordings.length}</small></> : null}</td>
-                    <td>{l.attendance.present} {t('lecPresent')}<br /><small className="muted">{l.attendance.clicked} {t('lecClicks')}</small></td>
+                    <td>
+                      {l.attendance.present} {t('lecPresent')}<br /><small className="muted">{l.attendance.clicked} {t('lecClicks')}</small>
+                      {ratings[l._id] && <><br /><button type="button" className="btn btn--small btn--ghost nowrap" title={t('lr_open')} onClick={() => setRated(l)}><span className="stars-inline">{starsText(ratings[l._id].average)}</span> {ratings[l._id].percent}% ({ratings[l._id].count})</button></>}
+                    </td>
                     <td className="actions">
                       <button type="button" className="btn btn--small" onClick={() => setDialog({ kind: 'attendance', item: l })}>{t('lecAttendance')}</button>
                       {canManage && l.status !== 'cancelled' && <button type="button" className="btn btn--small" onClick={() => setDialog({ kind: 'form', item: l })}>{t('edit')}</button>}
@@ -181,6 +191,7 @@ function LecturesTab({ group, modules, zoomConnected, canManage }) {
       </Loading>
       {dialog?.kind === 'form' && <LectureForm group={group} lecture={dialog.item} modules={modules} zoomConnected={zoomConnected} onClose={() => setDialog(null)} onSaved={done} />}
       {dialog?.kind === 'cancel' && <ReasonDialog title={t('lecCancel')} onClose={() => setDialog(null)} onSubmit={(reason) => api(`/api/v2/lectures/${dialog.item._id}/cancel`, { method: 'POST', body: { reason } }).then(done)} />}
+      {rated && <LectureRatings lecture={rated} onClose={() => setRated(null)} />}
       {dialog?.kind === 'attendance' && <AttendanceDialog lecture={dialog.item} canManage={canManage} onClose={() => { setDialog(null); state.reload(); }} />}
     </section>
   );
@@ -456,7 +467,7 @@ function BulkAdd({ group, canEnroll, onClose, onDone }) {
 // The groups of one customer, on the customer file
 export function CustomerGroups({ c }) {
   const { t, label, fmtDay } = useI18n();
-  const state = useLoad(`/api/v2/customers/${c._id}/groups`, [c._id]);
+  const state = useLoad(`/api/v2/customers/${c.id}/groups`, [c.id]);
   if (state.data && !state.data.items.length) return null;
   return (
     <section className="card">

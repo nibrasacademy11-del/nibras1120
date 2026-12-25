@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>التحقق من مستند | أكاديمية نبراس</title>
+<link rel="icon" href="/favicon.ico">
+<style>
+  :root { --primary: #5a020e; --gold: #b98a35; --gold-light: #f8efdc; --ivory: #fbf7f0; --ink: #2a2023; --muted: #6b5e63; --ok: #1f7a4d; --warn: #a33a1d; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: var(--ivory); color: var(--ink); font-family: "Segoe UI", Tahoma, Arial, sans-serif; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .card { width: min(500px, 100%); background: #fff; border: 1px solid #eadfce; border-radius: 16px; overflow: hidden; box-shadow: 0 12px 36px rgba(90, 2, 14, .08); }
+  .head { background: var(--primary); color: #fff; padding: 18px 22px; display: flex; gap: 14px; align-items: center; }
+  .head img { width: 48px; height: 48px; background: #fff; border-radius: 10px; padding: 4px; }
+  .head strong { display: block; font-size: 1.05rem; }
+  .head small { color: #e0bc72; }
+  .body { padding: 22px; }
+  .state { font-size: 1.15rem; font-weight: 700; margin: 0 0 14px; }
+  .state.ok { color: var(--ok); }
+  .state.bad { color: var(--warn); }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0; }
+  dt { color: var(--muted); }
+  dd { margin: 0; font-weight: 600; }
+  .ltr { direction: ltr; unicode-bidi: isolate; }
+  ul { margin: 0; padding-inline-start: 18px; }
+  .foot { background: var(--gold-light); color: #8a6420; font-size: .8rem; padding: 10px 22px; }
+</style>
+</head>
+<body>
+  <main class="card">
+    <div class="head">
+      <img src="/logo.png" alt="">
+      <div><strong id="academy">أكاديمية نبراس</strong><small>التحقق من مستند · Document check</small></div>
+    </div>
+    <div class="body" id="out"><p>جاري التحقق… / Checking…</p></div>
+    <div class="foot">هذه الصفحة تعرض المستند كما أصدرته الأكاديمية. · This page shows the document as issued by the academy.</div>
+  </main>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var out = document.getElementById('out');
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var bad = function (ar, en) { out.innerHTML = '<p class="state bad">' + ar + '</p><p>' + en + '</p>'; };
+  var money = function (list) { return (list || []).map(function (t) { return Number(t.amount).toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' ' + t.currency; }).join(' + ') || '0'; };
+  var no = q.get('no'), k = q.get('k');
+  if (!no || !k) return bad('رابط غير صالح.', 'Invalid link.');
+  fetch('/api/v2/public/documents/' + encodeURIComponent(no) + '?k=' + encodeURIComponent(k))
+    .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+    .then(function (d) {
+      document.getElementById('academy').textContent = d.academy.nameAr;
+      var isQuote = d.kind === 'quote';
+      var s = d.status === 'cancelled' ? ['هذا المستند ملغى', 'This document was cancelled', 'bad']
+        : d.expired ? ['عرض السعر صحيح لكن انتهت صلاحيته', 'A genuine quote, but it has expired', 'bad']
+        : [isQuote ? 'عرض سعر صحيح صادر من الأكاديمية ✓' : 'إفادة مالية صحيحة صادرة من الأكاديمية ✓', isQuote ? 'A genuine price quote from the academy' : 'A genuine payment statement from the academy', 'ok'];
+      var html = '<p class="state ' + s[2] + '">' + esc(s[0]) + '<br><small>' + esc(s[1]) + '</small></p>' +
+        '<dl><dt>نوع المستند</dt><dd>' + (isQuote ? 'عرض سعر · Price quote' : 'إفادة مالية · Payment statement') + '</dd>' +
+        '<dt>الرقم</dt><dd class="ltr">' + esc(d.no) + '</dd>' +
+        '<dt>التاريخ</dt><dd class="ltr">' + esc(String(d.date).slice(0, 10)) + '</dd>' +
+        '<dt>باسم</dt><dd>' + esc(d.name) + '</dd>';
+      if (isQuote) {
+        html += '<dt>البرامج</dt><dd><ul>' + (d.items || []).map(function (i) { return '<li>' + esc(i.titleAr) + '</li>'; }).join('') + '</ul></dd>' +
+          '<dt>الإجمالي</dt><dd class="ltr">' + esc(money(d.totals)) + '</dd>' +
+          (d.validUntil ? '<dt>صالح حتى</dt><dd class="ltr">' + esc(String(d.validUntil).slice(0, 10)) + '</dd>' : '');
+      } else {
+        html += '<dt>إجمالي المدفوع</dt><dd class="ltr">' + esc(money(d.totals)) + '</dd>' +
+          '<dt>المتبقي</dt><dd class="ltr">' + esc(money(d.remaining)) + '</dd>';
+      }
+      out.innerHTML = html + '</dl>';
+    })
+    .catch(function () { bad('لم يتم العثور على هذا المستند.', 'This document was not found.'); });
+})();
+</script>
+</body>
+</html>

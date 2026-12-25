@@ -1,3 +1,4 @@
+const P = require('../lib/permissions');
 const express = require('express');
 const multer = require('multer');
 const router = express.Router();
@@ -17,6 +18,7 @@ const programs = require('../modules/learning/programController');
 const enrollments = require('../modules/learning/enrollmentController');
 const finSetup = require('../modules/finance/setupController');
 const money = require('../modules/finance/moneyController');
+const correct = require('../modules/finance/correctController');
 const commissions = require('../modules/commission/commissionController');
 const certs = require('../modules/learning/certificateController');
 const complaints = require('../modules/crm/complaintController');
@@ -30,11 +32,16 @@ const hub = require('../modules/finance/hubController');
 const crm360 = require('../modules/crm/crm360');
 const payroll = require('../modules/hr/payrollController');
 const invitations = require('../modules/hr/invitationController');
+const joins = require('../modules/hr/joinController');
 const reviews = require('../modules/hr/reviewController');
 const insights = require('../modules/reports/insightsController');
 const profiles = require('../modules/crm/profileController');
 const customerAccounts = require('../modules/crm/customerAccountsController');
 const accounts = require('../modules/core/accountsController');
+const referrals = require('../modules/crm/referralController');
+const feedback = require('../modules/learning/feedbackController');
+const phone = require('../modules/app/appController');
+const chat = require('../modules/learning/chatController');
 
 // Management system API. Every route checks the signed-in user's permissions on the server.
 
@@ -43,7 +50,8 @@ const sensitive = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, message: tooMan
 // Looking customers up by identity number is limited, so numbers cannot be tried in bulk
 const lookupLimit = rateLimit({ windowMs: 15 * 60 * 1000, max: 60, message: tooMany, keyBy: 'user' });
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 4 * 1024 * 1024, files: 1, fields: 10 } });
+// customer documents and receipts (9 Dec 2026: no practical size limit; images are compressed in the browser first)
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: require('../lib/storage').MAX_BYTES, files: 1, fields: 10 } });
 const uploadFile = (req, res, next) => upload.single('file')(req, res, (err) => (err ? next(err) : next()));
 
 const can = requirePermission;
@@ -66,6 +74,8 @@ const kioskLimit = rateLimit({ windowMs: 60 * 1000, max: 30, message: tooMany })
 router.get('/attendance/kiosk/:id', validId(), kioskLimit, handle(attendance.kiosk));
 // Anyone holding a printed receipt can check it (the QR carries a signature)
 router.get('/public/receipts/:no', rateLimit({ windowMs: 60 * 1000, max: 30, message: tooMany }), handle(money.verifyReceipt));
+// payment statements and price quotes: the QR check page (8 Dec 2026)
+router.get('/public/documents/:no', rateLimit({ windowMs: 60 * 1000, max: 30, message: tooMany }), handle(require('../modules/crm/issuedDocController').verify));
 router.post('/attendance/sync', rateLimit({ windowMs: 60 * 1000, max: 30, message: tooMany }), handle(attendance.sync));
 
 // The person who received a team invitation answers it from the link, without an account yet
@@ -75,6 +85,16 @@ router.post('/invitations/:token/accept', inviteLimit, handle(invitations.public
 router.post('/invitations/:token/reject', inviteLimit, handle(invitations.publicReject));
 
 router.use(authRequired);
+
+// (1 Dec 2026) A customer's account reaches only its own things: the staff routes below are
+// guarded by permissions, and customers hold "programs.view" for the catalogue, which opened the
+// training groups (with other trainees) and lecture attendance to them.
+const CUSTOMER_PATHS = [/^\/(me|my)(\/|$)/, /^\/complaints(\/meta)?\/?$/, /^\/certificates\/[0-9a-fA-F]{24}\/?$/];
+router.use((req, res, next) => {
+    if (req.user && req.user.isStaff) return next();
+    if (CUSTOMER_PATHS.some((re) => re.test(req.path))) return next();
+    res.status(403).json({ message: 'ليس لديك صلاحية لهذا الإجراء. / You do not have permission for this action.', code: 'FORBIDDEN' });
+});
 
 // ---- the signed-in user's own account ----
 router.get('/me', handle(security.me));
@@ -87,8 +107,41 @@ router.get('/me/sessions', handle(security.listSessions));
 router.post('/me/sessions/revoke-others', handle(security.revokeOtherSessions));
 router.delete('/me/sessions/:id', validId(), handle(security.revokeSession));
 router.get('/me/login-history', handle(security.loginHistory));
+// ---- the phone app (25 Dec 2026): its phones, a customer's alerts, and the groups' conversations ----
+router.post('/me/devices', rateLimit({ windowMs: 60 * 60 * 1000, max: 60, message: tooMany, keyBy: 'user' }), handle(phone.addDevice));
+router.delete('/me/devices', handle(phone.removeDevice));
+router.get('/me/notifications', handle(phone.notifications));
+router.post('/me/notifications/read', handle(phone.markRead));
+const chatLimit = rateLimit({ windowMs: 60 * 1000, max: 30, message: tooMany, keyBy: 'user' });
+router.get('/my/groups', handle(chat.list));
+router.get('/my/groups/:id', validId(), handle(chat.info));
+router.get('/my/groups/:id/messages', validId(), handle(chat.messages));
+router.post('/my/groups/:id/messages', validId(), chatLimit, uploadFile, handle(chat.send));
+router.post('/my/groups/:id/mute', validId(), handle(chat.mute));
+router.get('/my/messages/:id/file', validId(), handle(chat.file));
+router.post('/my/messages/:id/like', validId(), chatLimit, handle(chat.like));
+router.post('/my/messages/:id/vote', validId(), chatLimit, handle(chat.vote));
+router.post('/my/messages/:id/report', validId(), chatLimit, handle(chat.report));
+router.delete('/my/messages/:id', validId(), handle(chat.remove));
+// my personal sign-up link (every staff member)
+router.get('/me/referral', staffOnly, handle(referrals.mine));
+// my WhatsApp number (every staff member) and my own mailbox (team leaders and above), 9 Dec 2026
+const staffContact = require('../modules/crm/staffContact');
+router.get('/me/contact', staffOnly, handle(staffContact.mine));
+router.put('/me/whatsapp', staffOnly, sensitive, handle(staffContact.setWhatsapp));
+router.put('/me/mailbox', staffOnly, sensitive, handle(staffContact.connectMailbox));
+router.delete('/me/mailbox', staffOnly, handle(staffContact.disconnectMailbox));
 router.get('/dashboard', handle(home.dashboard));
+// what an employee should do today, and the monthly targets (24 Dec 2026)
+router.get('/my-day', staffOnly, handle(require('../modules/crm/myDay').today));
 router.get('/academy', handle(home.academy));
+// the website's articles (5 Dec 2026)
+const articlesAdmin = require('../controllers/articleController');
+router.get('/website/articles', all('website.manage'), handle(articlesAdmin.adminList));
+router.post('/website/articles', all('website.manage'), handle(articlesAdmin.create));
+router.get('/website/articles/:id', validId(), all('website.manage'), handle(articlesAdmin.adminGet));
+router.put('/website/articles/:id', validId(), all('website.manage'), handle(articlesAdmin.update));
+router.delete('/website/articles/:id', validId(), all('website.manage'), handle(articlesAdmin.remove));
 router.get('/website/specialties', all('website.manage'), (req, res) => res.json({ items: require('../assets/js/specialties').map(({ key, ar, en }) => ({ key, ar, en })) }));
 router.get('/notifications', handle(home.notifications));
 router.post('/notifications/read', handle(home.markRead));
@@ -119,23 +172,52 @@ router.put('/departments/:id', validId(), all('teams.update'), handle(hr.saveDep
 router.get('/teams', can('teams.view'), handle(hr.listTeams));
 router.post('/teams', all('teams.create'), handle(hr.saveTeam));
 router.put('/teams/:id', validId(), all('teams.update'), handle(hr.saveTeam));
+router.put('/team-managers/:id', validId(), all('teams.update'), handle(hr.setManagedTeams));
 router.get('/employees', can('employees.view'), handle(hr.listEmployees));
 router.post('/employees', all('employees.create'), handle(hr.createEmployee));
 router.get('/employees/:id', validId(), can('employees.view'), handle(hr.getEmployee));
 router.put('/employees/:id', validId(), can('employees.update'), handle(hr.updateEmployee));
+router.post('/employees/:id/transfer', validId(), all('employees.manage'), handle(hr.transferEmployeeData));
 router.post('/employees/:id/offboard', validId(), all('employees.manage'), handle(hr.offboardEmployee));
 
 // ---- customers ----
 router.get('/customers/meta', customerReader, handle(customers.meta));
 router.get('/customers/lookup', lookupLimit, can('customer_lookup.view'), handle(customers.lookup));
+// the flexible search: the owner, the assistant and team leaders (21 Nov 2026)
+router.get('/customers/search', rateLimit({ windowMs: 15 * 60 * 1000, max: 600, message: tooMany, keyBy: 'user' }), can('customers.view'), handle(customers.search));
 router.post('/customers/check-duplicates', can('customers.create'), handle(customers.checkDuplicates));
 router.get('/customers/duplicates', all('customers.manage'), handle(customers.duplicateGroups));
 router.post('/customers/assign', can('customers.manage', 'team'), handle(customers.assign));
 router.get('/customers', can('customers.view'), handle(customers.list));
+// what customers sent from the website: the form, orders and messages (23 Dec 2026)
+const webOrders = require('../modules/crm/orders');
+router.get('/web-orders', all('customers.view'), handle(webOrders.list));
+router.put('/web-orders/:id', validId(), all('customers.update'), handle(webOrders.update));
+// the advertisements: a link for each, and what it brought (the owner and the general manager)
+const managementOnly = (req, res, next) => (P.isManagement(req.user.role) ? next() : res.status(403).json({ message: 'ليس لديك صلاحية لهذا الإجراء. / You do not have permission for this action.', code: 'FORBIDDEN' }));
+const ads = require('../modules/crm/adsController');
+// (24 Dec 2026) deleting an employee for good: the owner and the general manager, by role and not by
+// a permission that could be given to someone else
+router.post('/employees/:id/delete', validId(), sensitive, managementOnly, all('employees.manage'), handle(hr.deleteEmployee));
+
+router.get('/ads', managementOnly, handle(ads.list));
+router.post('/ads', managementOnly, handle(ads.create));
+router.put('/ads/:id', validId(), managementOnly, handle(ads.update));
+router.post('/ads/:id/spend', validId(), managementOnly, handle(ads.addSpend));
+router.delete('/ads/:id/spend/:entryId', validId(), validId('entryId'), managementOnly, handle(ads.removeSpend));
+const targets = require('../modules/hr/targetController');
+router.get('/targets', managementOnly, handle(targets.list));
+router.put('/targets', managementOnly, handle(targets.save));
+router.post('/targets/copy', managementOnly, handle(targets.copy));
+// customer numbers by hand (the owner and the assistant)
+router.get('/customers/number-free', can('customers.create'), handle(customers.numberFree));
+router.post('/customers/:id/number', validId(), sensitive, all('customers.manage'), handle(customers.changeNumber));
 // customer service and the owner: every customer's sign-in account, and a temporary password
 router.get('/customer-accounts', all('customer_accounts.view'), handle(customerAccounts.list));
-router.get('/customers/:id/account', validId(), all('customer_accounts.view'), handle(customerAccounts.ofCustomer));
-router.post('/customer-accounts/:id/reset-password', validId(), sensitive, all('customer_accounts.manage'), handle(customerAccounts.resetPassword));
+// (1 Dec 2026) whoever opens the file sees its account; whoever edits it creates one and resets it
+router.get('/customers/:id/account', validId(), can('customers.view'), handle(customerAccounts.ofCustomer));
+router.post('/customers/:id/account', validId(), sensitive, can('customers.update'), handle(customerAccounts.createForCustomer));
+router.post('/customer-accounts/:id/reset-password', validId(), sensitive, can('customers.update'), handle(customerAccounts.resetPassword));
 router.get('/customers/board', can('customers.view'), handle(crm360.board));
 router.get('/whatsapp-templates', customerReader, handle(crm360.templates));
 router.post('/customers', can('customers.create'), handle(customers.create));
@@ -145,6 +227,7 @@ router.post('/customers/:id/archive', validId(), can('customers.archive'), handl
 router.post('/customers/:id/reveal-identity', validId(), sensitive, customerReader, handle(customers.revealIdentity));
 router.get('/customers/:id/summary', validId(), customerReader, handle(crm360.summary));
 router.post('/customers/:id/whatsapp', validId(), can('customers.view'), rateLimit({ windowMs: 15 * 60 * 1000, max: 200, message: tooMany, keyBy: 'user' }), handle(crm360.whatsapp));
+router.post('/customers/:id/email', validId(), can('customers.view'), rateLimit({ windowMs: 60 * 60 * 1000, max: 60, message: tooMany, keyBy: 'user' }), handle(require('../modules/crm/staffContact').emailCustomer));
 router.get('/customers/:id/timeline', validId(), customerReader, handle(customers.timeline));
 router.post('/customers/:id/transfer', validId(), can('customers.manage'), handle(customers.transfer));
 router.post('/customers/:id/merge', validId(), all('customers.manage'), handle(customers.merge));
@@ -154,7 +237,14 @@ router.post('/customers/:id/notes', validId(), can('customer_notes.create'), han
 router.put('/notes/:noteId', validId('noteId'), can('customer_notes.update'), handle(activity.updateNote));
 router.get('/customers/:id/communications', validId(), customerReader, handle(activity.listCommunications));
 router.post('/customers/:id/communications', validId(), can('customers.update'), handle(activity.addCommunication));
+router.put('/communications/:commId', validId('commId'), all('customers.manage'), handle(activity.updateCommunication));
 
+// payment statements and price quotes (8 Dec 2026)
+const issuedDocs = require('../modules/crm/issuedDocController');
+router.get('/issued-documents', all('documents.view'), handle(issuedDocs.list));
+router.post('/issued-documents', all('documents.create'), rateLimit({ windowMs: 60 * 60 * 1000, max: 120, message: tooMany, keyBy: 'user' }), handle(issuedDocs.create));
+router.get('/issued-documents/:id', validId(), all('documents.view'), handle(issuedDocs.get));
+router.post('/issued-documents/:id/cancel', validId(), all('documents.archive'), handle(issuedDocs.cancel));
 router.get('/customers/:id/documents', validId(), customerReader, handle(documents.list));
 router.post('/customers/:id/documents', validId(), can('customer_documents.create'), uploadFile, handle(documents.upload));
 router.post('/documents/:docId/versions', validId('docId'), can('customer_documents.update'), uploadFile, handle(documents.addVersion));
@@ -208,12 +298,21 @@ router.get('/my/lectures', handle(groupsApi.mine));
 // ---- the customer's personal data (website profile) and the requests to change it ----
 const profileLimit = rateLimit({ windowMs: 60 * 60 * 1000, max: 20, message: tooMany, keyBy: 'user' });
 router.get('/my/profile', handle(profiles.mine));
+router.get('/my/checkout', handle(profiles.checkout));
 router.post('/my/profile', profileLimit, handle(profiles.complete));
 router.post('/my/profile/requests', profileLimit, handle(profiles.request));
 router.post('/my/profile/requests/:id/cancel', validId(), handle(profiles.cancel));
 router.get('/profile-requests', all('profile_requests.view'), handle(profiles.list));
 router.post('/profile-requests/:id/decide', validId(), all('profile_requests.approve'), handle(profiles.decide));
 router.post('/my/lectures/:id/join', validId(), rateLimit({ windowMs: 60 * 1000, max: 20, message: tooMany, keyBy: 'user' }), handle(groupsApi.join));
+// lecture ratings and the modules' "test yourself" quizzes (1 Dec 2026)
+router.post('/my/lectures/:id/rating', validId(), rateLimit({ windowMs: 60 * 1000, max: 20, message: tooMany, keyBy: 'user' }), handle(feedback.rateLecture));
+router.get('/my/modules/:id/quiz', validId(), handle(feedback.myQuiz));
+router.post('/my/modules/:id/quiz', validId(), rateLimit({ windowMs: 60 * 1000, max: 10, message: tooMany, keyBy: 'user' }), handle(feedback.takeQuiz));
+router.get('/modules/:id/quiz', validId(), can('programs.view'), handle(feedback.getQuiz));
+router.put('/modules/:id/quiz', validId(), all('programs.update'), handle(feedback.saveQuiz));
+router.get('/lectures/:id/ratings', validId(), all('programs.update'), handle(feedback.lectureRatings));
+router.get('/programs/:id/ratings', validId(), all('programs.update'), handle(feedback.programRatings));
 router.post('/my/lectures/:id/recordings/:recordingId', validId(), validId('recordingId'), rateLimit({ windowMs: 60 * 1000, max: 20, message: tooMany, keyBy: 'user' }), handle(groupsApi.joinRecording));
 
 // ---- enrollments and module reviews ----
@@ -223,6 +322,8 @@ router.get('/enrollments', can('enrollments.view'), handle(enrollments.list));
 router.post('/enrollments', can('enrollments.create'), handle(enrollments.create));
 router.get('/enrollments/:id', validId(), can('enrollments.view'), handle(enrollments.get));
 router.put('/enrollments/:id', validId(), can('enrollments.update'), handle(enrollments.update));
+// (24 Dec 2026) a wrong program is put right by the team leader and above, not by the employee
+router.post('/enrollments/:id/program', validId(), can('enrollments.update', 'team'), handle(enrollments.changeProgram));
 router.post('/enrollments/:id/sync-modules', validId(), can('enrollments.update'), handle(enrollments.syncModules));
 router.post('/enrollments/:id/modules/:moduleId', validId(), validId('moduleId'), can('enrollments.view'), handle(enrollments.transition));
 router.get('/customers/:id/enrollments', validId(), can('enrollments.view'), handle(enrollments.forCustomer));
@@ -250,9 +351,22 @@ router.get('/my/finance', handle(money.myFinance));
 router.get('/customers/:id/finance', validId(), can('customer_financial.view'), handle(money.customerFinance));
 router.post('/charges', can('customer_financial.create'), handle(money.createCharge));
 router.post('/charges/:id/discount', validId(), can('customer_financial.update'), handle(money.requestDiscount));
+// cancelling a whole charge stays with the owner and the general manager
 router.post('/charges/:id/cancel', validId(), all('payments.approve'), handle(money.cancelCharge));
+// (24 Dec 2026) what a customer owes is edited by everyone who works on that customer
+router.put('/charges/:id', validId(), can('customer_financial.update'), handle(correct.updateCharge));
+// payments: the owner and the general manager only (checked again in the controller)
+router.put('/payments/:id', validId(), all('payments.approve'), handle(correct.updatePayment));
+router.post('/payments/:id/email-receipt', validId(), all('payments.approve'), handle(correct.emailReceipt));
 router.get('/payments', can('payments.view'), handle(money.listPayments));
 router.post('/payments', can('payments.create'), handle(money.createPayment));
+// bank transfer receipts customers send from the website (24 Dec 2026)
+const receipts = require('../modules/finance/receiptController');
+router.get('/my/receipts', handle(receipts.mine));
+router.post('/my/receipts', rateLimit({ windowMs: 60 * 60 * 1000, max: 10, message: tooMany, keyBy: 'user' }), uploadFile, handle(receipts.send));
+router.get('/transfer-receipts', can('payments.create'), handle(receipts.list));
+router.get('/transfer-receipts/:id/file', validId(), can('payments.create'), handle(receipts.file));
+router.post('/transfer-receipts/:id/reject', validId(), can('payments.create'), handle(receipts.reject));
 router.get('/payments/:id', validId(), handle(money.getPayment));
 router.post('/payments/:id/confirm', validId(), all('payments.update'), handle(money.confirmPayment));
 router.post('/payments/:id/void', validId(), can('payments.view'), handle(money.requestVoid));
@@ -299,6 +413,9 @@ router.post('/certificates/issue-bulk', all('certificates.create'), handle(certs
 // a certificate written by hand (the owner and the assistant)
 router.get('/certificates/manual/types', all('certificates.create'), handle(certs.manualTypes));
 router.post('/certificates/manual', all('certificates.create'), handle(certs.issueManual));
+// bundles: several certificates by hand in one go (21 Nov 2026)
+router.post('/certificates/manual/bundle', all('certificates.create'), handle(certs.issueBundle));
+router.get('/certificates/bundle/:no', all('certificates.create'), handle(certs.bundle));
 router.post('/certificates/:id/link', validId(), all('certificates.create'), handle(certs.linkManual));
 router.get('/certificates', can('certificates.view'), handle(certs.list));
 router.get('/certificates/:id', validId(), handle(certs.get));
@@ -306,6 +423,9 @@ router.post('/certificates/:id/status', validId(), all('certificates.archive'), 
 router.post('/certificates/:id/email', validId(), can('certificates.update'), handle(certs.email));
 router.post('/certificates/:id/delivery', validId(), can('certificates.update'), handle(certs.delivery));
 router.post('/certificates/:id/reissue', validId(), all('certificates.create'), handle(certs.reissue));
+// the owner and the assistant correct or delete a certificate (5 Dec 2026)
+router.put('/certificates/:id', validId(), all('certificates.create'), handle(certs.update));
+router.delete('/certificates/:id', validId(), sensitive, all('certificates.create'), handle(certs.remove));
 
 // ---- complaints and satisfaction ----
 router.get('/complaints/meta', handle(complaints.meta));
@@ -353,6 +473,14 @@ router.post('/team-invitations/:id/resend', validId(), can('teams.invite', 'team
 router.post('/team-invitations/:id/cancel', validId(), can('teams.invite', 'team'), handle(invitations.cancel));
 router.post('/team-invitations/:id/approve', validId(), all('teams.assign'), handle(invitations.approve));
 router.post('/team-invitations/:id/decline', validId(), all('teams.assign'), handle(invitations.decline));
+// an employee already on the staff, in no team, asked to join (they accept or reject it themselves)
+router.get('/team-join-requests/available', can('teams.invite', 'team'), rateLimit({ windowMs: 60 * 1000, max: 120, message: tooMany, keyBy: 'user' }), handle(joins.available));
+router.get('/team-join-requests', can('teams.invite', 'team'), handle(joins.list));
+router.post('/team-join-requests', can('teams.invite', 'team'), rateLimit({ windowMs: 60 * 60 * 1000, max: 40, message: tooMany, keyBy: 'user' }), handle(joins.create));
+router.post('/team-join-requests/:id/cancel', validId(), can('teams.invite', 'team'), handle(joins.cancel));
+router.get('/me/team-join-requests', staffOnly, handle(joins.mine));
+router.post('/me/team-join-requests/:id/accept', validId(), staffOnly, handle(joins.accept));
+router.post('/me/team-join-requests/:id/reject', validId(), staffOnly, handle(joins.reject));
 
 // ---- payroll: salaries, advances, the monthly sheet, payslips ----
 router.get('/payroll/mine', can('payroll.view'), handle(payroll.myPayslips));
@@ -374,7 +502,7 @@ router.post('/payroll/runs/:id/approve', validId(), all('payroll.approve'), hand
 router.delete('/payroll/runs/:id', validId(), all('payroll.archive'), handle(payroll.deleteRun));
 
 // ---- the owner's analytics (owner only) ----
-router.get('/insights', (req, res, next) => (req.user.role === 'super_admin' || req.user.role === 'assistant' ? next() : res.status(403).json({ message: 'ليس لديك صلاحية لهذا الإجراء. / You do not have permission for this action.', code: 'FORBIDDEN' })), handle(insights.overview));
+router.get('/insights', (req, res, next) => (req.user.role === 'super_admin' ? next() : res.status(403).json({ message: 'ليس لديك صلاحية لهذا الإجراء. / You do not have permission for this action.', code: 'FORBIDDEN' })), handle(insights.overview));
 
 // ---- monthly performance reviews ----
 router.get('/performance/mine', can('reviews.view'), handle(reviews.mine));
@@ -389,7 +517,8 @@ router.post('/performance/:id/submit', validId(), can('reviews.update', 'team'),
 router.post('/performance/:id/acknowledge', validId(), can('reviews.view'), handle(reviews.acknowledge));
 
 // ---- system health ----
-router.get('/system/health', (req, res, next) => (req.user.role === 'super_admin' ? next() : res.status(403).json({ message: 'Forbidden.' })), handle(system.health));
+router.get('/system/health', (req, res, next) => (P.isManagement(req.user.role) ? next() : res.status(403).json({ message: 'Forbidden.' })), handle(system.health));
+router.get('/system/backups/:name', (req, res, next) => (P.isManagement(req.user.role) ? next() : res.status(403).json({ message: 'Forbidden.' })), handle(system.downloadBackup));
 router.post('/client-errors', rateLimit({ windowMs: 60 * 1000, max: 20, message: tooMany, keyBy: 'user' }), handle(system.clientError));
 
 // ---- tasks and follow-ups ----

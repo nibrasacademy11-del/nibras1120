@@ -17,6 +17,7 @@ function configChecks() {
         { key: 'SITE_URL', ok: isSet('SITE_URL'), required: true },
         { key: 'EMAIL_USER / EMAIL_PASS', ok: isSet('EMAIL_USER') && isSet('EMAIL_PASS'), required: true, note: 'password reset and notifications' },
         { key: 'ZOOM_ACCOUNT_ID / ZOOM_CLIENT_ID / ZOOM_CLIENT_SECRET', ok: isSet('ZOOM_ACCOUNT_ID') && isSet('ZOOM_CLIENT_ID') && isSet('ZOOM_CLIENT_SECRET'), required: false, note: 'lectures created on Zoom, personal links, attendance' },
+        { key: 'BACKUP_PASSPHRASE', ok: isSet('BACKUP_PASSPHRASE', 16), required: true, note: 'the daily encrypted backup' },
         { key: 'ATTENDANCE_SYNC_SECRET', ok: isSet('ATTENDANCE_SYNC_SECRET', 32), required: false, note: 'offline attendance server' },
         { key: 'NODE_ENV=production', ok: prod, required: true }
     ];
@@ -46,12 +47,23 @@ exports.health = async (req, res) => {
     res.json({
         version: { commit: (process.env.APP_VERSION || '').slice(0, 7) || 'local', node: process.version, region: '' },
         jobs: require('../../lib/scheduler').status(),
+        backups: require('../../lib/scheduler').backupStatus(),
         database: { ok: dbOk, latencyMs: latency, name: mongoose.connection.name },
         config: configChecks(),
         security: { superAdmins, adminsWithout2fa: twoFa.false || 0 },
         waiting: { pendingPayments, pendingApprovals, dueCommissions },
         errors: errors.map(({ stack, ...e }) => ({ ...e, stack: req.query.stack === '1' ? stack : undefined }))
     });
+};
+
+// A copy to keep away from the server. The file is encrypted: it opens only with the passphrase.
+exports.downloadBackup = async (req, res) => {
+    const backup = require('../../lib/backup');
+    const item = backup.listDaily().find((f) => f.name === req.params.name);
+    if (!item) throw new HttpError(404, 'النسخة مش موجودة. / The backup was not found.');
+    await require('../../lib/audit').record(req, { action: 'backup.downloaded', resource: 'settings', resourceId: null, summary: item.name });
+    res.set('Cache-Control', 'no-store');
+    res.download(require('path').join(backup.backupDir(), item.name), item.name);
 };
 
 // The portal reports errors that happen in people's browsers

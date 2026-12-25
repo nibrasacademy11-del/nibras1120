@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 
+const settledCharge = require('../support/settledCharge');
 const TEST_URI = process.env.TEST_MONGO_URI;
 function liveUri() {
     try {
@@ -61,6 +62,7 @@ test('certificate flow', { skip }, async (t) => {
         const customer = (await a('POST', '/api/v2/customers', { nameAr: 'متدربة الشهادة', nameEn: 'Cert Trainee', contact: { phone: `0106${String(Date.now()).slice(-7)}` } })).data.item;
         const e = (await a('POST', '/api/v2/enrollments', { customer: customer.id, program: String(program._id) })).data.item;
         const mod = e.modules[0].module;
+        await settledCharge(customer.id, e._id);
 
         await t.test('nothing is issued before approval', async () => {
             assert.equal((await a('POST', '/api/v2/certificates/issue', { enrollment: e._id, module: mod })).data.code, 'NOT_ELIGIBLE');

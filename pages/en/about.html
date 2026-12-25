@@ -12,12 +12,12 @@
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://www.nibras-ac.com/pages/en/about.html" />
   <meta property="og:image" content="https://www.nibras-ac.com/assets/img/logo.png" />
-  <link rel="icon" type="image/png" href="/assets/img/logo.png" />
+  <link rel="icon" type="image/png" sizes="96x96" href="/assets/img/favicon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261130" />
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261224f" />
 </head>
 <body>
 
@@ -29,8 +29,8 @@
     </div>
     <div id="cartItems" class="cart-items"></div>
     <div class="cart-footer">
-      <div class="cart-total"><span>Total:</span><strong id="cartTotal">0.00 US$</strong></div>
-      <a href="/pages/en/checkout.html" class="btn-primary">Send Enrollment Request <i class="fab fa-whatsapp"></i></a>
+      <div class="cart-total"><span>Total:</span><strong id="cartTotal">0 SAR</strong></div>
+      <a href="/pages/en/checkout.html" class="btn-primary">Proceed to Payment <i class="fas fa-credit-card" aria-hidden="true"></i></a>
     </div>
   </div>
   <div id="cartOverlay" class="cart-overlay" onclick="toggleCart(event)"></div>
@@ -43,16 +43,16 @@
   <nav id="navbar" class="navbar">
     <div class="nav-container">
       <a href="/en/index.html" class="nav-logo">
-        <img src="/assets/img/logo.png" alt="Nibras Academy for Training & Professional Qualification" width="54" height="54" />
+        <img src="/assets/img/logo-216.webp" alt="Nibras Academy for Training & Professional Qualification" width="54" height="54" />
         <span>Nibras Academy</span>
       </a>
       <ul class="nav-links" id="navLinks">
         <li><a href="/en/index.html" class="nav-link">Home</a></li>
-        <li><a href="/pages/en/about.html" class="nav-link active">About</a></li>
-        <li><a href="/pages/en/programs.html" class="nav-link">Programs & Services</a></li>
+        <li><a href="/pages/en/programs.html" class="nav-link">Programs</a></li>
         <li><a href="/pages/en/corporate.html" class="nav-link">Corporate Solutions</a></li>
+        <li><a href="/pages/en/application.html" class="nav-link">Registration Form</a></li>
+        <li><a href="/pages/en/about.html" class="nav-link active">About</a></li>
         <li><a href="/pages/en/contact.html" class="nav-link">Contact</a></li>
-        <li><a href="/pages/en/verify.html" class="nav-link">Verify Certificate</a></li>
       </ul>
       <div class="nav-actions">
         <a href="/pages/ar/about.html" class="lang-switch-btn"><i class="fas fa-globe"></i> العربية</a>
@@ -67,127 +67,81 @@
   <div class="mobile-menu" id="mobileMenu">
     <ul>
       <li><a href="/en/index.html">Home</a></li>
-      <li><a href="/pages/en/about.html">About</a></li>
-      <li><a href="/pages/en/programs.html">Programs & Services</a></li>
+      <li><a href="/pages/en/programs.html">Programs</a></li>
       <li><a href="/pages/en/corporate.html">Corporate Solutions</a></li>
+      <li><a href="/pages/en/application.html">Registration Form</a></li>
+      <li><a href="/pages/en/about.html">About</a></li>
       <li><a href="/pages/en/contact.html">Contact</a></li>
-      <li><a href="/pages/en/verify.html">Verify Certificate</a></li>
       <li id="mobileNavAuth"><a href="/pages/en/login.html" class="mobile-btn">Login</a></li>
     </ul>
   </div>
 
-  <section class="page-header" data-hero="about" style="text-align: center">
+  <section class="page-header page-header--slim" data-hero="about">
     <div class="container">
-      <div class="section-badge">About Us</div>
-      <h1 style="margin-bottom: 15px">About Nibras Academy</h1>
-      <p class="lead" style="max-width: 750px; margin: 0 auto">
-        Building competencies and making an impact that extends to the future
-      </p>
+      <div class="section-badge">About the academy</div>
+      <h1>About Nibras Academy</h1>
+      <p class="lead">Experience that grows, skills that develop, and a future that starts with knowledge.</p>
     </div>
   </section>
 
-  <!-- Intro Section -->
+  <section class="band">
+    <div class="container about-intro">
+      <div>
+        <div class="section-badge">Who is Nibras?</div>
+        <h2>A professional training academy where you learn while you work</h2>
+        <p class="lead">We offer professional courses, diplomas, master's and doctorates online, for employees, professionals, leaders and business owners in Saudi Arabia and the Gulf.</p>
+        <p>We started from a simple idea: professional development needs learning that is more flexible and closer to real work. That is why our programs are led by trainers who combine knowledge with field experience, and why we stay with each learner from choosing a path to receiving the certificate.</p>
+      </div>
+      <div class="about-aims">
+        <div class="panel"><h3><i class="fas fa-eye text-gold" aria-hidden="true"></i> Our vision</h3><p>To be a leading platform in professional training and qualification, contributing to building future-ready competencies capable of navigating market transformations and participating effectively in the future of labor in Saudi Arabia and the Gulf region.</p></div>
+        <div class="panel"><h3><i class="fas fa-bullseye text-gold" aria-hidden="true"></i> Our mission</h3><p>Empowering individuals and professionals with practical knowledge, actionable skills, and applied expertise that enhance career readiness, foster competitive capability, and create genuine value in modern workplaces.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band band--wine stats-band">
+    <div class="container"><div class="stats-row" data-stats></div></div>
+  </section>
+
   <section class="band">
     <div class="container">
-      <div style="max-width: 950px; margin: 0 auto">
-        <h2 style="margin-bottom: 25px">
-          We Believe True Investment Begins with Human Potential
-        </h2>
-        <p class="lead" style="margin-bottom: 20px">
-          At <strong>Nibras Academy for Training & Professional Qualification</strong>, we believe that real investment begins with human capability. Guided by this conviction, we deliver educational experiences that help individuals and professionals expand their knowledge, elevate their skills, and thrive in dynamic labor markets.
-        </p>
-        <p class="lead" style="margin-bottom: 20px">
-          We do not view training as merely content delivered and concluded; we see it as an integrated journey starting from understanding learner goals through skill mastery to real-world value creation.
-        </p>
-        <div class="panel panel--sm tagline">
-          Nibras... Because professional development never stops at one stage.
-        </div>
-      </div>
+      <h2 class="section-title">Values we build on</h2>
+      <ul class="value-list">
+        <li><i class="fas fa-star" aria-hidden="true"></i><div><h3>Excellence</h3><p>High value and constant improvement.</p></div></li>
+        <li><i class="fas fa-user-shield" aria-hidden="true"></i><div><h3>Professionalism</h3><p>Credibility with every learner and partner.</p></div></li>
+        <li><i class="fas fa-lightbulb" aria-hidden="true"></i><div><h3>Innovation</h3><p>Modern, effective ways to learn.</p></div></li>
+        <li><i class="fas fa-hands-helping" aria-hidden="true"></i><div><h3>Empowerment</h3><p>Skills that open doors for you.</p></div></li>
+        <li><i class="fas fa-chart-line" aria-hidden="true"></i><div><h3>Impact</h3><p>Learning is worth what you do with it.</p></div></li>
+        <li><i class="fas fa-infinity" aria-hidden="true"></i><div><h3>Lifelong learning</h3><p>Growth does not stop at a stage.</p></div></li>
+      </ul>
     </div>
   </section>
 
-  <!-- Section: Stats -->
-  <section class="band band--wine stats-band" aria-labelledby="statsTitle">
-    <div class="container">
-      <div class="section-header">
-        <div class="section-badge">Measurable Impact</div>
-        <h2 class="section-title" id="statsTitle">Nibras in Numbers... <span class="highlight">An Experience That Speaks for Itself</span></h2>
-        <p class="section-subtitle">Grown through continuous commitment to professional qualification across key corporate sectors.</p>
-      </div>
-      <div class="stats-row" data-stats></div>
-    </div>
-  </section>
-
-  <!-- Vision & Mission -->
-  <section class="vision-mission-section band">
-    <div class="container">
-      <div class="vision-mission-grid">
-        <div class="vision-mission-card vision-card">
-          <div class="vm-icon-box vision-icon">
-            <i class="fas fa-eye"></i>
-          </div>
-          <h3>Our Vision</h3>
-          <p class="vm-lead">
-            To be a leading platform in professional training and qualification.
-          </p>
-          <p class="vm-desc">
-            Contributing to building future-ready competencies capable of navigating market transformations and participating effectively in the future of labor in Saudi Arabia and the Gulf region.
-          </p>
-        </div>
-
-        <div class="vision-mission-card mission-card">
-          <div class="vm-icon-box mission-icon">
-            <i class="fas fa-bullseye"></i>
-          </div>
-          <h3>Our Mission</h3>
-          <p class="vm-desc">
-            Empowering individuals and professionals with practical knowledge, actionable skills, and applied expertise that enhance career readiness, foster competitive capability, and create genuine value in modern workplaces.
-          </p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Core Values -->
   <section class="band band--tint">
     <div class="container">
-      <div class="section-header">
-        <div class="section-badge">Core Values</div>
-        <h2 class="section-title">Values We Believe In... <span class="highlight">And Build Upon</span></h2>
-        <p class="section-subtitle">Principles that guide our educational standards and institutional integrity.</p>
-      </div>
+      <h2 class="section-title">From knowledge to impact</h2>
+      <ol class="step-line">
+        <li><span class="step-no">01</span><h3>Learn</h3><p>The concepts of your field.</p></li>
+        <li><span class="step-no">02</span><h3>Interact</h3><p>Discuss and ask.</p></li>
+        <li><span class="step-no">03</span><h3>Apply</h3><p>To situations from work.</p></li>
+        <li><span class="step-no">04</span><h3>Assess</h3><p>Follow your progress.</p></li>
+        <li><span class="step-no">05</span><h3>Grow</h3><p>Keep building your skills.</p></li>
+      </ol>
+      <ul class="value-list value-list--three">
+        <li><i class="fas fa-compass" aria-hidden="true"></i><div><h3>Before you register</h3><p>We help you choose the path closest to your goal.</p></div></li>
+        <li><i class="fas fa-laptop" aria-hidden="true"></i><div><h3>While you learn</h3><p>Live and recorded lectures, and your own account to follow your progress.</p></div></li>
+        <li><i class="fas fa-award" aria-hidden="true"></i><div><h3>When you finish</h3><p>A certificate with an online verification number, and skills you use at work.</p></div></li>
+      </ul>
+    </div>
+  </section>
 
-      <div class="why-grid-6">
-        <div class="why-feature-card">
-          <div class="why-feature-icon"><i class="fas fa-star"></i></div>
-          <h3>Excellence</h3>
-          <p>Delivering high-value educational experiences committed to continuous improvement.</p>
-        </div>
-        <div class="why-feature-card">
-          <div class="why-feature-icon"><i class="fas fa-user-shield"></i></div>
-          <h3>Professionalism</h3>
-          <p>Upholding transparency, credibility, and mutual responsibility with learners and partners.</p>
-        </div>
-        <div class="why-feature-card">
-          <div class="why-feature-icon"><i class="fas fa-lightbulb"></i></div>
-          <h3>Innovation</h3>
-          <p>Adopting modern learning methodologies that respond to rapid technological and industry shifts.</p>
-        </div>
-        <div class="why-feature-card">
-          <div class="why-feature-icon"><i class="fas fa-hands-helping"></i></div>
-          <h3>Empowerment</h3>
-          <p>Equipping individuals with tools and capabilities to create opportunities and lead change.</p>
-        </div>
-        <div class="why-feature-card">
-          <div class="why-feature-icon"><i class="fas fa-chart-line"></i></div>
-          <h3>Impact</h3>
-          <p>Ensuring that true learning manifests in tangible workplace outcomes and performance.</p>
-        </div>
-        <div class="why-feature-card">
-          <div class="why-feature-icon"><i class="fas fa-infinity"></i></div>
-          <h3>Lifelong Learning</h3>
-          <p>Believing development never ceases and sustained learning is the basis for lasting achievement.</p>
-        </div>
+  <section class="band band--wine band--center">
+    <div class="container">
+      <h2>Your trust is a responsibility we take seriously</h2>
+      <p class="lead">Clear information and an organized experience, from the first day to the end of the program.</p>
+      <div class="btn-row btn-row--center" style="margin-top: 22px">
+        <a class="btn-primary" href="/pages/en/programs.html">Find the path that fits you <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+        <a class="btn-outline" href="/pages/en/contact.html">Contact us</a>
       </div>
     </div>
   </section>
@@ -198,15 +152,17 @@
       <div class="container">
         <div class="footer-grid">
           <div class="footer-brand">
-            <img src="/assets/img/logo.png" alt="Nibras Academy" width="72" height="72" loading="lazy" />
+            <img src="/assets/img/logo-216.webp" alt="Nibras Academy" width="72" height="72" loading="lazy" />
             <h4>Nibras Training & Professional Qualification</h4>
             <p>Knowledge that develops. Skills that empower. A future we build together.</p>
-            <div class="social-links">
+            <div class="footer-social-row"><div class="social-links">
               <a href="https://www.facebook.com/nibars8883" class="social-link" aria-label="Facebook" target="_blank" rel="noopener"><i class="fab fa-facebook-f"></i></a>
               <a href="https://www.instagram.com/nibars8883" class="social-link" aria-label="Instagram" target="_blank" rel="noopener"><i class="fab fa-instagram"></i></a>
               <a href="https://x.com/nibras8883" class="social-link" aria-label="X" target="_blank" rel="noopener"><i class="fab fa-x-twitter"></i></a>
               <a href="https://www.linkedin.com/in/nibras-academy-5803a239b" class="social-link" aria-label="LinkedIn" target="_blank" rel="noopener"><i class="fab fa-linkedin-in"></i></a>
               <a href="https://wa.me/201112220796" class="social-link" aria-label="WhatsApp" target="_blank" rel="noopener"><i class="fab fa-whatsapp"></i></a>
+            </div>
+              <div class="footer-pay" aria-label="Payment methods"><img src="/assets/img/payments/tabby.svg" alt="Tabby" width="60" height="24" loading="lazy" /><img src="/assets/img/payments/tamara.webp" alt="Tamara" width="73" height="24" loading="lazy" /></div>
             </div>
           </div>
           <div class="footer-links-col">
@@ -214,19 +170,20 @@
             <ul>
               <li><a href="/en/index.html">Home</a></li>
               <li><a href="/pages/en/about.html">About</a></li>
-              <li><a href="/pages/en/programs.html">Programs & Services</a></li>
               <li><a href="/pages/en/corporate.html">Corporate Solutions</a></li>
+              <li><a href="/en/articles">Articles</a></li>
+              <li><a href="/pages/en/application.html">Registration Form</a></li>
               <li><a href="/pages/en/contact.html">Contact</a></li>
             </ul>
           </div>
           <div class="footer-links-col">
-            <h5>Programs & Tracks</h5>
+            <h5>Programs</h5>
             <ul>
+              <li><a href="/pages/en/programs.html">All programs</a></li>
               <li><a href="/pages/en/pro_courses.html">Training Courses</a></li>
               <li><a href="/pages/en/diploma.html">Professional Diplomas</a></li>
               <li><a href="/pages/en/masters.html">Professional Master</a></li>
               <li><a href="/pages/en/phd.html">Professional Doctorate</a></li>
-              <li><a href="/pages/en/corporate.html">Corporate Training</a></li>
             </ul>
           </div>
           <div class="footer-links-col">
@@ -255,9 +212,9 @@
   <button class="scroll-top" id="scrollTop" aria-label="Back to top"><i class="fas fa-arrow-up"></i></button>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="/assets/js/site-content.js?v=20261130"></script>
+  <script src="/assets/js/site-content.js?v=20261224f"></script>
 
   <script src="/assets/js/specialties.js?v=20261101"></script>
-  <script src="/assets/js/script.js?v=20261130"></script>
+  <script src="/assets/js/script.js?v=20261224f"></script>
 </body>
 </html>

@@ -6,6 +6,9 @@ const reminderLogSchema = new mongoose.Schema({
     key: { type: String, required: true, unique: true },
     customer: { type: mongoose.Schema.Types.ObjectId, ref: 'Customer', default: null, index: true },
     channel: { type: String, default: '' },
+    // an email that did not go out: tried again on the next runs, a few times
+    failed: { type: Boolean, default: false },
+    tries: { type: Number, default: 1 },
     at: { type: Date, default: Date.now }
 }, { versionKey: false });
 

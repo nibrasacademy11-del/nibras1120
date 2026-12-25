@@ -2,59 +2,68 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, pickMessage } from '../api.js';
 import { useI18n } from '../i18n.jsx';
+import { light } from '../media.js';
 import { useAuth } from '../auth.jsx';
 import { ErrorBox, Field, Loading, Modal, Pill, useAction, useLoad } from '../components/ui.jsx';
-import PhoneActions from '../components/PhoneActions.jsx';
+import Articles from './Articles.jsx';
 
 // The public website, managed from the portal (it replaces the old admin page):
 // the programs catalog, page images, pathways, home cards, numbers, testimonials,
-// website requests and user accounts. It uses the same server endpoints the old page used.
+// links and the master's comparison. What customers send is under Customers (WebOrders.jsx).
 
 const TYPES = ['course', 'diploma', 'master', 'phd'];
 const STATUSES = ['available', 'coming_soon', 'unavailable', 'hidden'];
 const lines = (v) => (Array.isArray(v) ? v.join('\n') : v || '');
 const toList = (v) => String(v || '').split('\n').map((x) => x.trim()).filter(Boolean);
 
-// Images are shrunk in the browser first (the server accepts up to 4 MB)
-async function shrink(file, max = 1600) {
-  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return file;
-  const bitmap = await createImageBitmap(file).catch(() => null);
-  if (!bitmap || (bitmap.width <= max && bitmap.height <= max && file.size < 900 * 1024)) return file;
-  const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  return new Promise((resolve) => canvas.toBlob((b) => resolve(b ? new File([b], 'image.jpg', { type: 'image/jpeg' }) : file), 'image/jpeg', 0.85));
+// Website files are uploaded exactly as chosen, at full quality (9 Dec 2026): no shrinking, with
+// progress for big files. The server keeps the original bytes.
+export function uploadMediaFile(file, onProgress = () => {}) {
+  return new Promise((resolve, reject) => {
+    const fd = new FormData();
+    fd.append('image', file, file.name);
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/admin/media');
+    xhr.withCredentials = true;
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100)); };
+    xhr.onload = () => {
+      let d = {};
+      try { d = JSON.parse(xhr.responseText || '{}'); } catch { d = {}; }
+      if (xhr.status >= 200 && xhr.status < 300 && d.url) resolve(d);
+      else reject(new Error(d.message || (xhr.status === 413 ? 'الملف أكبر من المسموح. / The file is too large.' : `Upload failed (${xhr.status})`)));
+    };
+    xhr.onerror = () => reject(new Error('مفيش اتصال بالسيرفر. / Could not reach the server.'));
+    xhr.send(fd);
+  });
 }
 
-async function uploadImage(file) {
-  const fd = new FormData();
-  fd.append('image', await shrink(file));
-  const res = await fetch('/api/admin/media', { method: 'POST', body: fd, credentials: 'same-origin' });
-  const d = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(d.message || 'Upload failed');
-  return d.url;
-}
-
-function ImagePick({ value, onChange }) {
+export function ImagePick({ value, onChange }) {
   const { t, lang } = useI18n();
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState(0);
   const [error, setError] = useState('');
+  const [fresh, setFresh] = useState(false);
   const pick = async (e) => {
     const file = e.target.files[0];
+    e.target.value = '';
     if (!file) return;
     setBusy(true);
+    setProgress(0);
     setError('');
-    try { onChange(await uploadImage(file)); } catch (err) { setError(pickMessage(err.message, lang)); } finally { setBusy(false); }
+    try {
+      const r = await uploadMediaFile(file, setProgress);
+      onChange(r.url);
+      setFresh(true);
+    } catch (err) { setError(pickMessage(err.message, lang)); } finally { setBusy(false); }
   };
   return (
     <div className="image-pick">
-      {value ? <img src={value} alt="" /> : <div className="image-empty">—</div>}
+      {value ? <img src={light(value, 800)} alt="" /> : <div className="image-empty">—</div>}
       <div className="row">
-        <label className="btn btn--small btn--ghost">{busy ? '…' : t('wsChooseImage')}<input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={pick} /></label>
-        {value && <button type="button" className="btn btn--small btn--ghost" onClick={() => onChange('')}>{t('wsRemoveImage')}</button>}
+        <label className="btn btn--small btn--ghost">{busy ? `${progress}%` : t('wsChooseImage')}<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden disabled={busy} onChange={pick} /></label>
+        {value && <button type="button" className="btn btn--small btn--ghost" onClick={() => { onChange(''); setFresh(false); }}>{t('wsRemoveImage')}</button>}
       </div>
+      {fresh && !error && <small className="ok-note">{t('wsSaveToPublish')}</small>}
       {error && <small className="late">{error}</small>}
     </div>
   );
@@ -70,15 +79,17 @@ export function ProgramForm({ item, specialties, onClose, onSaved }) {
     descriptionAr: item?.descriptionAr || '', descriptionEn: item?.descriptionEn || '',
     objectivesAr: lines(item?.objectivesAr), objectivesEn: lines(item?.objectivesEn), topicsAr: lines(item?.topicsAr), topicsEn: lines(item?.topicsEn),
     audienceAr: lines(item?.audienceAr), audienceEn: lines(item?.audienceEn), outcomesAr: lines(item?.outcomesAr), outcomesEn: lines(item?.outcomesEn),
-    duration: item?.duration || '', deliveryMethod: item?.deliveryMethod || 'عن بُعد (أونلاين)', price: item?.price ?? 0, discountPercent: item?.discountPercent ?? 0,
-    currency: item?.currency || 'EGP', image: item?.image || '', status: item?.status || 'available', featured: !!item?.featured, certificateType: item?.certificateType || 'شهادة مهنية معتمدة',
-    seoTitleAr: item?.seoTitleAr || '', seoDescriptionAr: item?.seoDescriptionAr || ''
+    duration: item?.duration || '', deliveryMethod: item?.deliveryMethod || 'عن بُعد (أونلاين)', price: item?.price ?? 0, pdfPrice: item?.pdfPrice ?? 0, priceNoteAr: item?.priceNoteAr || '', priceNoteEn: item?.priceNoteEn || '', discountPercent: item?.discountPercent ?? 0,
+    currency: item?.currency || 'SAR', image: item?.image || '', status: item?.status || 'available', featured: !!item?.featured, certificateType: item?.certificateType || 'شهادة مهنية معتمدة',
+    seoTitleAr: item?.seoTitleAr || '', seoDescriptionAr: item?.seoDescriptionAr || '',
+    durationEn: item?.durationEn || '', deliveryMethodEn: item?.deliveryMethodEn || '', certificateTypeEn: item?.certificateTypeEn || '',
+    seoTitleEn: item?.seoTitleEn || '', seoDescriptionEn: item?.seoDescriptionEn || ''
   });
   const { busy, error, run } = useAction();
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
   const submit = (e) => {
     e.preventDefault();
-    const body = { ...f, price: Number(f.price), discountPercent: Number(f.discountPercent) };
+    const body = { ...f, price: Number(f.price), pdfPrice: Number(f.pdfPrice) || 0, discountPercent: Number(f.discountPercent) };
     for (const k of ['objectivesAr', 'objectivesEn', 'topicsAr', 'topicsEn', 'audienceAr', 'audienceEn', 'outcomesAr', 'outcomesEn']) body[k] = toList(f[k]);
     if (!body.slug) delete body.slug;
     run(() => api(item ? `/api/courses/${item._id}` : '/api/courses', { method: item ? 'PUT' : 'POST', body })).then(onSaved).catch(() => {});
@@ -92,23 +103,36 @@ export function ProgramForm({ item, specialties, onClose, onSaved }) {
         <Field label={t('wsTrack')}><select value={f.type} onChange={set('type')}>{TYPES.map((x) => <option key={x} value={x}>{t(`wsType_${x}`)}</option>)}</select></Field>
         <Field label={`${t('wsSpecialty')} *`}><select required value={f.specialty} onChange={set('specialty')}><option value="">—</option>{specialties.map((s) => <option key={s.key} value={s.ar}>{s.ar}</option>)}{f.specialty && !specialties.some((s) => s.ar === f.specialty) && <option value={f.specialty}>{f.specialty}</option>}</select></Field>
         <Field label={t('wsPrice')}><input type="number" min={0} step="0.01" dir="ltr" value={f.price} onChange={set('price')} /></Field>
+        <Field label={t('wsPdfPrice')} hint={t('wsPdfPriceHint')}><input type="number" min={0} step="0.01" dir="ltr" value={f.pdfPrice} onChange={set('pdfPrice')} /></Field>
         <Field label={t('currency')}><input dir="ltr" maxLength={4} value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value.toUpperCase() })} /></Field>
         <Field label={t('wsDiscount')}><input type="number" min={0} max={90} dir="ltr" value={f.discountPercent} onChange={set('discountPercent')} /></Field>
+        <Field label={t('wsPriceNote')}><input maxLength={120} value={f.priceNoteAr} onChange={set('priceNoteAr')} /></Field>
+        <Field label={`${t('wsPriceNote')} (EN)`}><input dir="ltr" maxLength={120} value={f.priceNoteEn} onChange={set('priceNoteEn')} /></Field>
         <Field label={t('status')}><select value={f.status} onChange={set('status')}>{STATUSES.map((x) => <option key={x} value={x}>{t(`wsStatus_${x}`)}</option>)}</select></Field>
         <Field label={t('wsDuration')}><input value={f.duration} onChange={set('duration')} /></Field>
         <Field label={t('wsDelivery')}><input value={f.deliveryMethod} onChange={set('deliveryMethod')} /></Field>
         <Field label={t('wsCertType')}><input value={f.certificateType} onChange={set('certificateType')} /></Field>
+        <Field label={`${t('wsDuration')} (EN)`}><input dir="ltr" value={f.durationEn} onChange={set('durationEn')} placeholder="3 months" /></Field>
+        <Field label={`${t('wsDelivery')} (EN)`}><input dir="ltr" value={f.deliveryMethodEn} onChange={set('deliveryMethodEn')} placeholder="Online (live and recorded)" /></Field>
+        <Field label={`${t('wsCertType')} (EN)`}><input dir="ltr" value={f.certificateTypeEn} onChange={set('certificateTypeEn')} /></Field>
+        <p className="muted field--wide"><small>{t('wsDatesHint')}</small></p>
         <label className="check"><input type="checkbox" checked={f.featured} onChange={set('featured')} /> {t('wsFeatured')}</label>
         <div className="field field--wide">{t('wsImage')}<ImagePick value={f.image} onChange={(image) => setF({ ...f, image })} /></div>
         {area('descriptionAr', t('wsDescAr'))}
         {area('descriptionEn', t('wsDescEn'))}
         <p className="muted field--wide"><small>{t('wsLinesHint')}</small></p>
         {area('objectivesAr', t('wsObjectives'))}
+        {area('objectivesEn', `${t('wsObjectives')} (EN)`)}
         {area('topicsAr', t('wsTopics'))}
+        {area('topicsEn', `${t('wsTopics')} (EN)`)}
         {area('audienceAr', t('wsAudience'))}
+        {area('audienceEn', `${t('wsAudience')} (EN)`)}
         {area('outcomesAr', t('wsOutcomes'))}
+        {area('outcomesEn', `${t('wsOutcomes')} (EN)`)}
         <Field label={t('wsSeoTitle')}><input value={f.seoTitleAr} onChange={set('seoTitleAr')} /></Field>
         <Field label={t('wsSeoDesc')}><input value={f.seoDescriptionAr} onChange={set('seoDescriptionAr')} /></Field>
+        <Field label={`${t('wsSeoTitle')} (EN)`}><input dir="ltr" value={f.seoTitleEn} onChange={set('seoTitleEn')} /></Field>
+        <Field label={`${t('wsSeoDesc')} (EN)`}><input dir="ltr" value={f.seoDescriptionEn} onChange={set('seoDescriptionEn')} /></Field>
         <Field label={t('wsSlug')} hint={t('wsSlugHint')}><input dir="ltr" value={f.slug} onChange={set('slug')} /></Field>
         <div className="field--wide"><ErrorBox error={error} /></div>
         <div className="row field--wide"><button className="btn btn--primary" disabled={busy}>{t('save')}</button><button type="button" className="btn btn--ghost" onClick={onClose}>{t('cancel')}</button></div>
@@ -147,13 +171,13 @@ function Catalog() {
               <tbody>
                 {d.courses.map((c) => (
                   <tr key={c._id}>
-                    <td>{c.image ? <img className="thumb" src={c.image} alt="" /> : null}</td>
+                    <td>{c.image ? <img className="thumb" src={light(c.image, 160)} alt="" /> : null}</td>
                     <td><strong>{c.titleAr}</strong><br /><small className="muted">{c.specialty}</small></td>
                     <td>{t(`wsType_${c.type}`)}</td>
-                    <td dir="ltr" className="nowrap">{Number(c.price).toLocaleString('en-US')} {c.currency}{c.discountPercent ? <small className="ok"> −{c.discountPercent}%</small> : null}</td>
+                    <td dir="ltr" className="nowrap">{Number(c.price).toLocaleString('en-US')}{c.pdfPrice ? ` / PDF ${Number(c.pdfPrice).toLocaleString('en-US')}` : ''} {c.currency}{c.discountPercent ? <small className="ok"> −{c.discountPercent}%</small> : null}</td>
                     <td><Pill tone={c.status === 'available' ? 'ok' : c.status === 'hidden' ? 'muted' : 'gold'}>{t(`wsStatus_${c.status}`)}</Pill></td>
                     <td><button type="button" className={`star-toggle${c.featured ? ' on' : ''}`} aria-label={t('wsFeatured')} onClick={() => toggleFeatured(c)}>★</button></td>
-                    <td className="actions nowrap">
+                    <td className="actions actions--wrap">
                       <button type="button" className="btn btn--small" onClick={() => setDialog({ item: c })}>{t('edit')}</button>
                       {zone === 'cms'
                         ? <a className="btn btn--small btn--ghost" href={`${urls.staff}/portal/programs/${c._id}`}>{t('wsModulesGroups')} ↗</a>
@@ -452,53 +476,18 @@ function TestimonialForm({ item, onClose, onSaved }) {
   );
 }
 
-// ---- requests from the website ----
-
-const INQ_STATUSES = ['New', 'In Progress', 'Replied', 'Closed'];
-
-function Inquiries() {
-  const { t, fmtDate } = useI18n();
-  const [f, setF] = useState({ status: '', type: '' });
-  const q = new URLSearchParams(Object.entries(f).filter(([, v]) => v));
-  const state = useLoad(`/api/inquiries?${q}`, [f.status, f.type]);
-  const setStatus = (i, status) => api(`/api/inquiries/${i._id}`, { method: 'PUT', body: { status } }).then(state.reload);
-  return (
-    <section className="card">
-      <div className="row">
-        <select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}><option value="">{t('all')}</option><option value="enrollment">{t('wsInqEnrollment')}</option><option value="message">{t('wsInqMessage')}</option></select>
-        <select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}><option value="">{t('all')}</option>{INQ_STATUSES.map((s) => <option key={s} value={s}>{t(`inq_${s.replace(' ', '')}`)}</option>)}</select>
-      </div>
-      <Loading state={state}>
-        {(d) => (!d.inquiries.length ? <p className="muted">{t('noData')}</p> : (
-          <div className="table-wrap">
-            <table className="table">
-              <thead><tr><th>{t('date')}</th><th>{t('name')}</th><th>{t('wsInqKind')}</th><th>{t('wsInqMessageCol')}</th><th>{t('status')}</th></tr></thead>
-              <tbody>{d.inquiries.map((i) => (
-                <tr key={i._id}>
-                  <td className="nowrap">{fmtDate(i.createdAt)}</td>
-                  <td>{i.customer ? <Link to={`/customers/${i.customer}`}>{i.name}</Link> : i.name}<br /><PhoneActions phone={i.phone} />{i.email && <><br /><small className="muted" dir="ltr">{i.email}</small></>}</td>
-                  <td>{(i.items || []).length ? <><Pill tone="gold">{t('wsInqEnrollment')}</Pill><br /><small>{i.items.map((x) => x.title).join('، ')}</small></> : i.inquiryType}</td>
-                  <td><small>{i.subject ? <strong>{i.subject}: </strong> : null}{String(i.message || '').slice(0, 300)}</small></td>
-                  <td><select value={i.status} onChange={(e) => setStatus(i, e.target.value)}>{INQ_STATUSES.map((s) => <option key={s} value={s}>{t(`inq_${s.replace(' ', '')}`)}</option>)}</select></td>
-                </tr>
-              ))}</tbody>
-            </table>
-          </div>
-        ))}
-      </Loading>
-    </section>
-  );
-}
-
 // ---- user accounts (website sign-ups and staff logins) ----
 
 // Sign-in accounts (customers and staff): a staff page of its own (/user-accounts), not website work
-const TABS = ['catalog', 'heroes', 'pathways', 'cards', 'stats', 'testimonials', 'links', 'compare', 'inquiries'];
+const CONTENT = ['heroes', 'pathways', 'cards', 'stats', 'testimonials', 'links', 'compare'];
+const TABS = ['catalog', 'articles', 'content'];
 
 export default function Website() {
   const { t } = useI18n();
   const [params, setParams] = useSearchParams();
-  const tab = TABS.includes(params.get('tab')) ? params.get('tab') : 'catalog';
+  // a part of the page content is opened by its own name (?tab=stats), as before
+  const tab = [...TABS, ...CONTENT].includes(params.get('tab')) ? (params.get('tab') === 'content' ? 'heroes' : params.get('tab')) : 'catalog';
+  const main = CONTENT.includes(tab) ? 'content' : tab;
   return (
     <>
       <div className="page-head">
@@ -506,9 +495,15 @@ export default function Website() {
         <a className="btn btn--ghost" href="/" target="_blank" rel="noreferrer">{t('wsOpenSite')}</a>
       </div>
       <div className="tabs" role="tablist">
-        {TABS.map((k) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={`tab${tab === k ? ' active' : ''}`} onClick={() => setParams({ tab: k })}>{t(`ws_${k}`)}</button>)}
+        {TABS.map((k) => <button key={k} type="button" role="tab" aria-selected={main === k} className={`tab${main === k ? ' active' : ''}`} onClick={() => setParams({ tab: k })}>{t(`ws_${k}`)}</button>)}
       </div>
+      {main === 'content' && (
+        <div className="seg seg--page">
+          {CONTENT.map((k) => <button key={k} type="button" className={tab === k ? 'on' : ''} aria-pressed={tab === k} onClick={() => setParams({ tab: k })}>{t(`ws_${k}`)}</button>)}
+        </div>
+      )}
       {tab === 'catalog' && <Catalog />}
+      {tab === 'articles' && <Articles />}
       {tab === 'heroes' && <Heroes />}
       {tab === 'pathways' && <CardsEditor section="pathways" fields={[['titleAr', 'wsTitleAr'], ['titleEn', 'wsTitleEn'], ['taglineAr', 'wsTagline'], ['taglineEn', 'wsTaglineEn'], ['descAr', 'wsDescAr', 'area'], ['descEn', 'wsDescEn', 'area']]} />}
       {tab === 'cards' && (
@@ -523,7 +518,6 @@ export default function Website() {
       {tab === 'testimonials' && <Testimonials />}
       {tab === 'links' && <SiteLinks />}
       {tab === 'compare' && <MasterCompare />}
-      {tab === 'inquiries' && <Inquiries />}
     </>
   );
 }

@@ -6,22 +6,21 @@
 const User = require('../../models/User');
 const Employee = require('../../models/Employee');
 const Customer = require('../../models/Customer');
-const Team = require('../../models/Team');
+const { releaseTeams } = require('../../lib/teams');
 const audit = require('../../lib/audit');
 const sessions = require('../../lib/sessions');
 const P = require('../../lib/permissions');
 const { nextNumber } = require('../../lib/sequence');
 const { HttpError, paging } = require('../../lib/http');
 
-const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const isOwner = (req) => req.user.role === 'super_admin';
 
 exports.list = async (req, res) => {
     const { limit, page, skip } = paging(req.query, { defaultLimit: 50, maxLimit: 100 });
-    const filter = {};
+    const filter = { deletedAt: null };
     const q = String(req.query.q || '').trim().slice(0, 80);
     if (q) {
-        const re = new RegExp(escape(q), 'i');
+        const re = require('../../lib/looseMatch').looseRx(q);
         filter.$or = [{ name: re }, { email: re }, { phone: re }];
     }
     const kind = String(req.query.kind || '');
@@ -43,16 +42,16 @@ exports.setRole = async (req, res) => {
     const role = String(req.body.role || '');
     if (!P.ROLES.includes(role)) throw new HttpError(400, 'دور غير معروف. / Unknown role.', 'BAD_ROLE');
     const user = await User.findById(req.params.id);
-    if (!user) throw new HttpError(404, 'الحساب غير موجود. / Account not found.', 'NOT_FOUND');
+    if (!user || user.deletedAt) throw new HttpError(404, 'الحساب غير موجود. / Account not found.', 'NOT_FOUND');
     if (String(user._id) === req.user.id) throw new HttpError(400, 'لا يمكنك تغيير دورك أنت. / You cannot change your own role.', 'SELF');
     const before = P.normalizeRole(user.role);
     if (before === role) return res.json({ role, unchanged: true });
     // only the owner makes someone an owner, or touches an owner's account
-    if ((role === 'super_admin' || before === 'super_admin') && !isOwner(req)) throw new HttpError(403, 'المالك فقط. / The owner only.', 'OWNER_ONLY');
+    if ((role === 'super_admin' || before === 'super_admin') && !isOwner(req)) throw new HttpError(403, 'رئيس مجلس الإدارة فقط. / The chairman only.', 'OWNER_ONLY');
     // any owner may change another owner (18 Nov 2026), but the academy always keeps one
     if (before === 'super_admin') {
         const others = await User.countDocuments({ _id: { $ne: user._id }, role: 'super_admin', status: 'active' });
-        if (!others) throw new HttpError(409, 'لازم يفضل مالك واحد على الأقل. / At least one owner must remain.', 'LAST_OWNER');
+        if (!others) throw new HttpError(409, 'لازم يفضل رئيس مجلس إدارة واحد على الأقل. / At least one chairman must remain.', 'LAST_OWNER');
         // the old "primary owner" protection does not stop an owner's decision
         if (user.isPrimaryOwner) user.isPrimaryOwner = false;
     }
@@ -90,8 +89,8 @@ exports.setRole = async (req, res) => {
                 await emp.save();
             }
         }
-        // someone who no longer leads stops being the leader of their teams
-        if (before === 'team_leader' && role !== 'team_leader') await Team.updateMany({ leader: user._id }, { $set: { leader: null } });
+        // someone who no longer leads or manages stops running their teams
+        await releaseTeams(user._id, before, role);
     } catch (err) {
         await User.updateOne({ _id: user._id }, { $set: { role: before } });
         throw err;

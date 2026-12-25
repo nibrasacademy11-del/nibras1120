@@ -62,10 +62,14 @@ test('an approved request opens only the requested sections', () => {
     assert.equal(withId.canRevealIdentity, true);
 });
 
-test('a team leader does not see team customers by default (the owner can open it); the owner reveals identity', () => {
+test('a team leader controls the team customers in full (edit and move, 10 Dec 2026), without the identity; the owner reveals identity', () => {
     const tl = customerAccess({ actor: leader, grants: grants('team_leader'), customer });
-    assert.equal(tl.level, 'basic');
-    assert.equal(tl.canManage, false);
+    assert.equal(tl.level, 'full');
+    assert.equal(tl.sections.contact && tl.sections.financial && tl.sections.notes, true);
+    assert.equal(tl.sections.identity, false);
+    assert.equal(tl.canRevealIdentity, false);
+    assert.equal(tl.canEdit, true, 'edits the team files (10 Dec 2026)');
+    assert.equal(tl.canManage, true, 'moves the team customers between members (10 Dec 2026)');
     const opened = customerAccess({ actor: leader, grants: P.withExtras(grants('team_leader'), { 'customers.view': 'team', 'customers.manage': 'team' }), customer });
     assert.equal(opened.level, 'full', 'extra permission from the owner');
     assert.equal(opened.canManage, true);
@@ -151,5 +155,8 @@ test('uploads are checked by content, not by name', () => {
     assert.match(storage.validate(png, 'application/pdf'), /does not match/);
     assert.match(storage.validate(Buffer.from('<script>alert(1)</script>'), 'application/pdf'), /Only PDF/);
     assert.match(storage.validate(Buffer.alloc(0)), /empty/);
-    assert.match(storage.validate(Buffer.concat([Buffer.from('%PDF'), Buffer.alloc(5 * 1024 * 1024)])), /4MB/);
+    // 23 Dec 2026: 50 MB at most (files are held in memory while saved); a 5MB file passes
+    assert.equal(storage.MAX_BYTES, 50 * 1024 * 1024);
+    assert.equal(storage.validate(Buffer.concat([Buffer.from('%PDF'), Buffer.alloc(5 * 1024 * 1024)])), null);
+    assert.match(storage.validate(Buffer.concat([Buffer.from('%PDF'), Buffer.alloc(storage.MAX_BYTES)])), /too large/);
 });

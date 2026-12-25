@@ -1,3 +1,4 @@
+import { dayText } from '../dates.js';
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { api, pickMessage } from '../api.js';
@@ -49,7 +50,7 @@ export default function InviteResponse() {
       <div className="invite-box">
         <p style={{ margin: 0 }}>{t('iv_hello')} <strong>{info.name}</strong>،</p>
         <p style={{ margin: '6px 0 0' }}><strong>{info.invitedBy}</strong> {t('iv_invites')} <strong>{info.team}</strong>{info.jobTitle ? ` (${info.jobTitle})` : ''}.</p>
-        <p className="muted" style={{ margin: '6px 0 0' }}><small>{t('iv_leader')}: {info.leader} · {t('iv_valid')} {new Date(info.expiresAt).toLocaleDateString(lang === 'en' ? 'en-GB' : 'ar-EG')}</small></p>
+        <p className="muted" style={{ margin: '6px 0 0' }}><small>{t('iv_leader')}: {info.leader} · {t('iv_valid')} {dayText(info.expiresAt, lang === 'en' ? 'en' : 'ar')}</small></p>
       </div>
       <form className="stack" style={{ maxWidth: 'none', margin: 0 }} onSubmit={(e) => { e.preventDefault(); send('accept'); }}>
         <label className="field">{t('iv_phone')}<input required dir="ltr" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /><small>{t('iv_phoneHint')}</small></label>

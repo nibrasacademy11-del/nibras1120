@@ -10,7 +10,7 @@ const P = require('../../lib/permissions');
 
 exports.listRoles = async (req, res) => {
     const overrides = await policyStore.loadOverrides();
-    const counts = await User.aggregate([{ $group: { _id: '$role', n: { $sum: 1 } } }]);
+    const counts = await User.aggregate([{ $match: { deletedAt: null } }, { $group: { _id: '$role', n: { $sum: 1 } } }]);
     const userCount = {};
     for (const c of counts) {
         const r = P.normalizeRole(c._id);
@@ -33,7 +33,9 @@ exports.listRoles = async (req, res) => {
 exports.updateRole = async (req, res) => {
     const role = req.params.role;
     if (!P.ROLES.includes(role)) throw new HttpError(404, 'Not found.');
-    if (role === 'super_admin') throw new HttpError(400, 'صلاحيات مدير النظام ثابتة. / Super admin permissions are fixed.');
+    if (role === 'super_admin') throw new HttpError(400, 'صلاحيات رئيس مجلس الإدارة ثابتة. / The chairman\'s permissions are fixed.');
+    // nobody but an owner changes their own role's permissions
+    if (role === P.normalizeRole(req.user.role) && req.user.role !== 'super_admin') throw new HttpError(403, 'صلاحيات دورك يعدّلها رئيس مجلس الإدارة. / The chairman changes the permissions of your own role.', 'SELF_APPROVAL');
     const reason = String(req.body.reason || '').trim();
     if (!reason) throw new HttpError(400, 'سبب التعديل مطلوب. / A reason is required.', 'REASON_REQUIRED');
 

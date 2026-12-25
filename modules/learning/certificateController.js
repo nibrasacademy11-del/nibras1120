@@ -11,7 +11,7 @@ const { HttpError, paging } = require('../../lib/http');
 const { addEvent, notify, getSetting } = require('../crm/service');
 const User = require('../../models/User');
 const R = require('../../lib/certificateRules');
-const { outstandingFor } = require('../finance/balances');
+const { outstandingFor, hasCharge } = require('../finance/balances');
 const { brandedEmail } = require('../../lib/brandEmail');
 
 // Issuing, listing, revoking and reissuing certificates. Every certificate prints on the academy's
@@ -30,15 +30,15 @@ const verifyUrl = (num, lang = 'ar') => `${siteUrl()}/pages/${lang}/verify.html?
 // enrollment, or anything the system did not issue. Its number is the next in the series or one
 // they type, and it is verified on the website like any other.
 const MANUAL_NUMBER = /^[A-Za-z0-9][A-Za-z0-9-]{2,29}$/;
-exports.issueManual = async (req, res) => {
-    if (P.roleLevel(req.user.role) !== 'owner') throw new HttpError(403, 'المالك والمساعد فقط. / The owner and the assistant only.', 'FORBIDDEN');
-    const b = req.body || {};
+// Checks one hand-written certificate and returns what will be saved (no number yet)
+async function prepareManual(b) {
     const docType = str(b.docType, 20);
     const type = design.NIBRAS.DOC_TYPES[docType];
     if (!type) throw new HttpError(400, 'اختر نوع الشهادة. / Choose the kind of certificate.', 'BAD_TYPE');
     if (!type.sheet) throw new HttpError(400, 'تصميم هذا النوع لم يُرفع بعد. / This kind has no design yet.', 'NO_DESIGN');
-    const name = str(b.name, 160);
-    const nameEn = str(b.nameEn, 160);
+    const { clean } = require('../../lib/inputCheck');
+    const name = clean('nameAr', str(b.name, 160));
+    const nameEn = clean('nameEn', str(b.nameEn, 160));
     const program = str(b.program, 200);
     const programEn = str(b.programEn, 200);
     if (!name || !nameEn) throw new HttpError(400, 'اكتب الاسم بالعربي والإنجليزي. / Write the name in Arabic and English.', 'NAME_REQUIRED');
@@ -64,16 +64,15 @@ exports.issueManual = async (req, res) => {
     // linked to a customer of the academy only when the owner ticks "an existing customer" and picks
     // one; otherwise it stays with no one, even if the name matches somebody
     const linkTo = b.linkCustomer === true ? await customerToLink(b.customer) : null;
-    let number = str(b.number, 30).toUpperCase();
-    if (b.numberMode === 'manual') {
-        if (!MANUAL_NUMBER.test(number)) throw new HttpError(400, 'رقم الشهادة: حروف إنجليزية وأرقام وشرطة فقط (3 إلى 30). / Certificate number: letters, digits and dashes (3 to 30).', 'BAD_NUMBER');
-        if (await Certificate.exists({ cert_num: number })) throw new HttpError(409, `الرقم ${number} مستخدم في شهادة أخرى. / The number ${number} is already used.`, 'DUPLICATE');
-    } else {
-        number = (await nextNumber('certificate')).number;
-    }
+    return { type, docType, name, nameEn, program, programEn, hours, transcript, date, linkTo, gender: b.gender };
+}
+
+// The certificate document of a prepared certificate with its number
+function manualDoc(req, p, number, batchNo = '') {
     const now = new Date();
-    const data = { kind: 'program', name, nameEn, program, programEn, date, number, hours, docType, gender: b.gender, transcript };
-    const cert = await Certificate.create({
+    const { type, docType, name, nameEn, program, programEn, hours, transcript, date, linkTo } = p;
+    const data = { kind: 'program', name, nameEn, program, programEn, date, number, hours, docType, gender: p.gender, transcript };
+    return {
         cert_num: number,
         trainee_name: name,
         nameEn,
@@ -89,11 +88,104 @@ exports.issueManual = async (req, res) => {
         issuedAt: now,
         issuedBy: req.user.id,
         design: design.buildDesign({ layout: 'nibras', name: 'nibras' }, data),
-        statusHistory: [{ status: 'Valid', reason: 'Issued by hand', by: req.user.id, byName: req.user.name, at: now }]
-    });
+        batchNo,
+        statusHistory: [{ status: 'Valid', reason: batchNo ? `Issued by hand (${batchNo})` : 'Issued by hand', by: req.user.id, byName: req.user.name, at: now }]
+    };
+}
+
+exports.issueManual = async (req, res) => {
+    if (!['owner', 'service'].includes(P.roleLevel(req.user.role))) throw new HttpError(403, 'رئيس مجلس الإدارة والمدير التنفيذي ومسؤول شؤون المتدربين فقط. / The chairman, the CEO and the trainee affairs officer only.', 'FORBIDDEN');
+    const b = req.body || {};
+    const p = await prepareManual(b);
+    const { name, program, linkTo } = p;
+    let number = str(b.number, 30).toUpperCase();
+    if (b.numberMode === 'manual') {
+        if (!MANUAL_NUMBER.test(number)) throw new HttpError(400, 'رقم الشهادة: حروف إنجليزية وأرقام وشرطة فقط (3 إلى 30). / Certificate number: letters, digits and dashes (3 to 30).', 'BAD_NUMBER');
+        if (await Certificate.exists({ cert_num: number })) throw new HttpError(409, `الرقم ${number} مستخدم في شهادة أخرى. / The number ${number} is already used.`, 'DUPLICATE');
+    } else {
+        number = (await nextNumber('certificate')).number;
+    }
+    const cert = await Certificate.create(manualDoc(req, p, number));
     await audit.record(req, { action: 'certificate.issued_manual', resource: 'certificates', resourceId: cert._id, summary: `${number}: ${name} · ${program}${linkTo ? ` → ${linkTo.customerNo}` : ''}` });
     if (linkTo) await addEvent(req, linkTo._id, 'certificate', `${number}: ${program} (issued by hand)`);
     res.status(201).json({ item: cert, verifyUrl: verifyUrl(number) });
+};
+
+// ---- bundles of hand-written certificates (21 Nov 2026) ----
+const MAX_BUNDLE = 60;
+
+// MT-M2511, 3 -> MT-M2511, MT-M2512, MT-M2513 (the digits at the end count up, keeping their width)
+function numbersFrom(start, count) {
+    const m = /^(.*?)(\d+)$/.exec(start);
+    if (!m) throw new HttpError(400, 'أول رقم لازم يخلص بأرقام (مثلاً MT-M2511). / The first number must end in digits (e.g. MT-M2511).', 'BAD_NUMBER');
+    const width = m[2].length;
+    return Array.from({ length: count }, (_, i) => `${m[1]}${String(Number(m[2]) + i).padStart(width, '0')}`);
+}
+
+exports.issueBundle = async (req, res) => {
+    if (!['owner', 'service'].includes(P.roleLevel(req.user.role))) throw new HttpError(403, 'رئيس مجلس الإدارة والمدير التنفيذي ومسؤول شؤون المتدربين فقط. / The chairman, the CEO and the trainee affairs officer only.', 'FORBIDDEN');
+    const b = req.body || {};
+    const shared = { date: b.date };
+    let forms;
+    if (b.mode === 'person') {
+        const person = b.person || {};
+        const items = Array.isArray(b.items) ? b.items : [];
+        forms = items.map((it) => ({ ...it, ...shared, name: person.name, nameEn: person.nameEn, gender: person.gender, linkCustomer: person.linkCustomer === true, customer: person.customer }));
+    } else if (b.mode === 'people') {
+        const people = Array.isArray(b.people) ? b.people : [];
+        forms = people.map((pp) => ({ ...(b.item || {}), ...shared, name: pp.name, nameEn: pp.nameEn, gender: pp.gender, linkCustomer: !!pp.customer, customer: pp.customer }));
+    } else {
+        throw new HttpError(400, 'اختر نوع الحزمة. / Choose the kind of bundle.', 'BAD_MODE');
+    }
+    if (!forms.length) throw new HttpError(400, 'أضف شهادة واحدة على الأقل. / Add at least one certificate.', 'EMPTY');
+    if (forms.length > MAX_BUNDLE) throw new HttpError(400, `الحد الأقصى ${MAX_BUNDLE} شهادة في الحزمة. / At most ${MAX_BUNDLE} certificates in a bundle.`, 'TOO_MANY');
+
+    // every certificate is checked before any is saved; the message says which one
+    const prepared = [];
+    for (let i = 0; i < forms.length; i += 1) {
+        try {
+            prepared.push(await prepareManual(forms[i]));
+        } catch (e) {
+            if (e instanceof HttpError) { e.message = `الشهادة ${i + 1}: ${e.message}`; e.index = i; }
+            throw e;
+        }
+    }
+    // the numbers: the next in the series, or counting up from one typed
+    let numbers;
+    const numbering = b.numbering || {};
+    if (numbering.mode === 'manual') {
+        const start = str(numbering.start, 30).toUpperCase();
+        if (!MANUAL_NUMBER.test(start)) throw new HttpError(400, 'أول رقم: حروف إنجليزية وأرقام وشرطة فقط. / First number: letters, digits and dashes.', 'BAD_NUMBER');
+        numbers = numbersFrom(start, prepared.length);
+        const taken = await Certificate.find({ cert_num: { $in: numbers } }).select('cert_num').lean();
+        if (taken.length) throw new HttpError(409, `الأرقام دي مستخدمة: ${taken.map((t) => t.cert_num).join('، ')} / Already used: ${taken.map((t) => t.cert_num).join(', ')}`, 'DUPLICATE');
+    } else {
+        numbers = [];
+        for (let i = 0; i < prepared.length; i += 1) numbers.push((await nextNumber('certificate')).number);
+    }
+    const batchNo = (await nextNumber('certbatch')).number;
+    // all or none
+    const session = await mongoose.startSession();
+    let made = [];
+    try {
+        await session.withTransaction(async () => {
+            made = await Certificate.create(prepared.map((p, i) => manualDoc(req, p, numbers[i], batchNo)), { session, ordered: true });
+        });
+    } finally {
+        await session.endSession();
+    }
+    await audit.record(req, { action: 'certificate.bundle_issued', resource: 'certificates', summary: `${batchNo}: ${made.length} certificates (${b.mode})`, meta: { batchNo, numbers } });
+    for (const c of made) if (c.customer) await addEvent(req, c.customer, 'certificate', `${c.cert_num}: ${c.program_name} (bundle ${batchNo})`);
+    res.status(201).json({ batchNo, items: made });
+};
+
+// A bundle again: its certificates, to download them together later
+exports.bundle = async (req, res) => {
+    if (!['owner', 'service'].includes(P.roleLevel(req.user.role))) throw new HttpError(403, 'رئيس مجلس الإدارة والمدير التنفيذي ومسؤول شؤون المتدربين فقط. / The chairman, the CEO and the trainee affairs officer only.', 'FORBIDDEN');
+    const no = str(req.params.no, 20).toUpperCase();
+    const items = await Certificate.find({ batchNo: no }).select('-pdf_data').sort({ cert_num: 1 }).lean();
+    if (!items.length) throw new HttpError(404, 'Not found.');
+    res.json({ batchNo: no, items });
 };
 
 // The customer a hand-written certificate is linked to (it then shows in their profile)
@@ -106,7 +198,7 @@ const linkFields = (c) => ({ customer: c ? c._id : null, userId: c ? c.user || n
 
 // Later: link a hand-written certificate to a customer's profile, or unlink it (the owner and the assistant)
 exports.linkManual = async (req, res) => {
-    if (P.roleLevel(req.user.role) !== 'owner') throw new HttpError(403, 'المالك والمساعد فقط. / The owner and the assistant only.', 'FORBIDDEN');
+    if (!['owner', 'service'].includes(P.roleLevel(req.user.role))) throw new HttpError(403, 'رئيس مجلس الإدارة والمدير التنفيذي ومسؤول شؤون المتدربين فقط. / The chairman, the CEO and the trainee affairs officer only.', 'FORBIDDEN');
     const cert = await Certificate.findById(req.params.id);
     if (!cert) throw new HttpError(404, 'Not found.');
     if (cert.kind !== 'manual') throw new HttpError(400, 'الربط متاح للشهادات اليدوية فقط. / Only hand-written certificates are linked here.', 'NOT_MANUAL');
@@ -129,11 +221,15 @@ exports.manualTypes = async (req, res) => {
 
 const isoDay = (d) => new Date(d).toISOString().slice(0, 10);
 
-// Whether the customer has paid everything the payment rule asks for before a certificate
+// Whether the customer has paid everything the payment rule asks for before a certificate.
+// noCharge: no amount was ever recorded for the program, so nobody knows whether it is paid: the
+// system issues nothing on its own (a person may, from the certificates page).
 async function paymentCheck(enrollment) {
     const rule = await getSetting('certificates.paymentRule');
-    if (rule === 'off') return { clear: true, byCurrency: [] };
-    return rule === 'enrollment' ? outstandingFor({ enrollment: enrollment._id }) : outstandingFor({ customer: enrollment.customer });
+    if (rule === 'off') return { clear: true, byCurrency: [], noCharge: false };
+    const customer = enrollment.customer._id || enrollment.customer;
+    const owed = rule === 'enrollment' ? await outstandingFor({ enrollment: enrollment._id }) : await outstandingFor({ customer });
+    return { ...owed, noCharge: !(await hasCharge({ enrollment: enrollment._id, customer })) };
 }
 
 // The certificate on the customer's page of the website, where it is viewed and downloaded as PDF
@@ -196,6 +292,7 @@ async function issueOne(req, { enrollmentId, moduleId, templateId, names, replac
     if (!replaces && !waive) {
         const pay = await paymentCheck(e);
         if (!pay.clear) throw new HttpError(409, `لا تصدر الشهادة قبل سداد المتبقي: ${R.money(pay.byCurrency)}. / The certificate is issued only after the balance is paid: ${R.money(pay.byCurrency)}.`, 'UNPAID');
+        if (pay.noCharge && req.user.role === 'system') throw new HttpError(409, 'مفيش مبلغ متسجل على العميل للبرنامج ده. / No amount is recorded for this program.', 'NO_CHARGE');
     }
 
     const programModule = mod ? await ProgramModule.findById(mod.module).select('hours').lean() : null;
@@ -247,6 +344,8 @@ async function issueOne(req, { enrollmentId, moduleId, templateId, names, replac
         version,
         replaces: replaces ? replaces._id : null,
         paymentWaiver: waive || '',
+        // the customer chose the PDF only: no paper copy waits to be printed and delivered
+        delivery: { paper: { needed: e.certificateDelivery !== 'pdf' } },
         statusHistory: [{ status: 'Valid', reason: replaces ? `Reissue of ${replaces.cert_num}` : waive ? `Issued with balance waived: ${waive}` : 'Issued', by: req.user.id, byName: req.user.name, at: now }]
     });
 
@@ -327,6 +426,7 @@ exports.eligible = async (req, res) => {
         const e = enrollments.find((x) => String(x._id) === it.enrollment);
         if (!checked[it.enrollment]) checked[it.enrollment] = await paymentCheck({ _id: e._id, customer: e.customer._id });
         it.unpaid = checked[it.enrollment].clear ? null : checked[it.enrollment].byCurrency;
+        it.noCharge = checked[it.enrollment].noCharge;
     }
     res.json({ items });
 };
@@ -342,13 +442,14 @@ exports.list = async (req, res) => {
     if (q.status) and.push({ status: String(q.status) });
     if (q.kind) and.push({ kind: String(q.kind) });
     if (q.delivery === 'not_emailed') and.push({ kind: { $ne: 'legacy' }, 'delivery.emailedAt': null });
-    if (q.delivery === 'paper_pending') and.push({ kind: { $ne: 'legacy' }, status: 'Valid', 'delivery.paper.status': { $ne: 'delivered' } });
+    if (q.delivery === 'paper_pending') and.push({ kind: { $ne: 'legacy' }, status: 'Valid', 'delivery.paper.status': { $ne: 'delivered' }, 'delivery.paper.needed': { $ne: false } });
     if (q.delivery === 'paper_ready') and.push({ 'delivery.paper.status': 'ready' });
     if (oid(q.customer)) and.push({ customer: oid(q.customer) });
     if (oid(q.enrollment)) and.push({ enrollment: oid(q.enrollment) });
     if (q.q) {
         const text = String(q.q).trim().slice(0, 60);
-        and.push({ $or: [{ cert_num: text.toUpperCase() }, { trainee_name: new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') }] });
+        const rx = require('../../lib/looseMatch').looseRx(text, 60);
+        and.push({ $or: [{ cert_num: rx }, { trainee_name: rx }, { nameEn: rx }, { program_name: rx }] });
     }
     const filter = { $and: and };
     const [items, total] = await Promise.all([
@@ -517,3 +618,99 @@ exports._issueOne = issueOne;
 exports.reissueOne = reissueOne;
 exports._paymentCheck = paymentCheck;
 exports._emailCertificate = emailCertificate;
+
+// ---- corrections and deleting (5 Dec 2026) ----
+// The owner and the assistant correct a certificate after it was issued (a name, the program, the
+// date, the hours, the modules of a transcript...) or delete one issued by mistake. Every change is
+// kept on the certificate (edits) and in the audit log; a delete keeps a copy in the audit log.
+
+const ownerOnly = (req) => {
+    if (!['owner', 'service'].includes(P.roleLevel(req.user.role))) throw new HttpError(403, 'رئيس مجلس الإدارة والمدير التنفيذي ومسؤول شؤون المتدربين فقط. / The chairman, the CEO and the trainee affairs officer only.', 'FORBIDDEN');
+};
+const EDIT_KEYS = ['cert_num', 'trainee_name', 'nameEn', 'program_name', 'programNameEn', 'program_type', 'docType', 'hours', 'issue_date', 'design'];
+const plain = (v) => JSON.parse(JSON.stringify(v === undefined ? null : v));
+
+exports.update = async (req, res) => {
+    ownerOnly(req);
+    const cert = await Certificate.findById(req.params.id);
+    if (!cert) throw new HttpError(404, 'Not found.');
+    if (cert.kind === 'legacy') throw new HttpError(400, 'الشهادات القديمة (PDF) لا تُعدّل؛ احذفها واكتب واحدة جديدة. / Old PDF certificates are not edited; delete it and write a new one.', 'LEGACY');
+    const b = req.body || {};
+    const before = Object.fromEntries(EDIT_KEYS.map((k) => [k, plain(cert[k])]));
+    const d = cert.design || {};
+    if (cert.kind === 'manual') {
+        const t = d.transcript || {};
+        // what is not sent stays as it was
+        const merged = {
+            docType: b.docType ?? cert.docType, gender: b.gender ?? d.gender,
+            name: b.name ?? cert.trainee_name, nameEn: b.nameEn ?? cert.nameEn,
+            program: b.program ?? cert.program_name, programEn: b.programEn ?? cert.programNameEn,
+            hours: b.hours ?? cert.hours, date: b.date ?? cert.issue_date,
+            specialization: b.specialization ?? t.specialization, degree: b.degree ?? t.degree,
+            admittedYear: b.admittedYear ?? t.admittedYear, conferredYear: b.conferredYear ?? t.conferredYear,
+            rows: b.rows ?? t.rows
+        };
+        const p = await prepareManual(merged);
+        let number = cert.cert_num;
+        if (b.number != null && str(b.number, 30).toUpperCase() !== cert.cert_num) {
+            number = str(b.number, 30).toUpperCase();
+            if (!MANUAL_NUMBER.test(number)) throw new HttpError(400, 'رقم الشهادة: حروف إنجليزية وأرقام وشرطة فقط (3 إلى 30). / Certificate number: letters, digits and dashes (3 to 30).', 'BAD_NUMBER');
+            if (await Certificate.exists({ cert_num: number, _id: { $ne: cert._id } })) throw new HttpError(409, `الرقم ${number} مستخدم في شهادة أخرى. / The number ${number} is already used.`, 'DUPLICATE');
+        }
+        const doc = manualDoc(req, p, number, cert.batchNo);
+        for (const k of EDIT_KEYS) cert[k] = doc[k];
+    } else {
+        // issued from an enrollment: the names, what it was for, the date, the hours and the wording
+        const { clean } = require('../../lib/inputCheck');
+        if (b.name != null) { const v = clean('nameAr', str(b.name, 160)); if (!v) throw new HttpError(400, 'اكتب الاسم بالعربي. / Write the Arabic name.', 'NAME_REQUIRED'); cert.trainee_name = v; }
+        if (b.nameEn != null) cert.nameEn = clean('nameEn', str(b.nameEn, 160));
+        if (b.date != null) {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(String(b.date))) throw new HttpError(400, 'تاريخ غير صحيح. / Invalid date.', 'BAD_DATE');
+            cert.issue_date = String(b.date);
+        }
+        if (b.hours != null) cert.hours = Math.min(Math.max(parseInt(b.hours, 10) || 0, 0), 5000);
+        const next = { ...plain(d) };
+        if (b.program != null) { const v = str(b.program, 300); if (!v) throw new HttpError(400, 'اكتب اسم البرنامج. / Write the program.', 'PROGRAM_REQUIRED'); next.subjectAr = v; }
+        if (b.programEn != null) next.subjectEn = str(b.programEn, 300) || next.subjectAr;
+        if (['male', 'female'].includes(b.gender)) next.gender = b.gender;
+        cert.design = next;
+        cert.markModified('design');
+    }
+    const after = Object.fromEntries(EDIT_KEYS.map((k) => [k, plain(cert[k])]));
+    const changes = {};
+    for (const k of EDIT_KEYS) if (JSON.stringify(before[k]) !== JSON.stringify(after[k])) changes[k] = k === 'design' ? { from: '…', to: '…' } : { from: before[k], to: after[k] };
+    if (!Object.keys(changes).length) return res.json({ item: await Certificate.findById(cert._id).select('-pdf_data').populate(POP), changed: false });
+    const reason = str(b.reason, 500);
+    cert.edits.push({ at: new Date(), by: req.user.id, byName: req.user.name, reason, changes: Object.fromEntries(Object.entries(changes).filter(([k]) => k !== 'design')) });
+    cert.$locals.correcting = true;
+    await cert.save();
+    await audit.record(req, { action: 'certificate.corrected', resource: 'certificates', resourceId: cert._id, summary: cert.cert_num, reason, changes: Object.fromEntries(Object.entries(changes).filter(([k]) => k !== 'design')) });
+    if (cert.customer) await addEvent(req, cert.customer, 'certificate', `${cert.cert_num}: corrected (${Object.keys(changes).filter((k) => k !== 'design').join(', ') || 'wording'})`);
+    res.json({ item: await Certificate.findById(cert._id).select('-pdf_data').populate(POP), changed: true });
+};
+
+exports.remove = async (req, res) => {
+    ownerOnly(req);
+    const cert = await Certificate.findById(req.params.id).select('-pdf_data');
+    if (!cert) throw new HttpError(404, 'Not found.');
+    const reason = str(req.body && req.body.reason, 500);
+    // a copy in the audit log: what it was, so it can be written again if deleted by mistake
+    const copy = plain(cert.toObject({ virtuals: false }));
+    delete copy.design;
+    await Certificate.deleteOne({ _id: cert._id }, { allowDelete: true });
+    // what it was tied to goes back as if it had not been issued
+    if (cert.kind === 'module' && cert.enrollment && cert.module) {
+        await Enrollment.updateOne({ _id: cert.enrollment, 'modules.module': cert.module, 'modules.status': 'certificate_issued' }, { $set: { 'modules.$.status': 'approved' } });
+    }
+    if (cert.replaces) {
+        // deleting the newer copy brings the one it replaced back
+        await Certificate.collection.updateOne({ _id: cert.replaces, replacedBy: cert._id, status: 'Replaced' }, {
+            $set: { status: 'Valid', statusReason: '', replacedBy: null, updatedAt: new Date() },
+            $push: { statusHistory: { status: 'Valid', reason: `The newer copy ${cert.cert_num} was deleted`, by: oid(req.user.id), byName: req.user.name, at: new Date() } }
+        });
+    }
+    if (cert.replacedBy) await Certificate.collection.updateOne({ _id: cert.replacedBy }, { $set: { replaces: null } });
+    if (cert.customer) await addEvent(req, cert.customer, 'certificate', `${cert.cert_num}: deleted${reason ? ` — ${reason}` : ''}`);
+    await audit.record(req, { action: 'certificate.deleted', resource: 'certificates', resourceId: cert._id, summary: `${cert.cert_num}: ${cert.trainee_name} · ${cert.program_name}`, reason, meta: { copy } });
+    res.json({ ok: true });
+};

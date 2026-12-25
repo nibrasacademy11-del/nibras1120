@@ -12,12 +12,12 @@
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://www.nibras-ac.com/pages/ar/accessibility.html" />
   <meta property="og:image" content="https://www.nibras-ac.com/assets/img/logo.png" />
-  <link rel="icon" type="image/png" href="/assets/img/logo.png" />
+  <link rel="icon" type="image/png" sizes="96x96" href="/assets/img/favicon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=El+Messiri:wght@500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=El+Messiri:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261130" />
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261224f" />
 </head>
 <body>
 
@@ -29,8 +29,8 @@
     </div>
     <div id="cartItems" class="cart-items"></div>
     <div class="cart-footer">
-      <div class="cart-total"><span>الإجمالي:</span><strong id="cartTotal">0.00 US$</strong></div>
-      <a href="/pages/ar/checkout.html" class="btn-primary">إرسال طلب التسجيل <i class="fab fa-whatsapp"></i></a>
+      <div class="cart-total"><span>الإجمالي:</span><strong id="cartTotal">0 ر.س</strong></div>
+      <a href="/pages/ar/checkout.html" class="btn-primary">إتمام الدفع <i class="fas fa-credit-card" aria-hidden="true"></i></a>
     </div>
   </div>
   <div id="cartOverlay" class="cart-overlay" onclick="toggleCart(event)"></div>
@@ -43,16 +43,16 @@
   <nav id="navbar" class="navbar">
     <div class="nav-container">
       <a href="/index.html" class="nav-logo">
-        <img src="/assets/img/logo.png" alt="أكاديمية نبراس للتدريب والتأهيل المهني" width="54" height="54" />
+        <img src="/assets/img/logo-216.webp" alt="أكاديمية نبراس للتدريب والتأهيل المهني" width="54" height="54" />
         <span>أكاديمية نبراس</span>
       </a>
       <ul class="nav-links" id="navLinks">
         <li><a href="/index.html" class="nav-link">الرئيسية</a></li>
-        <li><a href="/pages/ar/about.html" class="nav-link">عن نبراس</a></li>
-        <li><a href="/pages/ar/programs.html" class="nav-link">البرامج والخدمات</a></li>
+        <li><a href="/pages/ar/programs.html" class="nav-link">البرامج</a></li>
         <li><a href="/pages/ar/corporate.html" class="nav-link">حلول الشركات</a></li>
+        <li><a href="/pages/ar/application.html" class="nav-link">استمارة التسجيل</a></li>
+        <li><a href="/pages/ar/about.html" class="nav-link">عن نبراس</a></li>
         <li><a href="/pages/ar/contact.html" class="nav-link">تواصل معنا</a></li>
-        <li><a href="/pages/ar/verify.html" class="nav-link">التحقق من الشهادات</a></li>
       </ul>
       <div class="nav-actions">
         <a href="/pages/en/accessibility.html" class="lang-switch-btn"><i class="fas fa-globe"></i> English</a>
@@ -67,11 +67,11 @@
   <div class="mobile-menu" id="mobileMenu">
     <ul>
       <li><a href="/index.html">الرئيسية</a></li>
-      <li><a href="/pages/ar/about.html">عن نبراس</a></li>
-      <li><a href="/pages/ar/programs.html">البرامج والخدمات</a></li>
+      <li><a href="/pages/ar/programs.html">البرامج</a></li>
       <li><a href="/pages/ar/corporate.html">حلول الشركات</a></li>
+      <li><a href="/pages/ar/application.html">استمارة التسجيل</a></li>
+      <li><a href="/pages/ar/about.html">عن نبراس</a></li>
       <li><a href="/pages/ar/contact.html">تواصل معنا</a></li>
-      <li><a href="/pages/ar/verify.html">التحقق من الشهادات</a></li>
       <li id="mobileNavAuth"><a href="/pages/ar/login.html" class="mobile-btn">تسجيل الدخول</a></li>
     </ul>
   </div>
@@ -107,15 +107,17 @@
       <div class="container">
         <div class="footer-grid">
           <div class="footer-brand">
-            <img src="/assets/img/logo.png" alt="أكاديمية نبراس" width="72" height="72" loading="lazy" />
+            <img src="/assets/img/logo-216.webp" alt="أكاديمية نبراس" width="72" height="72" loading="lazy" />
             <h4>نبراس للتدريب والتأهيل المهني</h4>
             <p>معرفة تُطوّر. مهارات تُمكّن. مستقبل نصنعه معاً.</p>
-            <div class="social-links">
+            <div class="footer-social-row"><div class="social-links">
               <a href="https://www.facebook.com/nibars8883" class="social-link" aria-label="Facebook" target="_blank" rel="noopener"><i class="fab fa-facebook-f"></i></a>
               <a href="https://www.instagram.com/nibars8883" class="social-link" aria-label="Instagram" target="_blank" rel="noopener"><i class="fab fa-instagram"></i></a>
               <a href="https://x.com/nibras8883" class="social-link" aria-label="X" target="_blank" rel="noopener"><i class="fab fa-x-twitter"></i></a>
               <a href="https://www.linkedin.com/in/nibras-academy-5803a239b" class="social-link" aria-label="LinkedIn" target="_blank" rel="noopener"><i class="fab fa-linkedin-in"></i></a>
               <a href="https://wa.me/201112220796" class="social-link" aria-label="WhatsApp" target="_blank" rel="noopener"><i class="fab fa-whatsapp"></i></a>
+            </div>
+              <div class="footer-pay" aria-label="طرق الدفع"><img src="/assets/img/payments/tabby.svg" alt="تابي" width="60" height="24" loading="lazy" /><img src="/assets/img/payments/tamara.webp" alt="تمارا" width="73" height="24" loading="lazy" /></div>
             </div>
           </div>
           <div class="footer-links-col">
@@ -123,19 +125,20 @@
             <ul>
               <li><a href="/index.html">الرئيسية</a></li>
               <li><a href="/pages/ar/about.html">عن نبراس</a></li>
-              <li><a href="/pages/ar/programs.html">البرامج والخدمات</a></li>
               <li><a href="/pages/ar/corporate.html">حلول الشركات</a></li>
+              <li><a href="/articles">المقالات</a></li>
+              <li><a href="/pages/ar/application.html">استمارة التسجيل</a></li>
               <li><a href="/pages/ar/contact.html">تواصل معنا</a></li>
             </ul>
           </div>
           <div class="footer-links-col">
-            <h5>البرامج والمسارات</h5>
+            <h5>البرامج</h5>
             <ul>
+              <li><a href="/pages/ar/programs.html">كل البرامج</a></li>
               <li><a href="/pages/ar/pro_courses.html">الدورات التدريبية</a></li>
               <li><a href="/pages/ar/diploma.html">الدبلومات المهنية</a></li>
               <li><a href="/pages/ar/masters.html">الماجستير المهني</a></li>
               <li><a href="/pages/ar/phd.html">الدكتوراه المهنية</a></li>
-              <li><a href="/pages/ar/corporate.html">تدريب الشركات</a></li>
             </ul>
           </div>
           <div class="footer-links-col">
@@ -164,9 +167,9 @@
   <button class="scroll-top" id="scrollTop" aria-label="العودة للأعلى"><i class="fas fa-arrow-up"></i></button>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="/assets/js/site-content.js?v=20261130"></script>
+  <script src="/assets/js/site-content.js?v=20261224f"></script>
 
   <script src="/assets/js/specialties.js?v=20261101"></script>
-  <script src="/assets/js/script.js?v=20261130"></script>
+  <script src="/assets/js/script.js?v=20261224f"></script>
 </body>
 </html>

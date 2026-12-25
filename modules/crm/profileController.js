@@ -45,18 +45,25 @@ function currentValues(customer, user) {
     };
 }
 
+const rules = require('../../assets/js/input-rules');
+
 // One value checked and cleaned; throws with a message the customer understands
 function cleanValue(field, raw) {
     const v = str(raw, 200);
     const bad = (ar, en) => { throw new HttpError(400, `${ar} / ${en}`, 'INVALID_VALUE'); };
     switch (field) {
-        case 'nameAr':
-            if (v.length < 5 || !/[؀-ۿ]/.test(v) || /[A-Za-z0-9]/.test(v)) bad('اكتب الاسم بالعربي كاملاً كما في الهوية', 'Write the full name in Arabic, as on the ID');
-            return v.replace(/\s+/g, ' ');
-        case 'nameEn':
-            if (!/^[A-Za-z][A-Za-z .'-]{3,199}$/.test(v)) bad('اكتب الاسم بالحروف الإنجليزية كما في الجواز', 'Write the full name in English letters, as in the passport');
-            return v.replace(/\s+/g, ' ');
+        case 'nameAr': {
+            const r = rules.check('nameAr', v);
+            if (!r.ok || r.value.length < 5) bad('اكتب الاسم بالعربي كاملاً كما في الهوية (حروف عربي بس)', 'Write the full name in Arabic letters, as on the ID');
+            return r.value;
+        }
+        case 'nameEn': {
+            const r = rules.check('nameEn', v);
+            if (!r.ok || r.value.length < 4) bad('اكتب الاسم بالحروف الإنجليزية كما في الجواز', 'Write the full name in English letters, as in the passport');
+            return r.value;
+        }
         case 'phone': {
+            if (!rules.check('phone', v).ok) bad('رقم الموبايل أرقام بس', 'The mobile number is digits only');
             const digits = data.normalizePhone(v);
             if (digits.length < 7 || digits.length > 16) bad('رقم الموبايل غير صحيح', 'The mobile number is not valid');
             return v.slice(0, 30);
@@ -151,6 +158,19 @@ exports.mine = async (req, res) => {
     });
 };
 
+// The payment page, filled in for a signed-in customer (25 Dec 2026): the phone app sends its customers
+// there to pay, so nothing is typed again. The country is one of the page's own list, or empty.
+exports.checkout = async (req, res) => {
+    const { user, customer } = await myFile(req);
+    const { LIST, countryName, countryOfPhone } = require('../../lib/countries');
+    const v = currentValues(customer, user);
+    const country = countryName(v.country);
+    res.json({
+        nameAr: v.nameAr || user.name || '', nameEn: v.nameEn, email: v.email, phone: v.phone,
+        country: LIST.some(([ar]) => ar === country) ? country : countryOfPhone(v.phone)
+    });
+};
+
 // Fills empty fields only; a field that has a value answers LOCKED
 exports.complete = async (req, res) => {
     const { user, customer } = await myFile(req);
@@ -205,7 +225,7 @@ exports.request = async (req, res) => {
     const r = await ProfileRequest.create({ customer: customer._id, user: user._id, changes, reason });
     await addEvent(req, customer._id, 'profile_request', `Change requested on the website: ${changes.map((c) => c.field).join(', ')} — ${reason}`);
     // The owner and customer service see it in their notifications
-    const reviewers = await User.find({ role: { $in: ['super_admin', 'assistant', 'customer_support'] }, status: 'active' }).select('_id').lean();
+    const reviewers = await User.find({ role: { $in: ['super_admin', 'assistant', 'customer_support', 'customer_service'] }, status: 'active' }).select('_id').lean();
     for (const u of reviewers) {
         await notify(u._id, { type: 'profile_request', titleAr: `طلب تعديل بيانات: ${customer.nameAr}`, titleEn: `Data change request: ${customer.nameEn || customer.nameAr}`, bodyAr: changes.map((c) => accountEmails.FIELD_LABELS[c.field]).join('، '), link: '/profile-requests' });
     }

@@ -16,7 +16,10 @@ const communicationSchema = new mongoose.Schema({
     by: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null, index: true },
     inquiry: { type: mongoose.Schema.Types.ObjectId, ref: 'Inquiry', default: null },
     // What the message was for, when sent by the system or a finance action (e.g. payment_reminder)
-    kind: { type: String, default: '', index: true }
+    kind: { type: String, default: '', index: true },
+    // Deleted from the file by the owner or the general manager; kept here with its earlier values
+    archived: { type: Boolean, default: false },
+    edits: [{ _id: false, at: Date, by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, previous: mongoose.Schema.Types.Mixed }]
 }, { timestamps: true });
 
 communicationSchema.statics.CHANNELS = CHANNELS;

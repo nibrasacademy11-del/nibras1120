@@ -7,6 +7,7 @@ const bcrypt = require('bcryptjs');
 const mongoose = require('mongoose');
 const Invitation = require('../../models/TeamInvitation');
 const Team = require('../../models/Team');
+const { runBy } = require('../../lib/teams');
 const User = require('../../models/User');
 const Employee = require('../../models/Employee');
 const P = require('../../lib/permissions');
@@ -51,7 +52,7 @@ async function invitableTeams(req) {
     const scope = P.scopeFor(req.user.grants, 'teams.invite');
     if (scope === 'all') return Team.find({ active: true }).select('nameAr leader department').lean();
     if (scope === 'department') return Team.find({ active: true, _id: { $in: (req.user.departmentTeamIds || []).map(oid) } }).select('nameAr leader department').lean();
-    if (scope === 'team') return Team.find({ active: true, leader: oid(req.user.id) }).select('nameAr leader department').lean();
+    if (scope === 'team') return Team.find(runBy(oid(req.user.id))).select('nameAr leader department').lean();
     return [];
 }
 
@@ -127,7 +128,7 @@ exports.create = async (req, res) => {
     const staffByEmail = email ? await User.findOne({ email, role: { $in: P.ROLES.filter((r) => r !== 'customer') }, status: 'active' }).select('_id').lean() : null;
     const empByPhone = await Employee.find({ status: 'active', phone: { $ne: '' } }).select('phone').lean();
     if (staffByEmail || empByPhone.some((e) => normalizePhone(e.phone) === phoneKey)) {
-        throw new HttpError(409, 'الشخص ده موظف بالفعل. نقله بين الفرق بيكون من المالك أو الموارد البشرية. / This person is already on the staff.', 'ALREADY_STAFF');
+        throw new HttpError(409, 'الشخص ده موظف بالفعل. نقله بين الفرق بيكون من رئيس مجلس الإدارة أو المدير التنفيذي. / This person is already on the staff.', 'ALREADY_STAFF');
     }
 
     const token = crypto.randomBytes(32).toString('base64url');
@@ -284,7 +285,7 @@ exports.publicAccept = async (req, res) => {
         return res.json({ status: 'active' });
     }
     // Tell the inviter and everyone who approves invitations
-    const approvers = await User.find({ role: 'super_admin', status: 'active' }).select('_id').lean();
+    const approvers = await User.find({ role: { $in: P.MANAGEMENT_ROLES }, status: 'active' }).select('_id').lean();
     for (const to of new Set([String(idOf(inv.invitedBy)), ...approvers.map((u) => String(u._id))])) {
         await notify(to, { type: 'invitation.accepted', titleAr: `${inv.name} قبل دعوة الفريق`, titleEn: `${inv.name} accepted the team invitation`, bodyAr: 'مستنية موافقة الإدارة', link: '/my-team', dedupeKey: `inv-acc:${inv._id}:${to}` });
     }
@@ -306,8 +307,8 @@ exports.publicReject = async (req, res) => {
 exports.myTeam = async (req, res) => {
     const Task = require('../../models/Task');
     const Review = require('../../models/PerformanceReview');
-    const led = await Team.find({ leader: oid(req.user.id), active: true }).select('nameAr department leader').populate('department', 'nameAr').lean();
-    const own = led.length ? [] : await Team.find({ _id: { $in: (req.user.teamIds || []).map(oid) }, active: true }).select('nameAr department leader').populate('department', 'nameAr').lean();
+    const led = await Team.find(runBy(oid(req.user.id))).select('nameAr department leader manager').populate('department', 'nameAr').lean();
+    const own = led.length ? [] : await Team.find({ _id: { $in: (req.user.teamIds || []).map(oid) }, active: true }).select('nameAr department leader manager').populate('department', 'nameAr').lean();
     const teams = led.length ? led : own;
     const ids = teams.map((t) => t._id);
     const members = await Employee.find({ team: { $in: ids }, status: 'active' }).select('user employeeNo nameAr jobTitle team hireDate').sort({ nameAr: 1 }).lean();
@@ -328,9 +329,9 @@ exports.myTeam = async (req, res) => {
     const byUser = (list) => Object.fromEntries(list.map((x) => [String(x._id || x.user), x]));
     const t = byUser(tasks);
     const rv = byUser(reviews);
-    const leaders = await User.find({ _id: { $in: teams.map((x) => x.leader).filter(Boolean) } }).select('name').lean();
+    const leaders = await User.find({ _id: { $in: teams.flatMap((x) => [x.leader, x.manager]).filter(Boolean) } }).select('name').lean();
     res.json({
-        teams: teams.map((x) => ({ _id: x._id, nameAr: x.nameAr, department: x.department ? x.department.nameAr : '', leader: (leaders.find((l) => String(l._id) === String(x.leader)) || {}).name || '', iLead: String(x.leader) === String(req.user.id) })),
+        teams: teams.map((x) => ({ _id: x._id, nameAr: x.nameAr, department: x.department ? x.department.nameAr : '', leader: (leaders.find((l) => String(l._id) === String(x.leader)) || {}).name || '', manager: (leaders.find((l) => String(l._id) === String(x.manager)) || {}).name || '', iLead: String(x.leader) === String(req.user.id) })),
         members: members.map((m) => ({
             user: m.user, employeeNo: m.employeeNo, name: m.nameAr, jobTitle: m.jobTitle, team: m.team, since: m.hireDate,
             isMe: String(m.user) === String(req.user.id),

@@ -10,6 +10,9 @@ const userSchema = new mongoose.Schema({
     role: { type: String, enum: [...ROLES, ...Object.keys(LEGACY_ROLES)], default: 'student' },
     // A disabled account cannot sign in, and its records stay for transfer to another employee
     status: { type: String, enum: ['active', 'disabled'], default: 'active', index: true },
+    // Set when an employee was deleted for good (24 Dec 2026): only the name is left, for old receipts and
+    // salary sheets. Never signs in and never appears in a list of accounts.
+    deletedAt: { type: Date, default: null },
     // The academy's primary owner (info@nibras-ac.com). Set only by tools/promote-super-admin.js
     // --primary on the server, never from the portal; nobody can demote, disable or delete it there.
     // The role decides permissions; this flag only adds protection (the email alone proves nothing).
@@ -37,10 +40,28 @@ const userSchema = new mongoose.Schema({
     },
     // Set for accounts created with a temporary password; the portal asks for a new one first
     mustChangePassword: { type: Boolean, default: false },
+    // The temporary password staff gave a customer (1 Dec 2026), encrypted so the staff and customer
+    // service can read it to the customer until they choose their own. Cleared when the password changes;
+    // the customer's own password is never readable by anyone.
+    tempPasswordEnc: { type: String, default: '' },
+    // A staff member's personal sign-up link (/r/<code>): customers who sign up through it are theirs
+    refCode: { type: String, default: undefined, index: { unique: true, sparse: true } },
+    // A staff member's own WhatsApp number (digits with the country code, 9 Dec 2026). Visitors who came
+    // through their link reach this number from the website's WhatsApp buttons.
+    whatsapp: { type: String, default: '' },
+    // A team leader's (or higher) own mailbox on the academy's domain, for emailing customers from the
+    // portal under their own name (9 Dec 2026). The password is encrypted (lib/fieldCrypto) and never read.
+    mailbox: {
+        address: { type: String, default: '' },
+        // mailbox: their own mailbox and password; alias: a forwarder of the academy's mailbox (9 Dec 2026)
+        mode: { type: String, enum: ['mailbox', 'alias'], default: 'mailbox' },
+        passEnc: { type: String, default: '', select: false },
+        connectedAt: { type: Date, default: null }
+    },
     lastLoginAt: Date
 }, { timestamps: true });
 
 // Fields never sent to the browser
-userSchema.statics.PRIVATE_FIELDS = '-password -resetPasswordToken -resetPasswordExpire -emailVerifyToken -emailVerifyExpire -tokenVersion -twoFactor';
+userSchema.statics.PRIVATE_FIELDS = '-password -mailbox.passEnc -tempPasswordEnc -resetPasswordToken -resetPasswordExpire -emailVerifyToken -emailVerifyExpire -tokenVersion -twoFactor';
 
 module.exports = mongoose.model('User', userSchema);

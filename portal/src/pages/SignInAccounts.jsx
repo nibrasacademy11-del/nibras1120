@@ -7,9 +7,57 @@ import { Link } from 'react-router-dom';
 import { api, pickMessage } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useI18n } from '../i18n.jsx';
-import { Loading, Modal, Pager, Pill, useLoad } from '../components/ui.jsx';
+import { ErrorBox, Loading, Modal, Pager, Pill, useAction, useLoad, useTyped } from '../components/ui.jsx';
 
-const ROLES = ['super_admin', 'assistant', 'team_leader', 'employee', 'customer'];
+const ROLES = ['super_admin', 'assistant', 'team_manager', 'team_leader', 'customer_service', 'employee', 'customer'];
+
+// The teams a manager runs, ticked in a list. A team already with another manager says whose it is.
+export function TeamPicks({ teams, value, onChange, userId }) {
+  const { t, label } = useI18n();
+  if (!teams.length) return <p className="muted">{t('tmg_noTeams')}</p>;
+  return (
+    <div className="team-picks">
+      {teams.map((x) => (
+        <label key={x._id} className="check">
+          <input type="checkbox" checked={value.includes(x._id)} onChange={(e) => onChange(e.target.checked ? [...value, x._id] : value.filter((v) => v !== x._id))} />
+          <span>
+            <strong>{label({ ar: x.nameAr, en: x.nameEn })}</strong>
+            <small className="muted"> · {t('mt_leader')}: {x.leader?.name || '—'}{x.manager && String(x.manager._id) !== String(userId) ? ` · ${t('tmg_with')} ${x.manager.name}` : ''}</small>
+          </span>
+        </label>
+      ))}
+    </div>
+  );
+}
+
+// The teams of someone who already is a manager
+export function ManagedTeams({ user, onClose, onSaved }) {
+  const { t } = useI18n();
+  const state = useLoad('/api/v2/teams');
+  return (
+    <Modal title={`${t('tmg_choose')}: ${user.name}`} onClose={onClose}>
+      <Loading state={state}>{(d) => <ManagedTeamsForm user={user} teams={d.items} onClose={onClose} onSaved={onSaved} />}</Loading>
+    </Modal>
+  );
+}
+const managedBy = (teams, id) => teams.filter((x) => x.manager && String(x.manager._id) === String(id)).map((x) => x._id);
+function ManagedTeamsForm({ user, teams, onClose, onSaved }) {
+  const { t } = useI18n();
+  const [picks, setPicks] = useState(managedBy(teams, user._id));
+  const { busy, error, run } = useAction();
+  const save = () => run(() => api(`/api/v2/team-managers/${user._id}`, { method: 'PUT', body: { teams: picks } })).then(onSaved).catch(() => {});
+  return (
+    <div className="stack">
+      <p className="muted" style={{ margin: 0 }}>{t('tmg_hint')}</p>
+      <TeamPicks teams={teams.filter((x) => x.active || picks.includes(x._id))} value={picks} onChange={setPicks} userId={user._id} />
+      <ErrorBox error={error} />
+      <div className="row">
+        <button type="button" className="btn btn--primary" disabled={busy} onClick={save}>{t('save')}</button>
+        <button type="button" className="btn btn--ghost" onClick={onClose}>{t('cancel')}</button>
+      </div>
+    </div>
+  );
+}
 
 // Choosing someone's role; used here and on the Employees page
 export function RoleDialog({ user, onClose, onSaved }) {
@@ -19,11 +67,14 @@ export function RoleDialog({ user, onClose, onSaved }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const isOwner = me.user.role === 'super_admin';
+  const teams = useLoad('/api/v2/teams');
+  const [picks, setPicks] = useState([]);
   const save = async () => {
     setBusy(true);
     setError('');
     try {
       await api(`/api/v2/users/${user._id}/role`, { method: 'POST', body: { role } });
+      if (role === 'team_manager' && picks.length) await api(`/api/v2/team-managers/${user._id}`, { method: 'PUT', body: { teams: picks } });
       onSaved(role);
     } catch (e) {
       setError(pickMessage(e.message, lang));
@@ -42,6 +93,12 @@ export function RoleDialog({ user, onClose, onSaved }) {
           </label>
         ))}
       </div>
+      {role === 'team_manager' && user.role !== 'team_manager' && (
+        <div className="stack">
+          <strong>{t('tmg_choose')}</strong>
+          <Loading state={teams}>{(d) => <TeamPicks teams={d.items.filter((x) => x.active)} value={picks} onChange={setPicks} userId={user._id} />}</Loading>
+        </div>
+      )}
       <p className="muted"><small>{t('sa_note')}</small></p>
       {error && <div className="alert alert--error">{error}</div>}
       <div className="row">
@@ -60,6 +117,7 @@ export default function SignInAccounts() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const state = useLoad(`/api/v2/accounts?page=${page}&kind=${kind}&q=${encodeURIComponent(search)}`, [kind]);
+  useTyped(q, (v) => { setPage(1); setSearch(v); });
   const team = kind === 'staff';
   const [edit, setEdit] = useState(null);
   const [done, setDone] = useState(null);

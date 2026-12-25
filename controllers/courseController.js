@@ -1,6 +1,8 @@
 const Course = require('../models/Course');
 const mongoose = require('mongoose');
+const P = require('../lib/permissions');
 const specialties = require('../assets/js/specialties');
+const { cleanText, cleanList } = require('../lib/cleanText');
 
 const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -8,15 +10,44 @@ const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$
 const EDITABLE_FIELDS = [
     'titleAr', 'titleEn', 'slug', 'type', 'specialty', 'descriptionAr', 'descriptionEn',
     'objectivesAr', 'objectivesEn', 'topicsAr', 'topicsEn', 'audienceAr', 'audienceEn',
-    'outcomesAr', 'outcomesEn', 'duration', 'deliveryMethod', 'price', 'discountPercent', 'currency', 'image',
+    'outcomesAr', 'outcomesEn', 'duration', 'deliveryMethod', 'price', 'pdfPrice', 'priceNoteAr', 'priceNoteEn', 'discountPercent', 'currency', 'image',
     'status', 'featured', 'certificateType', 'seoTitleAr', 'seoTitleEn', 'seoDescriptionAr',
-    'seoDescriptionEn'
+    'seoDescriptionEn', 'durationEn', 'deliveryMethodEn', 'certificateTypeEn'
 ];
+
+// What the website shows of a program from the management system (5 Dec 2026): its modules (محاور)
+// with their hours, and the groups a visitor can still join, with their dates and times. Edited in
+// the staff portal (Programs page); the visitor sees the same thing.
+async function publicPlan(course) {
+    const ProgramModule = require('../models/ProgramModule');
+    const Cohort = require('../models/Cohort');
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const [mods, groups] = await Promise.all([
+        ProgramModule.find({ program: course._id, active: true, auto: { $ne: true } }).select('titleAr titleEn descriptionAr descriptionEn hours order').sort({ order: 1, createdAt: 1 }).lean(),
+        Cohort.find({ program: course._id, status: { $in: ['planned', 'open', 'running'] }, $or: [{ startDate: null }, { startDate: { $gte: new Date(today.getTime() - 60 * 864e5) } }, { status: 'open' }] })
+            .select('nameAr nameEn startDate endDate schedule delivery capacity status').sort({ startDate: 1 }).limit(6).lean()
+    ]);
+    let seats = {};
+    if (groups.length) {
+        const CohortMember = require('../models/CohortMember');
+        const counts = await CohortMember.aggregate([{ $match: { cohort: { $in: groups.map((g) => g._id) }, status: 'active' } }, { $group: { _id: '$cohort', n: { $sum: 1 } } }]);
+        seats = Object.fromEntries(counts.map((c) => [String(c._id), c.n]));
+    }
+    return {
+        modules: mods.map((m) => ({ titleAr: m.titleAr, titleEn: m.titleEn, descriptionAr: m.descriptionAr, descriptionEn: m.descriptionEn, hours: m.hours || 0 })),
+        groups: groups.map((g) => ({
+            nameAr: g.nameAr, nameEn: g.nameEn, startDate: g.startDate, endDate: g.endDate, schedule: g.schedule, delivery: g.delivery, status: g.status,
+            // only "full" or how many seats are left when there is a limit; never who joined
+            seatsLeft: g.capacity ? Math.max(0, g.capacity - (seats[String(g._id)] || 0)) : null
+        }))
+    };
+}
+exports.publicPlan = publicPlan;
 
 function pickEditable(body) {
     const data = {};
     for (const field of EDITABLE_FIELDS) {
-        if (body[field] !== undefined) data[field] = body[field];
+        if (body[field] !== undefined) data[field] = Array.isArray(body[field]) ? cleanList(body[field]) : cleanText(body[field]);
     }
     return data;
 }
@@ -31,7 +62,7 @@ function makeSlug(text) {
 // The admin panel is Arabic, so failures are explained in Arabic
 const FIELD_NAMES = {
     titleAr: 'اسم البرنامج', slug: 'رابط الصفحة', type: 'المسار', specialty: 'التخصص',
-    price: 'السعر', discountPercent: 'نسبة الخصم (من 0 إلى 90)', status: 'الحالة'
+    price: 'السعر', pdfPrice: 'السعر بشهادة PDF', discountPercent: 'نسبة الخصم (من 0 إلى 90)', status: 'الحالة'
 };
 
 function saveError(res, error, fallback) {
@@ -47,10 +78,12 @@ function saveError(res, error, fallback) {
     res.status(500).json({ message: fallback });
 }
 
+const CARD_LEAVES_OUT = ['objectives', 'topics', 'audience', 'outcomes', 'seoTitle', 'seoDescription'].map((f) => `-${f}Ar -${f}En`).join(' ') + ' -content -description';
+
 exports.getAllCourses = async (req, res) => {
     try {
         const { type, specialty, status, search, featured, ids, limit, page } = req.query;
-        const isAdmin = !!req.user && req.user.role === 'super_admin';
+        const isAdmin = !!req.user && P.isManagement(req.user.role);
         const query = {};
 
         // The cart and checkout ask for the programs they hold, to show current prices
@@ -112,7 +145,9 @@ exports.getAllCourses = async (req, res) => {
         const skip = (p - 1) * lim;
 
         const total = await Course.countDocuments(query);
+        // view=card: what a card shows, without the long lists of the program's own page
         const courses = await Course.find(query)
+            .select(req.query.view === 'card' ? CARD_LEAVES_OUT : '')
             .sort({ featured: -1, createdAt: -1 })
             .skip(skip)
             .limit(lim);
@@ -137,11 +172,11 @@ exports.getCourseById = async (req, res) => {
             course = await Course.findOne({ slug: identifier });
         }
 
-        const isAdmin = !!req.user && req.user.role === 'super_admin';
+        const isAdmin = !!req.user && P.isManagement(req.user.role);
         if (!course || (course.status === 'hidden' && !isAdmin)) {
             return res.status(404).json({ message: 'Program not found.' });
         }
-        res.json({ course });
+        res.json({ course, ...(await publicPlan(course)) });
     } catch (error) {
         res.status(500).json({ message: 'Server error.' });
     }
