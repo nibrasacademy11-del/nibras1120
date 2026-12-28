@@ -1,8 +1,9 @@
 // The cart. Paying is on the website: the button opens its payment page with everything filled in.
-import { router, useFocusEffect } from 'expo-router';
+import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { Btn, Cl, Cover, F1, Ib, Note, Page, Price, Row, Rw, Seg, Sheet, T, Tag, Tap, Void, openProgram, toast, useTheme } from '@/kit';
+import { SELLS } from '@/lib/shop';
 import { errorText } from '@/lib/api';
 import { seePrograms } from '@/lib/browse';
 import { LV, useCatalog, type Program } from '@/lib/catalog';
@@ -15,7 +16,8 @@ import { programsOf } from '@/screens/bits';
 import { useTalk } from '@/screens/talk';
 
 let goOn = false;   // signing in was the step before paying
-export default function Cart() {
+export default function CartPage() { return SELLS ? <Cart /> : <Redirect href="/programs" />; }
+function Cart() {
   const { t, lang } = useI18n();
   const { c } = useTheme();
   const { me } = useSession();

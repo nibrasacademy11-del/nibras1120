@@ -266,7 +266,7 @@ exports.createPayout = async (req, res) => {
         return p;
     });
     await audit.record(req, { action: 'commission.paid', resource: 'commissions', resourceId: payout._id, summary: `${payout.payoutNo}: ${payout.amount} ${base}`, meta: { lines: payout.lines.length } });
-    await notify(beneficiary, { type: 'commission_paid', titleAr: `تم صرف عمولة ${payout.amount} ${base}`, titleEn: `Commission of ${payout.amount} ${base} was paid`, link: '/commissions' });
+    await notify(beneficiary, { type: 'commission_paid', titleAr: `تم صرف عمولة ${payout.amount} ${base}`, titleEn: `Commission of ${payout.amount} ${base} was paid`, link: '/commissions?tab=mine' });
     res.status(201).json({ item: payout });
 };
 

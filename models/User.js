@@ -13,6 +13,9 @@ const userSchema = new mongoose.Schema({
     // Set when an employee was deleted for good (24 Dec 2026): only the name is left, for old receipts and
     // salary sheets. Never signs in and never appears in a list of accounts.
     deletedAt: { type: Date, default: null },
+    // The customer asked to delete their account (28 Dec 2026): it is erased on dueAt, 30 days later,
+    // unless they cancel (modules/core/accountDeletion.js)
+    deletion: { requestedAt: { type: Date, default: null }, dueAt: { type: Date, default: null } },
     // The academy's primary owner (info@nibras-ac.com). Set only by tools/promote-super-admin.js
     // --primary on the server, never from the portal; nobody can demote, disable or delete it there.
     // The role decides permissions; this flag only adds protection (the email alone proves nothing).

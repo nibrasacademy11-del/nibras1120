@@ -35,7 +35,9 @@ const inquirySchema = new mongoose.Schema({
         course: { type: mongoose.Schema.Types.ObjectId, ref: 'Course', default: null }
     },
     // How the customer chose to pay at checkout; the online gateways are added here later
-    paymentMethod: { type: String, enum: ['', 'service', 'bank'], default: '' },
+    paymentMethod: { type: String, enum: ['', 'service', 'bank', 'online'], default: '' },
+    // Paid online from the website: written by modules/pay when the gateway confirms it (28 Dec 2026)
+    paidOnline: { at: Date, amount: Number, currency: String },
     // the advertisement they came from (lib/adSource.js)
     ad: {
         link: { type: mongoose.Schema.Types.ObjectId, ref: 'AdLink', default: null },

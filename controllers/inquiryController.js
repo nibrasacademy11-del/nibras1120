@@ -152,6 +152,18 @@ exports.createApplication = async (req, res) => {
 
 // Checkout sends program ids only. Titles, prices and the total come from the database,
 // so an edited cart in the browser cannot change what the order says.
+// An order of the same person for exactly the same programs, at the same prices, in the last day, that
+// nobody has closed or paid. The name counts too: a parent may register two children with one mobile.
+async function sameOrder(contact, items) {
+    const norm = (v) => String(v || '').replace(/\s+/g, ' ').trim();
+    const recent = await Inquiry.find({
+        phone: contact.phone, email: contact.email, inquiryType: ENROLLMENT_TYPE, status: { $in: ['New', 'In Progress'] },
+        'paidOnline.at': null, createdAt: { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) }
+    }).select('name items').sort({ createdAt: -1 }).limit(10).lean();
+    const keyOf = (list) => list.map((i) => `${i.course}|${i.certificate || ''}|${i.finalPrice}|${i.currency}`).sort().join(',');
+    return recent.find((i) => norm(i.name) === norm(contact.name) && keyOf(i.items || []) === keyOf(items)) || null;
+}
+
 exports.createEnrollment = async (req, res) => {
     const isEN = req.body.lang === 'en';
     try {
@@ -197,11 +209,27 @@ exports.createEnrollment = async (req, res) => {
         const total = totals.length === 1 ? totals[0].amount : 0;
         const totalText = totals.map((x) => money(x.amount, x.currency)).join(' + ');
         const lines = items.map((item, i) => `${i + 1}- ${item.title} (${money(item.finalPrice, item.currency)})`).join('\n');
-        const paymentMethod = req.body.paymentMethod === 'bank' ? 'bank' : 'service';
-        const payLine = paymentMethod === 'bank' ? (isEN ? '\n\n*Payment:* bank transfer' : '\n\n*طريقة الدفع:* تحويل بنكي') : '';
+        // Paying online (28 Dec 2026): only while a gateway is on, and for one currency
+        const canPayOnline = totals.length === 1 && total > 0 && require('../modules/pay/onlinePayments').options().on;
+        const paymentMethod = req.body.paymentMethod === 'bank' ? 'bank' : req.body.paymentMethod === 'online' && canPayOnline ? 'online' : 'service';
+        const payLine = paymentMethod === 'bank' ? (isEN ? '\n\n*Payment:* bank transfer' : '\n\n*طريقة الدفع:* تحويل بنكي')
+            : paymentMethod === 'online' ? (isEN ? '\n\n*Payment:* online' : '\n\n*طريقة الدفع:* الدفع الإلكتروني') : '';
         const message = (isEN
             ? `New enrollment request:\n\n*Trainee details:*\n- Name: ${contact.name}\n- Email: ${contact.email || '-'}\n- Phone: ${contact.phone}\n- Country: ${contact.country || '-'}\n\n*Selected programs:*\n${lines}\n\n*Total: ${totalText}*`
             : `طلب اشتراك جديد من الأكاديمية:\n\n*بيانات المتدرب:*\n- الاسم: ${contact.name}\n- البريد: ${contact.email || '-'}\n- الهاتف: ${contact.phone}\n- الدولة: ${contact.country || '-'}\n\n*البرامج المختارة:*\n${lines}\n\n*الإجمالي الكلي: ${totalText}*`) + payLine;
+
+        const answer = (id) => ({
+            message: isEN ? 'Request saved.' : 'تم حفظ طلبك.', whatsappText: message, total, totals,
+            receiptToken: require('../modules/finance/receiptController').tokenFor(id),
+            ...(canPayOnline ? { payToken: require('../modules/pay/payController').tokenFor(id) } : {})
+        });
+        // The same person sending the same order again (a double press, going back, another way to pay):
+        // it stays one order, and the team is not told twice
+        const same = await sameOrder(contact, items);
+        if (same) {
+            await Inquiry.updateOne({ _id: same._id }, { $set: { paymentMethod, message } });
+            return res.status(200).json(answer(same._id));
+        }
 
         const inquiry = await Inquiry.create({
             ...contact,
@@ -219,7 +247,7 @@ exports.createEnrollment = async (req, res) => {
         // The message joins the sender's customer file, or opens a new lead
         await file(req, inquiry);
 
-        res.status(201).json({ message: isEN ? 'Request saved.' : 'تم حفظ طلبك.', whatsappText: message, total, totals, receiptToken: require('../modules/finance/receiptController').tokenFor(inquiry._id) });
+        res.status(201).json(answer(inquiry._id));
     } catch (error) {
         console.error('Enrollment error:', error);
         res.status(500).json({ message: isEN ? 'Could not save your request. Please try again.' : 'تعذر حفظ طلبك. يرجى المحاولة مرة أخرى.' });
@@ -258,8 +286,15 @@ exports.updateInquiryStatus = async (req, res) => {
 
 exports.deleteInquiry = async (req, res) => {
     try {
-        const inquiry = await Inquiry.findByIdAndDelete(req.params.id);
+        // An order that was paid stays: it is what the payment was for
+        const inquiry = await Inquiry.findById(req.params.id);
         if (!inquiry) return res.status(404).json({ message: 'Inquiry not found.' });
+        const online = require('../modules/pay/onlinePayments');
+        const taken = await require('../models/OnlinePayment').exists({ inquiry: inquiry._id, status: { $in: online.TAKEN } });
+        if (taken || (inquiry.paidOnline && inquiry.paidOnline.at)) {
+            return res.status(409).json({ message: 'الطلب ده مدفوع، ومينفعش يتمسح. / This order is paid and cannot be deleted.', code: 'PAID' });
+        }
+        await Inquiry.deleteOne({ _id: inquiry._id });
         res.json({ message: 'Inquiry deleted successfully.' });
     } catch (error) {
         res.status(500).json({ message: 'Server error while deleting inquiry.' });

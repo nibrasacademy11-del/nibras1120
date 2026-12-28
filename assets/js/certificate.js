@@ -135,6 +135,9 @@
 
     async function boot() {
         const main = $('certPage');
+        // opened from the app: the certificate alone, without the website's menu and cart
+        const bare = new URLSearchParams(window.location.search).get('bare') === '1';
+        if (bare) document.querySelectorAll('.navbar, .mobile-menu, .footer, .cart-sidebar, .cart-overlay, .floating-cart, .whatsapp-float').forEach((el) => el.style.setProperty('display', 'none', 'important'));
         // the language switch keeps the certificate open
         document.querySelectorAll('.lang-switch-btn').forEach((el) => { el.href = `${el.getAttribute('href').split('?')[0]}${window.location.search}`; });
         const id = new URLSearchParams(window.location.search).get('id') || '';
@@ -161,9 +164,9 @@
         if (d.layout === 'nibras' && document.fonts && document.fonts.ready) await document.fonts.ready;
         main.innerHTML = `
             <div class="cert-toolbar">
-                <a class="pf-btn pf-btn--ghost" href="/pages/${L}/profile.html#certificates"><i class="fas fa-arrow-${isEN ? 'left' : 'right'}" aria-hidden="true"></i> ${h(T.back)}</a>
+                ${bare ? '' : `<a class="pf-btn pf-btn--ghost" href="/pages/${L}/profile.html#certificates"><i class="fas fa-arrow-${isEN ? 'left' : 'right'}" aria-hidden="true"></i> ${h(T.back)}</a>`}
                 <span class="cert-toolbar__gap"></span>
-                <a class="pf-btn pf-btn--ghost" href="${h(verifyUrl)}"><i class="fas fa-shield-halved" aria-hidden="true"></i> ${h(T.verify)}</a>
+                ${bare ? '' : `<a class="pf-btn pf-btn--ghost" href="${h(verifyUrl)}"><i class="fas fa-shield-halved" aria-hidden="true"></i> ${h(T.verify)}</a>`}
                 <button type="button" class="pf-btn pf-btn--ghost" id="certPrint"><i class="fas fa-print" aria-hidden="true"></i> ${h(T.print)}</button>
                 <button type="button" class="pf-btn" id="certDownload"><i class="fas fa-file-arrow-down" aria-hidden="true"></i> ${h(T.download)}</button>
             </div>

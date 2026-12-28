@@ -31,7 +31,7 @@ export default function PaymentPage() {
           {p.charge ? <Row icon="receipt-text" t={p.charge.description} s="المستحق" arrow={false} /> : null}
           <Row icon="landmark" t={nameOf(p.account)} s={`دخلت على حساب بـ${curName(p.currency)}`} arrow={false} />
           {p.reference ? <Row icon="tag" t={ltr(p.reference)} s="رقم العملية" arrow={false} /> : null}
-          <Row icon="users-round" t={nameOf(p.recordedBy)} s={`سجّلها ${date(p.createdAt)}${p.collectedBy ? `، والتحصيل باسم ${nameOf(p.collectedBy)}` : ''}`} arrow={false} />
+          <Row icon="users-round" t={p.recordedBy ? nameOf(p.recordedBy) : 'الدفع الإلكتروني'} s={`سجّلها ${date(p.createdAt)}${p.collectedBy ? `، والتحصيل باسم ${nameOf(p.collectedBy)}` : ''}`} arrow={false} />
           {p.note ? <Row icon="pencil" t={p.note} s="ملاحظة" lines={4} arrow={false} /> : null}
         </>
       ); }}</Q>

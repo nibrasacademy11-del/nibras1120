@@ -426,15 +426,15 @@ input[type="month"] { font: inherit; padding: 8px 10px; border: 1px solid var(--
 }
 
 /* ---- Phase 11: the academy's identity on printouts and receipts ---- */
-.brand-band { border-radius: 12px; overflow: hidden; border: 1px solid var(--border); margin-bottom: 14px; }
-.brand-band__top { display: flex; align-items: center; gap: 14px; background: var(--primary); color: #fff; padding: 12px 16px; }
-.brand-band__top img { width: 52px; height: 52px; background: #fff; border-radius: 10px; padding: 4px; object-fit: contain; }
-.brand-band__names { flex: 1; display: grid; }
-.brand-band__names strong { font-size: 1.1rem; }
-.brand-band__names small { color: #e0bc72; font-size: .8rem; }
-.brand-band__title { padding: 10px 16px 4px; border-top: 3px solid var(--gold); }
-.brand-band__title h1 { margin: 0; font-size: 1.25rem; color: var(--primary); }
-.brand-band__contacts { padding: 4px 16px 10px; font-size: .78rem; color: var(--muted); }
+.brand-band { margin-bottom: 14px; border-bottom: 1px solid var(--border); break-inside: avoid; }
+.brand-band__top { position: relative; display: flex; align-items: center; gap: 16px; background: #5a020e; color: #fff; padding: 14px 20px; border-bottom: 4px solid #c2933f; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.brand-band__top img { width: 64px; height: 64px; background: #fff; border-radius: 50%; padding: 3px; object-fit: contain; }
+.brand-band__names { flex: 1; display: grid; gap: 2px; }
+.brand-band__names strong { font-size: 1.15rem; }
+.brand-band__names small { color: #ecd3a0; font-size: .78rem; text-align: start; }
+.brand-band__title { padding: 12px 4px 2px; }
+.brand-band__title h1 { margin: 0; font-size: 1.45rem; color: #5a020e; }
+.brand-band__contacts { padding: 2px 4px 10px; font-size: .78rem; color: var(--muted); }
 .brand-band .print-meta { font-size: .75rem; color: #f3e6d0; text-align: end; }
 .receipt-no { display: grid; justify-items: end; gap: 4px; font-size: 1.1rem; font-weight: 700; }
 .receipt-no .pill { margin: 0; }
@@ -562,3 +562,9 @@ tr.row-late td:first-child { border-inline-start: 3px solid var(--danger); }
 .doc-pick:has(select) { flex-wrap: wrap; }
 .doc-pick b { white-space: nowrap; }
 .doc-pick select { order: 9; flex: 1 0 100%; width: 100%; }
+
+/* the academy's paper documents (doc-nibras.js) */
+.paper { min-height: 200px; margin-bottom: 18px; }
+.modal .paper { max-width: 100%; }
+.pay-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px 20px; }
+.pay-facts small { display: block; color: var(--muted); }

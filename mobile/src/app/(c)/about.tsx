@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import { Body, Clock, Fly, Glyph, PARTNERS, Row, Rw, T, Tap, useFly, useTheme } from '@/kit';
+import { SELLS } from '@/lib/shop';
 import { count } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { openPublic } from '@/lib/web';
@@ -31,7 +32,7 @@ export default function About() {
             <Row icon="badge-check" t={t('جهات الاعتماد والشراكة', 'Accreditation and partners')} s={t(count(PARTNERS.length, ['جهة واحدة', 'جهتان', 'جهات', 'جهة']), `${PARTNERS.length} bodies`)} onPress={() => router.push('/partners' as any)} />
             <Row icon="scroll" t={t('الشروط والسياسات', 'Terms and policies')} onPress={() => router.push('/policy/terms' as any)} />
             <Row icon="phone" t={t('تواصل معنا وفروعنا', 'Contact and branches')} onPress={() => router.push('/contact' as any)} />
-            <Row icon="globe" t={t('زيارة الموقع', 'Visit the website')} s="nibras-ac.com" onPress={() => openPublic(lang === 'en' ? '/en' : '/')} />
+            {SELLS ? <Row icon="globe" t={t('زيارة الموقع', 'Visit the website')} s="nibras-ac.com" onPress={() => openPublic(lang === 'en' ? '/en' : '/')} /> : null}
           </View>
           <Rw g={10} style={{ justifyContent: 'center' }}>{SOCIAL.map(([k, url, name]) => <Tap key={k} onPress={() => openUrl(url)} accessibilityRole="link" accessibilityLabel={name} style={{ width: 52, height: 52, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: c.fld }}><Glyph k={k} s={21} c="ink" /></Tap>)}</Rw>
         </View>

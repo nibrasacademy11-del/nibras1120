@@ -81,7 +81,7 @@ const SETTING_DEFAULTS = {
     // A certificate is issued only when nothing is owed: on any of the customer's charges (customer),
     // on the enrollment's charges (enrollment), or no check (off)
     'certificates.paymentRule': 'customer',
-    // Name, contacts, tax number and VAT printed on receipts, invoices, statements and reports
+    // Name and contacts printed on receipts, statements and reports
     'academy.profile': require('../../lib/academy').PROFILE_DEFAULT,
     // Automatic payment reminders: days before the due date, days after it, and the channels
     'finance.reminders': require('../../lib/receivables').REMINDER_DEFAULTS,

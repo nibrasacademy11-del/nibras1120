@@ -157,3 +157,20 @@ input[type="number"], input[type="date"], input[type="month"], input[type="time"
 
 /* The buttons of one employee: a tidy block in the table, and a row that wraps on phones */
 .emp-actions { display: flex; flex-wrap: wrap; gap: 6px; min-width: 262px; }
+
+/* online payment */
+.op-share { display: grid; gap: 8px; }
+.op-share input { width: 100%; min-width: 0; font-size: .85rem; }
+.op-facts { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 0; font-size: .88rem; }
+p.muted.op-facts { display: block; }
+.op-alert { margin: 0; padding: 10px 12px; border: 1px solid var(--warn-border); border-radius: 10px; background: var(--warn-bg, transparent); }
+
+.chips + .wo-grid, .chips + .notice { margin-top: 14px; }
+
+/* the conversation of a training group (28 Dec 2026) */
+.gchat { display: grid; gap: 12px; }
+.gchat__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.gchat__list > li { border: 1px solid var(--line, #e5ddd3); border-radius: 12px; padding: 10px 14px; overflow-wrap: anywhere; }
+.gchat__list > li p { margin: 6px 0; white-space: pre-wrap; }
+.gchat__list > li.is-mine { background: rgba(90, 2, 14, .05); }
+.gchat__list > li.is-reported { border-color: #b3261e; }

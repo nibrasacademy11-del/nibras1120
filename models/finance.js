@@ -127,7 +127,9 @@ const paymentSchema = new mongoose.Schema({
     // Who brought the money in: the basis for commissions (phase 4)
     collectedBy: { type: ObjectId, ref: 'User', default: null, index: true },
     team: { type: ObjectId, ref: 'Team', default: null, index: true },
-    recordedBy: { type: ObjectId, ref: 'User', required: true },
+    // Nobody records an online payment: the system does, once the gateway confirms it (28 Dec 2026)
+    recordedBy: { type: ObjectId, ref: 'User', default: null, required() { return !this.online; } },
+    online: { type: String, default: null },   // "<OnlinePayment id>:<part>", so the same money is never recorded twice
     // Payments recorded by employees wait for finance to confirm the money arrived
     status: { type: String, enum: ['pending', 'confirmed', 'voided', 'rejected'], default: 'pending', index: true },
     confirmedBy: { type: ObjectId, ref: 'User', default: null },
@@ -142,6 +144,7 @@ const paymentSchema = new mongoose.Schema({
     correctedAt: { type: Date, default: null },
     correctedBy: { type: ObjectId, ref: 'User', default: null }
 }, { timestamps: true, optimisticConcurrency: true });
+paymentSchema.index({ online: 1 }, { unique: true, partialFilterExpression: { online: { $type: 'string' } } });
 paymentSchema.plugin(protectRecords, {
     mutable: ['status', 'confirmedBy', 'confirmedAt', 'refundedAmount', 'voidReason', 'voidedBy', 'voidedAt', 'period'],
     correctable: ['charge', 'enrollment', 'account', 'method', 'reference', 'amount', 'currency', 'rate', 'baseAmount', 'chargeAmount', 'paidAt', 'collectedBy', 'team', 'note', 'installmentNo', 'correctedAt', 'correctedBy']

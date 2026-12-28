@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { FlatList, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn, Chip, Clock, Empty, F1, Fail, Hs, Ib, Icon, Link, Loading, ProgramRow, Rw, Sheet, T, Tabs, Tap, buzz, specName, toast, useTheme } from '@/kit';
+import { SELLS } from '@/lib/shop';
 import { setBrowse, useBrowse, type Sort } from '@/lib/browse';
 import { LEVELS, LV, SPEC, useCatalog } from '@/lib/catalog';
 import { useI18n } from '@/lib/i18n';
@@ -30,13 +31,13 @@ export default function Programs() {
     if (now.includes(id)) setBrowse({ compare: now.filter((x) => x !== id) });
     else if (now.length < 3) { buzz(); setBrowse({ compare: [...now, id] }); } else toast(t('المقارنة بين ثلاثة برامج فقط', 'You can compare three programs'), true);
   };
-  const SORTS: [Sort, string][] = [['', t('المقترح', 'Suggested')], ['up', t('الأقل رسوماً', 'Lowest fee')], ['down', t('الأعلى رسوماً', 'Highest fee')], ['az', t('أبجدياً', 'A to Z')]];
+  const SORTS: [Sort, string][] = [['', t('المقترح', 'Suggested')], ...(SELLS ? [['up', t('الأقل رسوماً', 'Lowest fee')], ['down', t('الأعلى رسوماً', 'Highest fee')]] as [Sort, string][] : []), ['az', t('أبجدياً', 'A to Z')]];
   const head = (
     <View>
       <Rw px={20} style={{ minHeight: 52 }}>
         <F1><T v="h1" accessibilityRole="header">{t('البرامج', 'Programs')}</T></F1>
         <Ib n="heart" s={23} badge={favs.length} label={t('المفضلة', 'Saved')} onPress={() => router.push('/fav' as any)} />
-        <Ib n="shopping-bag" s={23} badge={cart.length} label={t('السلة', 'Cart')} onPress={() => router.push('/cart' as any)} style={{ marginEnd: -10 }} />
+        {SELLS ? <Ib n="shopping-bag" s={23} badge={cart.length} label={t('السلة', 'Cart')} onPress={() => router.push('/cart' as any)} style={{ marginEnd: -10 }} /> : null}
       </Rw>
       <Tap onPress={() => router.push('/search' as any)} accessibilityLabel={t('ابحث في البرامج', 'Search the programs')} style={{ flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 52, marginTop: 2, marginHorizontal: 20, paddingHorizontal: 18, borderRadius: 16, backgroundColor: c.fld }}>
         <Icon n="search" s={21} c="brt" /><T f="m" size={15.5} c="ink3">{t('برنامج، تخصص، أو محور', 'Program, specialty or topic')}</T>

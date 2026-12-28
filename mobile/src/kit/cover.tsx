@@ -2,6 +2,7 @@
 // own picture on the website shows that picture.
 import { router } from 'expo-router';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
+import { SELLS } from '@/lib/shop';
 import { mediaUrl } from '@/lib/api';
 import { LV, SPEC, type Level, type Program } from '@/lib/catalog';
 import { count } from '@/lib/format';
@@ -43,6 +44,7 @@ export function FavButton({ id, kind }: { id: string; kind?: 'o' }) {
 export const openProgram = (p: Pick<Program, 'id'>) => router.push({ pathname: '/program/[id]', params: { id: p.id } } as any);
 
 export function PriceOf({ p, size = 16 }: { p: Program; size?: number }) {
+  if (!SELLS) return null;
   return (
     <Rw g={8}>
       <Price n={p.price} cur={p.currency} size={size} />

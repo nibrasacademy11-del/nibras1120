@@ -145,7 +145,7 @@ exports.decide = async (req, res) => {
         titleEn: approve ? `Access approved for customer ${customer?.customerNo}` : `Access rejected for customer ${customer?.customerNo}`,
         bodyAr: note,
         bodyEn: note,
-        link: approve ? `/customers/${r.customer}` : '/access-requests'
+        link: approve ? `/customers/${r.customer}` : '/access-requests?box=outgoing'
     });
     res.json({ item: view(await r.populate(POP)) });
 };
@@ -167,7 +167,7 @@ exports.revoke = async (req, res) => {
     await addEvent(req, r.customer, 'access', `Access ${r.status} (${r.sections.join(', ')})`, { meta: { request: String(r._id) } });
     await audit.record(req, { action: `access.${r.status}`, resource: 'access_requests', resourceId: r._id, summary: customer ? customer.customerNo : String(r.customer), reason: str(req.body.reason) });
     if (r.status === 'revoked' && !isRequester) {
-        await notify(r.requester, { type: 'access_decision', titleAr: `تم إلغاء صلاحية الوصول للعميل ${customer?.customerNo}`, titleEn: `Access to customer ${customer?.customerNo} was revoked`, link: '/access-requests' });
+        await notify(r.requester, { type: 'access_decision', titleAr: `تم إلغاء صلاحية الوصول للعميل ${customer?.customerNo}`, titleEn: `Access to customer ${customer?.customerNo} was revoked`, link: '/access-requests?box=outgoing' });
     }
     res.json({ item: view(await r.populate(POP)) });
 };

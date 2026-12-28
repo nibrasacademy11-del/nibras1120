@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { api, pickMessage } from '../api.js';
 import { useI18n } from '../i18n.jsx';
 
@@ -50,6 +51,24 @@ export function useTyped(value, fn, delay = 250) {
     const timer = setTimeout(() => fn(String(value || '').trim()), delay);
     return () => clearTimeout(timer);
   }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+// The filter of a list, kept in the address (28 Dec 2026): a link opens the list on exactly what it
+// counted, and going back finds it as it was. defaults: { status: '', page: 1 }.
+export function useUrlFilter(defaults) {
+  const [params, setParams] = useSearchParams();
+  const f = {};
+  for (const [k, d] of Object.entries(defaults)) {
+    const v = params.get(k);
+    f[k] = v === null ? d : typeof d === 'number' ? parseInt(v, 10) || d : v;
+  }
+  const set = (patch) => {
+    const next = new URLSearchParams(params);
+    const all = 'page' in defaults && !('page' in patch) ? { ...patch, page: defaults.page } : patch;
+    for (const [k, v] of Object.entries(all)) { if (v === defaults[k]) next.delete(k); else next.set(k, String(v)); }
+    setParams(next, { replace: true });
+  };
+  return [f, set];
 }
 
 // The same spelling rules as the server (lib/looseMatch): أ إ آ ا, ة ه, ى ي, ؤ و, ئ ي, Arabic digits

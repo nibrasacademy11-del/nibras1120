@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Btn, Cl, CoverBig, Edge, F1, Icon, Link, Loading, OX, PHOTO, Page, Pic, Price, ProgramRow, Rw, Sq, T, Tap, openProgram, specName, useTheme } from '@/kit';
+import { SELLS } from '@/lib/shop';
 import { takeGoal } from '@/lib/browse';
 import { LEVELS, LV, specsOf, useCatalog, type Level } from '@/lib/catalog';
 import { useI18n } from '@/lib/i18n';
@@ -47,7 +48,7 @@ export default function Find() {
               <T v="sm" f="s" c="#eac784">{LV[p.level].one[lang]} · {p.duration}</T>
               <T v="h1" size={22} lh={33} c="#fff">{p.name}</T>
               {p.about ? <T v="sm" c="#ecd9cf" lines={2} style={{ marginTop: 4 }}>{p.about}</T> : null}
-              <Rw g={12} style={{ justifyContent: 'space-between', marginTop: 16 }}><Price n={p.price} cur={p.currency} size={18} c="#fff" /><Btn k="g" sm after="arrow-left" t={t('شاهد التفاصيل', 'See the details')} onPress={() => openProgram(p)} style={{ minHeight: 50 }} /></Rw>
+              <Rw g={12} style={{ justifyContent: 'space-between', marginTop: 16 }}>{SELLS ? <Price n={p.price} cur={p.currency} size={18} c="#fff" /> : null}<Btn k="g" sm after="arrow-left" t={t('شاهد التفاصيل', 'See the details')} onPress={() => openProgram(p)} style={{ minHeight: 50 }} /></Rw>
             </View>
           </View>
           {more.length ? <><T v="h2" style={{ marginTop: 28, marginBottom: 14 }}>{t(`في مجال ${specName(spec, 'ar')}`, `Also in ${specName(spec, 'en')}`)}</T><Cl g={20}>{more.map((x) => <ProgramRow key={x.id} p={x} />)}</Cl></> : null}

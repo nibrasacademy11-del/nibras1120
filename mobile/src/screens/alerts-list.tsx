@@ -2,6 +2,7 @@
 import { useMemo } from 'react';
 import { View } from 'react-native';
 import { Empty, Fail, Link, Loading, Sqi, T, Tap, toast, useTheme, type IconName, type SqKind } from '@/kit';
+import { SELLS } from '@/lib/shop';
 import { api, errorText } from '@/lib/api';
 import type { Alert } from '@/lib/alerts';
 import { ago, dayKey, todayKey } from '@/lib/format';
@@ -41,7 +42,7 @@ export function AlertsList({ q, staff }: { q: Answer; staff: boolean }) {
     return ([[t('اليوم', 'Today'), all.filter((a) => dayKey(a.createdAt) === today)], [t('سابقاً', 'Earlier'), all.filter((a) => dayKey(a.createdAt) !== today)]] as [string, Alert[]][]).filter(([, l]) => l.length);
   }, [q.data, t]);
   if (!q.data) return q.error ? <Fail e={q.error} retry={q.reload} /> : <Loading />;
-  if (!parts.length) return <Empty icon="bell" t={t('لا توجد إشعارات', 'No alerts')} s={staff ? 'أول ما يحصل حاجة تخصك هتلاقيها هنا.' : t('ما يخص برامجك ومدفوعاتك يظهر هنا.', 'What concerns your programs and payments shows here.')} />;
+  if (!parts.length) return <Empty icon="bell" t={t('لا توجد إشعارات', 'No alerts')} s={staff ? 'أول ما يحصل حاجة تخصك هتلاقيها هنا.' : SELLS ? t('ما يخص برامجك ومدفوعاتك يظهر هنا.', 'What concerns your programs and payments shows here.') : t('ما يخص برامجك ومحاضراتك يظهر هنا.', 'What concerns your programs and lectures shows here.')} />;
   return (
     <>
       {parts.map(([name, list], i) => (

@@ -42,6 +42,7 @@ function Order({ o, canAssign, onChange }) {
     <article className={`card wo-card wo-card--${o.kind}${o.status === 'New' ? ' is-new' : ''}`}>
       <header className="wo-card__top">
         <Pill tone={KIND_TONE[o.kind]}>{t(`wo_k_${o.kind}`)}</Pill>
+        {o.paidOnline && <Pill tone="ok">{t('wo_paid')} {o.paidOnline.amount.toLocaleString('en-US')} {o.paidOnline.currency}</Pill>}
         {o.paymentMethod && o.kind === 'order' && <Pill tone="muted">{t(`wo_pay_${o.paymentMethod}`)}</Pill>}
         {o.ad && <Pill tone="info">{t('wo_ad')}: {o.ad.name}</Pill>}
         <time dateTime={o.at} title={fmtDate(o.at)}>{ago(o.at)}</time>

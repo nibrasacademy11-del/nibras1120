@@ -70,7 +70,7 @@ exports.dashboard = async (req, res) => {
     // The general manager does everything the owner does but does not see the academy's totals and
     // charts on the home page (12 Dec 2026): only what waits for a decision
     if (P.normalizeRole(me.role) === 'assistant') {
-        out.attention = await require('../reports/insightsController').attention();
+        out.attention = await require('../reports/insightsController').attention(req.user);
     } else if (custScope === 'all') {
         const [counts, newThisMonth, unassigned, bySource, byCountry] = await Promise.all([
             statusCounts({}),
@@ -126,7 +126,11 @@ exports.runJobs = async () => {
     const certificates = await require('../learning/groupCertificates').runDue();
     // Installment reminders to customers (and the employee responsible) before and after due dates
     const payments = await require('../finance/reminderJobs').run();
-    return { reminded: due.length, lectures, certificates, payments };
+    // Online payments whose notice never arrived, or that are paid later at a shop (Fawry)
+    const online = await require('../pay/onlinePayments').checkOpen();
+    // Accounts whose owners asked to delete them 30 days ago
+    const accounts = await require('../core/accountDeletion').runDue();
+    return { reminded: due.length, lectures, certificates, payments, online, accounts };
 };
 
 // The same jobs by hand (curl with CRON_SECRET), e.g. right after a move

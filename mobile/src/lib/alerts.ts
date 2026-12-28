@@ -10,6 +10,7 @@ import { Platform } from 'react-native';
 import { api, hasToken, setToken } from './api';
 import { readConfig } from './config';
 import { readJson, writeJson } from './kv';
+import { SILENT, allowedAlerts } from './shop';
 import { getItem } from './storage';
 
 const TASK = 'nibras-alerts';
@@ -22,10 +23,12 @@ Notifications.setNotificationHandler({ handleNotification: async () => ({ should
 // "No sound after work": from 6 pm to 9 am, if the person asked for it
 function quiet() { if (!readJson('quiet', false)) return false; const h = new Date().getHours(); return h >= 18 || h < 9; }
 
+const offTypes = () => [...readJson<string[]>('alerts_off', []), ...SILENT];
+
 // Shows on the phone what this phone has not shown yet. `alerts_seen` is the time of the newest one.
 export async function showNew(items: Alert[]) {
   const seen = readJson('alerts_seen', 0);
-  const off = readJson<string[]>('alerts_off', []);
+  const off = offTypes();
   const fresh = items.filter((a) => !a.readAt && !off.includes(a.type) && +new Date(a.createdAt) > seen).sort((a, b) => +new Date(a.createdAt) - +new Date(b.createdAt));
   if (!fresh.length) return;
   writeJson('alerts_seen', +new Date(fresh[fresh.length - 1].createdAt));
@@ -45,7 +48,7 @@ async function look() {
   const who = JSON.parse((await getItem('nibras_me')) || 'null');
   const path = alertsPath(!!who?.user?.isStaff, !!(await readConfig()).features?.alerts);
   if (!path) return;
-  const r = await api<{ items: Alert[]; unread: number }>(path);
+  const r = allowedAlerts(await api<{ items: Alert[]; unread: number }>(path));
   await showNew(r.items || []);
   await Notifications.setBadgeCountAsync(r.unread || 0).catch(() => {});
 }
@@ -67,7 +70,7 @@ async function push() {
   const t = await Notifications.getDevicePushTokenAsync();
   const token = String(t.data || '');
   if (!token) return;
-  await api('/api/v2/me/devices', { method: 'POST', body: { token, platform: t.type, lang: readJson('lang', 'ar'), off: readJson<string[]>('alerts_off', []) } });
+  await api('/api/v2/me/devices', { method: 'POST', body: { token, platform: t.type, lang: readJson('lang', 'ar'), off: offTypes() } });
   writeJson('push_token', token);
 }
 

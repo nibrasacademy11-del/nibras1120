@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SELLS } from '@/lib/shop';
 import { Avatar } from './avatar';
 import { Btn, Body, Clock, Cover, F1, Ib, N, ProgramRow, Row, Rw, Sec, Sq, Sqi, T, Tag, Tap, Toggle, useTheme } from '@/kit';
 import { setLearn } from '@/lib/browse';
@@ -118,12 +119,12 @@ export function HomeTrainee() {
           </>
         ) : null}
 
-        {quizzes.length || owed.length ? (
+        {quizzes.length || (SELLS && owed.length) ? (
           <>
             <Sec t={t('مطلوب منك', 'Asked of you')} />
             <View style={{ paddingHorizontal: 20 }}>
               {quizzes.map(({ p, m }) => <Row key={m.module} icon="clipboard-check" k="go" t={t(`اختبار: ${m.titleAr}`, `Quiz: ${m.titleEn || m.titleAr}`)} s={t(p.titleAr, p.titleEn || p.titleAr)} onPress={() => router.push(`/quiz/${m.module}` as any)} />)}
-              {owed.map((x) => <Row key={x.id} icon="credit-card" k={x.late ? 'bad' : ''} t={`${x.no ? t(`القسط ${x.no}`, `Instalment ${x.no}`) : t('المتبقي', 'Remaining')} ${money(x.amount, x.currency, lang)}`} s={x.at ? (x.late ? t(`كان مستحقاً ${date(x.at, lang)}`, `Was due ${date(x.at, lang)}`) : t(`مستحق ${date(x.at, lang)}`, `Due ${date(x.at, lang)}`)) : x.name} onPress={() => router.push('/orders' as any)} />)}
+              {(SELLS ? owed : []).map((x) => <Row key={x.id} icon="credit-card" k={x.late ? 'bad' : ''} t={`${x.no ? t(`القسط ${x.no}`, `Instalment ${x.no}`) : t('المتبقي', 'Remaining')} ${money(x.amount, x.currency, lang)}`} s={x.at ? (x.late ? t(`كان مستحقاً ${date(x.at, lang)}`, `Was due ${date(x.at, lang)}`) : t(`مستحق ${date(x.at, lang)}`, `Due ${date(x.at, lang)}`)) : x.name} onPress={() => router.push('/orders' as any)} />)}
             </View>
           </>
         ) : null}

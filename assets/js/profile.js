@@ -34,7 +34,8 @@
         lecturesEmpty: 'No lectures yet. When your group starts, its lectures appear here.', join: 'Enter the lecture', recording: 'Watch the recording', cancelledL: 'Cancelled',
         state: { upcoming: 'Upcoming', open: 'Open now', ended: 'Held', cancelled: 'Cancelled' }, attended: 'You entered',
         passTitle: 'The lecture passcode', passText: 'Zoom may ask for this passcode. Copy it, then continue to Zoom.', copy: 'Copy', copied: 'Copied', goZoom: 'Continue to Zoom', minutes: 'min',
-        nextInst: 'Next instalment', lateInst: 'Late instalment', dueOn: 'Due on', payNow: 'Pay now', receiptsTitle: 'My transfer receipts', receiptStatus: { waiting: 'Being checked', recorded: 'Confirmed', rejected: 'Not accepted' }, bankTitle: 'The academy\'s bank accounts',
+        docsTitle: 'My documents', docKind: { statement: 'Payment statement', quote: 'Price quote' }, view: 'View', downloadPdf: 'Download PDF', accountPdf: 'Account statement PDF', making: 'Preparing the PDF…', pdfFailed: 'The PDF could not be made. Try again.',
+        nextInst: 'Next instalment', lateInst: 'Late instalment', dueOn: 'Due on', payNow: 'Pay now', payNext: 'Pay the next instalment', payAll: 'Pay all that is left', payTest: 'Test mode: no real money is taken.', receiptsTitle: 'My transfer receipts', receiptStatus: { waiting: 'Being checked', recorded: 'Confirmed', rejected: 'Not accepted' }, bankTitle: 'The academy\'s bank accounts',
         charged: 'Total due', remaining: 'Remaining', paid: 'Paid', installments: 'Installments', payments: 'Payments', noPayments: 'No payments yet.', print: 'Print', receipt: 'Receipt',
         instStatus: { paid: 'Paid', partial: 'Partly paid', due: 'Due', overdue: 'Overdue' },
         method: { cash: 'Cash', bank_transfer: 'Bank transfer', card: 'Card', wallet: 'Wallet', gateway: 'Online payment', cheque: 'Cheque', other: 'Other' },
@@ -46,6 +47,8 @@
         tempTitle: 'Choose a new password', tempText: 'You signed in with a temporary password from the academy. Choose your own password to continue.', tempCurrent: 'The temporary password',
         rate: 'Rate the lecture', rated: (p) => `Your rating: ${p}%`, rateTitle: 'How was this lecture?', rateHint: 'Your rating goes to the academy only and helps us improve.', rateNote: 'A note (optional)', rateNotePh: 'What did you like, and what could be better?', rateSend: 'Send the rating', rateDone: 'Thank you! Your rating was sent.', rateStars: (n) => `${n} of 5`, ratePick: 'Choose the stars first.',
         quiz: 'Test yourself', quizBest: (p) => `Best: ${p}%`, quizHint: 'Optional practice: it does not count toward attendance or your certificate. Try as often as you like.', quizSend: 'Show my result', quizResult: (a, b, p) => `${a} of ${b} correct (${p}%)`, quizAgain: 'Try again', quizAnswerAll: 'Answer every question first.', quizRight: 'Right answer', quizYours: 'Your answer',
+        delTitle: 'Delete my account', delText: 'The account and your personal data are deleted for good after 30 days. Until then it works as usual and you can cancel.', delKeep: 'Payment records and issued certificates are kept.', delMore: 'What is deleted and what is kept', delPw: 'Your password, to confirm', delBtn: 'Ask to delete my account',
+        delDone: 'Your request arrived. The account is deleted after 30 days.', delOn: (d) => `Your account will be deleted on ${d}`, delOnText: 'After this date it cannot be brought back. You can cancel now and keep it.', delCancel: 'Keep my account', delCancelled: 'The request was cancelled. Your account stays.',
         pwMismatch: 'The new passwords do not match.', pwShort: 'At least 8 characters.', devicesTitle: 'Other devices', devicesText: 'Signed in on a device you no longer use? Sign it out.', devicesBtn: 'Sign out other devices', devicesDone: (n) => `${n} device(s) signed out.`
     } : {
         hello: 'أهلاً بك', customerNo: 'رقم العميل', logout: 'تسجيل الخروج', loading: 'جارٍ التحميل…', error: 'حدث خطأ. أعد تحميل الصفحة.',
@@ -73,7 +76,8 @@
         lecturesEmpty: 'لا توجد محاضرات بعد. عندما تبدأ مجموعتك تظهر محاضراتها هنا.', join: 'ادخل المحاضرة', recording: 'شاهد التسجيل', cancelledL: 'ملغاة',
         state: { upcoming: 'قادمة', open: 'متاحة الآن', ended: 'انعقدت', cancelled: 'ملغاة' }, attended: 'دخلتها',
         passTitle: 'كود دخول المحاضرة', passText: 'قد يطلب زوم هذا الكود. انسخه ثم تابع إلى زوم.', copy: 'نسخ', copied: 'تم النسخ', goZoom: 'المتابعة إلى زوم', minutes: 'دقيقة',
-        nextInst: 'القسط القادم', lateInst: 'قسط متأخر', dueOn: 'موعده', payNow: 'ادفع الآن', receiptsTitle: 'إيصالات التحويل', receiptStatus: { waiting: 'قيد المراجعة', recorded: 'تم التأكيد', rejected: 'لم يُقبل' }, bankTitle: 'حسابات الأكاديمية البنكية',
+        docsTitle: 'مستنداتي', docKind: { statement: 'إفادة مالية', quote: 'عرض سعر' }, view: 'عرض', downloadPdf: 'تنزيل PDF', accountPdf: 'كشف حساب PDF', making: 'جارٍ تجهيز ملف PDF…', pdfFailed: 'تعذّر تجهيز الملف. حاول مرة أخرى.',
+        nextInst: 'القسط القادم', lateInst: 'قسط متأخر', dueOn: 'موعده', payNow: 'ادفع الآن', payNext: 'ادفع القسط القادم', payAll: 'ادفع المتبقي', payTest: 'وضع التجربة: لا يُخصم أي مبلغ حقيقي.', receiptsTitle: 'إيصالات التحويل', receiptStatus: { waiting: 'قيد المراجعة', recorded: 'تم التأكيد', rejected: 'لم يُقبل' }, bankTitle: 'حسابات الأكاديمية البنكية',
         charged: 'إجمالي المستحق', remaining: 'المتبقي', paid: 'المدفوع', installments: 'الأقساط', payments: 'المدفوعات', noPayments: 'لا توجد مدفوعات بعد.', print: 'طباعة', receipt: 'إيصال',
         instStatus: { paid: 'مدفوع', partial: 'مدفوع جزئياً', due: 'مستحق', overdue: 'متأخر' },
         method: { cash: 'نقدي', bank_transfer: 'تحويل بنكي', card: 'بطاقة', wallet: 'محفظة', gateway: 'دفع إلكتروني', cheque: 'شيك', other: 'أخرى' },
@@ -85,6 +89,8 @@
         tempTitle: 'اختر كلمة مرور جديدة', tempText: 'دخلت بكلمة مرور مؤقتة من الأكاديمية. اختر كلمة مرور خاصة بيك علشان تكمل.', tempCurrent: 'كلمة المرور المؤقتة',
         rate: 'قيّم المحاضرة', rated: (p) => `تقييمك: ${p}%`, rateTitle: 'إيه رأيك في المحاضرة؟', rateHint: 'تقييمك بيوصل للأكاديمية بس، وبيساعدنا نحسّن.', rateNote: 'ملاحظة (اختياري)', rateNotePh: 'إيه اللي عجبك، وإيه اللي ممكن يبقى أحسن؟', rateSend: 'إرسال التقييم', rateDone: 'شكراً! وصل تقييمك.', rateStars: (n) => `${n} من 5`, ratePick: 'اختار النجوم الأول.',
         quiz: 'اختبر نفسك', quizBest: (p) => `أفضل نتيجة: ${p}%`, quizHint: 'تدريب اختياري: مش بيتحسب في الحضور ولا في الشهادة. جرّب أكتر من مرة براحتك.', quizSend: 'اعرض نتيجتي', quizResult: (a, b, p) => `${a} صح من ${b} (${p}%)`, quizAgain: 'حاول تاني', quizAnswerAll: 'جاوب على كل الأسئلة الأول.', quizRight: 'الإجابة الصحيحة', quizYours: 'إجابتك',
+        delTitle: 'حذف حسابي', delText: 'يُحذف الحساب وبياناتك الشخصية نهائياً بعد 30 يوماً. حتى ذلك الوقت يعمل كالمعتاد ويمكنك إلغاء الطلب.', delKeep: 'تبقى سجلات المدفوعات والشهادات الصادرة.', delMore: 'ما الذي يُحذف وما الذي يبقى', delPw: 'كلمة المرور للتأكيد', delBtn: 'أطلب حذف حسابي',
+        delDone: 'وصل طلبك. يُحذف الحساب بعد 30 يوماً.', delOn: (d) => `سيُحذف حسابك يوم ${d}`, delOnText: 'بعد هذا اليوم لا يمكن استرجاعه. يمكنك إلغاء الطلب الآن والاحتفاظ بحسابك.', delCancel: 'إلغاء الطلب والاحتفاظ بحسابي', delCancelled: 'أُلغي الطلب، وحسابك باقٍ.',
         pwMismatch: 'كلمتا المرور الجديدتان غير متطابقتين.', pwShort: '8 أحرف على الأقل.', devicesTitle: 'الأجهزة الأخرى', devicesText: 'دخلت من جهاز لم تعد تستخدمه؟ سجّل خروجه.', devicesBtn: 'تسجيل الخروج من الأجهزة الأخرى', devicesDone: (n) => `تم تسجيل الخروج من ${n} جهاز.`
     };
 
@@ -164,7 +170,14 @@
         if (!me.user.emailVerifiedAt) {
             parts.push(`<div class="pf-alert pf-alert--warn"><i class="fas fa-envelope-circle-check" aria-hidden="true"></i><div><strong>${h(T.verifyTitle)}</strong><p>${h(T.verifyText(me.user.email))}</p></div><button type="button" class="pf-btn pf-btn--ghost" id="pfResend">${h(T.resend)}</button></div>`);
         }
+        const due = me.user.deletion && me.user.deletion.dueAt;
+        if (due) parts.unshift(`<div class="pf-alert pf-alert--warn"><i class="fas fa-user-xmark" aria-hidden="true"></i><div><strong>${h(T.delOn(fmtDay(due)))}</strong><p>${h(T.delOnText)}</p></div><button type="button" class="pf-btn" id="pfKeep">${h(T.delCancel)}</button></div>`);
         box.innerHTML = parts.join('');
+        const keep = $('pfKeep');
+        if (keep) keep.addEventListener('click', async () => {
+            busy(keep, true);
+            try { await apiFetch('/api/v2/me/deletion', { method: 'DELETE' }); me.user.deletion = null; showToast(T.delCancelled); notices(); show(); } catch (e) { showToast(errText(e), true); busy(keep, false); }
+        });
         const resend = $('pfResend');
         if (resend) resend.addEventListener('click', async () => {
             busy(resend, true);
@@ -192,6 +205,13 @@
         $('pfTabs').before(box);
         const j = box.querySelector('[data-join]');
         if (j) j.addEventListener('click', () => join(j));
+        // "Pay now" goes down to the pay button itself, also when the payments are already open
+        const p = box.querySelector('a[href="#payments"]');
+        if (p) p.addEventListener('click', () => {
+            let left = 20;
+            const go = () => { const at = document.querySelector('.pf-pay'); if (at) at.scrollIntoView({ block: 'center' }); else if (left--) setTimeout(go, 200); };
+            setTimeout(go, 50);
+        });
     }
 
     function tabs() {
@@ -657,24 +677,38 @@
 
     // ---- my payments ----
     async function renderPayments(panel) {
-        const [d, sent] = await Promise.all([apiFetch('/api/v2/my/finance'), apiFetch('/api/v2/my/receipts').catch(() => ({ items: [] }))]);
+        const [d, docs, sent, online] = await Promise.all([apiFetch('/api/v2/my/finance'), apiFetch('/api/v2/my/documents').catch(() => ({ items: [] })), apiFetch('/api/v2/my/receipts').catch(() => ({ items: [] })), apiFetch('/api/pay/options').catch(() => ({ on: false }))]);
+        // Paying online (28 Dec 2026): the next instalment, or everything left. The server works out both amounts
+        const payButtons = (c) => {
+            const all = c.status === 'active' ? (c.balance || {}).remaining : 0;
+            if (!online.on || !(all > 0)) return '';
+            const next = (c.installmentStatus || []).find((i) => i.remaining > 0);
+            const first = next ? Math.min(next.remaining, all) : all;
+            const b = (what, text, amount, kind) => `<button type="button" class="pf-btn${kind}" data-pay="${h(c._id)}" data-what="${what}">${h(text)} ${money(amount, c.currency)}</button>`;
+            return `<div class="pf-pay no-print">${b('next', first < all ? T.payNext : T.payAll, first, '')}${first < all ? b('all', T.payAll, all, ' pf-btn--ghost') : ''}${online.test ? `<small class="pf-small">${h(T.payTest)}</small>` : ''}</div>`;
+        };
+        // The papers (receipts, statements, quotes): drawn and turned into a PDF when asked for, never stored
+        const paper = (type, id) => `<span class="pf-paper no-print"><a class="pf-link" href="/pages/${L}/my-document.html?type=${type}&id=${h(id)}">${h(T.view)}</a><button type="button" class="pf-btn pf-btn--ghost pf-btn--sm" data-paper="${type}" data-id="${h(id)}"><i class="fas fa-file-arrow-down" aria-hidden="true"></i> ${h(T.downloadPdf)}</button></span>`;
         const totals = d.byCurrency.length ? `<div class="pf-stats">${d.byCurrency.map((x) => `
             <div class="pf-stat"><small>${h(T.charged)}</small><b>${money(x.charged, x.currency)}</b></div>
             <div class="pf-stat pf-stat--ok"><small>${h(T.paid)}</small><b>${money(x.paid, x.currency)}</b></div>
             <div class="pf-stat${x.remaining > 0 ? ' pf-stat--due' : ''}"><small>${h(T.remaining)}</small><b>${money(x.remaining, x.currency)}</b></div>`).join('')}</div>` : '';
         const inst = d.charges.length ? d.charges.map((c) => `
-            <div class="pf-charge"><h3>${h(c.description)}</h3>
+            <div class="pf-charge"><h3>${h(c.description)}</h3>${payButtons(c)}
                 <ul class="pf-list">${(c.installmentStatus || []).map((i) => `<li><span>${h(fmtDay(i.dueDate))}</span><span class="pf-row">${money(i.remaining || i.amount, c.currency)} ${pill(T.instStatus[i.status] || i.status, { paid: 'ok', overdue: 'bad', partial: 'info', due: '' }[i.status])}</span></li>`).join('')}</ul>
             </div>`).join('') : `<p class="pf-muted">${h(T.noPayments)}</p>`;
-        const pays = d.payments.length ? `<ul class="pf-list">${d.payments.map((p) => `
-            <li><span><b dir="ltr">${h(p.receiptNo)}</b><br><span class="pf-small">${h(fmtDay(p.paidAt))} · ${h(T.method[p.method] || p.method)}</span></span><b>${money(p.amount, p.currency)}</b></li>`).join('')}</ul>` : `<p class="pf-muted">${h(T.noPayments)}</p>`;
+        const pays = d.payments.length ? `<ul class="pf-list pf-list--papers">${d.payments.map((p) => `
+            <li><span><b dir="ltr">${h(p.receiptNo)}</b><br><span class="pf-small">${h(fmtDay(p.paidAt))} · ${h(T.method[p.method] || p.method)}</span></span><b>${money(p.amount, p.currency)}</b>${paper('receipt', p._id)}</li>`).join('')}</ul>` : `<p class="pf-muted">${h(T.noPayments)}</p>`;
+        const papers = docs.items.length ? `<section class="pf-card"><h2><i class="fas fa-file-lines" aria-hidden="true"></i> ${h(T.docsTitle)}</h2><ul class="pf-list pf-list--papers">${docs.items.map((x) => `
+            <li><span><b>${h(T.docKind[x.kind])}</b> <bdi dir="ltr">${h(x.no)}</bdi><br><span class="pf-small">${h(fmtDay(x.createdAt))}</span></span>${paper('issued', x._id)}</li>`).join('')}</ul></section>` : '';
         panel.innerHTML = `
-            <div class="pf-toolbar"><button type="button" class="pf-btn pf-btn--ghost" onclick="window.print()"><i class="fas fa-print" aria-hidden="true"></i> ${h(T.print)}</button></div>
+            <div class="pf-toolbar">${d.customer ? `<button type="button" class="pf-btn" data-paper="account"><i class="fas fa-file-arrow-down" aria-hidden="true"></i> ${h(T.accountPdf)}</button><button type="button" class="pf-btn pf-btn--ghost" data-paper="account" data-how="print"><i class="fas fa-print" aria-hidden="true"></i> ${h(T.print)}</button>` : ''}</div>
             ${totals}
             <div class="pf-grid pf-grid--even">
                 <section class="pf-card"><h2><i class="fas fa-calendar-days" aria-hidden="true"></i> ${h(T.installments)}</h2>${inst}</section>
                 <section class="pf-card"><h2><i class="fas fa-receipt" aria-hidden="true"></i> ${h(T.payments)}</h2>${pays}</section>
             </div>
+            ${papers}
             <section class="pf-card pf-transfer no-print">
                 <div id="pfReceipt"></div>
                 ${sent.items.length ? `<h3>${h(T.receiptsTitle)}</h3><ul class="pf-list">${sent.items.map((r) => `
@@ -683,6 +717,15 @@
             </section>`;
         receiptBox($('pfReceipt'), { send: (body) => apiFetch('/api/v2/my/receipts', { method: 'POST', body }) });
         window.NibrasBank.render($('pfBanks'));
+        panel.querySelectorAll('[data-paper]').forEach((b) => b.addEventListener('click', () => window.NibrasPaper.act(b, b.dataset.paper, b.dataset.id, b.dataset.how || 'download', { making: T.making, failed: T.pdfFailed })));
+        panel.querySelectorAll('[data-pay]').forEach((b) => b.addEventListener('click', async () => {
+            const all = panel.querySelectorAll('[data-pay]');
+            all.forEach((x) => busy(x, true));
+            try {
+                const r = await post('/api/v2/my/pay', { charge: b.dataset.pay, what: b.dataset.what });
+                window.location.href = r.url || `/pages/${L}/payment.html?p=${r.key}`;
+            } catch (e) { showToast(errText(e), true); all.forEach((x) => busy(x, false)); }
+        }));
     }
 
     // ---- my certificates: only issued ones (a certificate waiting for payment is not shown) ----
@@ -754,6 +797,14 @@
                     <p class="pf-muted">${h(T.devicesText)}</p>
                     <button type="button" class="pf-btn pf-btn--ghost" id="pfDevices">${h(T.devicesBtn)}</button>
                 </section>`}
+                ${forced || (me.user.deletion && me.user.deletion.dueAt) ? '' : `<section class="pf-card">
+                    <h2><i class="fas fa-user-xmark" aria-hidden="true"></i> ${h(T.delTitle)}</h2>
+                    <p class="pf-muted">${h(T.delText)} ${h(T.delKeep)} <a href="/pages/${L}/delete-account.html">${h(T.delMore)}</a></p>
+                    <form id="pfDelete" class="pf-form">
+                        <label class="pf-label">${h(T.delPw)}<input type="password" id="s_del" autocomplete="current-password" required /></label>
+                        <button type="submit" class="pf-btn pf-btn--ghost">${h(T.delBtn)}</button>
+                    </form>
+                </section>`}
             </div>`;
         $('pfPw').addEventListener('submit', async (ev) => {
             ev.preventDefault();
@@ -769,6 +820,19 @@
             } catch (e) { showToast(errText(e), true); } finally { busy(btn, false); }
         });
         if (forced) return;
+        if ($('pfDelete')) $('pfDelete').addEventListener('submit', async (ev) => {
+            ev.preventDefault();
+            const btn = ev.target.querySelector('button');
+            busy(btn, true);
+            try {
+                const r = await post('/api/v2/me/deletion', { password: $('s_del').value });
+                me.user.deletion = r.deletion;
+                showToast(T.delDone);
+                notices();
+                show();
+                $('pfNotice').scrollIntoView({ block: 'center' });
+            } catch (e) { showToast(errText(e), true); busy(btn, false); }
+        });
         $('pfDevices').addEventListener('click', async (ev) => {
             const btn = ev.currentTarget;
             busy(btn, true);

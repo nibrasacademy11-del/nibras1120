@@ -261,6 +261,7 @@ app.use('/api', require('./routes/siteRoutes'));
 app.use('/api/courses', require('./routes/courseRoutes'));
 app.use('/api/articles', require('./routes/articleRoutes'));
 app.use('/api/inquiries', require('./routes/inquiryRoutes'));
+app.use('/api/pay', require('./routes/payRoutes'));
 app.use('/api/v2', require('./routes/v2'));
 
 // Unknown API paths answer in JSON
@@ -281,7 +282,7 @@ app.get('/robots.txt', (req, res) => {
 });
 
 // Public pages plus every visible program, in both languages
-const SITEMAP_PAGES = ['about', 'programs', 'pro_courses', 'diploma', 'masters', 'phd', 'corporate', 'application', 'contact', 'verify', 'privacy', 'terms', 'refund', 'accessibility'];
+const SITEMAP_PAGES = ['about', 'programs', 'pro_courses', 'diploma', 'masters', 'phd', 'corporate', 'application', 'contact', 'verify', 'privacy', 'terms', 'refund', 'delete-account', 'accessibility'];
 app.get('/sitemap.xml', async (req, res) => {
     const Course = require('./models/Course');
     // each page with its other language next to it (hreflang), programs with their last change

@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
+import { PaperButtons } from '../components/Paper.jsx';
 import { useI18n } from '../i18n.jsx';
-import { ErrorBox, Field, Loading, Modal, Pill, StaffSelect, sendMoneyOut, useAction, useLoad } from '../components/ui.jsx';
+import { ErrorBox, Field, Loading, Modal, Pill, StaffSelect, sendMoneyOut, useAction, useLoad, useUrlFilter } from '../components/ui.jsx';
 import { Amounts, Money } from './Finance.jsx';
 
 const thisMonth = () => new Date().toISOString().slice(0, 7);
@@ -21,7 +22,7 @@ function Statement({ userId }) {
             <h2>{t('statement')}: {d.user.name} <small className="muted" dir="ltr">{d.period}</small></h2>
             <div className="row no-print">
               <input type="month" value={period} onChange={(e) => setPeriod(e.target.value)} />
-              <button type="button" className="btn btn--ghost" onClick={() => window.print()}>{t('print')}</button>
+              <PaperButtons kind="commission" data={{ data: d }} />
             </div>
           </div>
           {d.totals.map((x) => (
@@ -69,10 +70,10 @@ function Statement({ userId }) {
   );
 }
 
-function Overview({ onOpen }) {
+function Overview({ onOpen, month }) {
   const { t } = useI18n();
   const { can, me } = useAuth();
-  const [period, setPeriod] = useState(thisMonth());
+  const [period, setPeriod] = useState(month || thisMonth());
   const state = useLoad(`/api/v2/commissions/overview?period=${period}`, [period]);
   const [dialog, setDialog] = useState(null);
   const { error, run } = useAction();
@@ -227,21 +228,22 @@ export default function Commissions() {
   const { t } = useI18n();
   const { can, me } = useAuth();
   const wide = can('commissions.view', 'team');
-  const [tab, setTab] = useState(wide ? 'overview' : 'mine');
+  const [f, setF] = useUrlFilter({ tab: wide ? 'overview' : 'mine', period: '' });
   const [person, setPerson] = useState(null);
   const tabs = [...(wide ? ['overview'] : []), 'mine', ...(can('commissions.view', 'all') ? ['rates'] : [])];
+  const tab = tabs.includes(f.tab) ? f.tab : tabs[0];
   return (
     <>
       <h1 className="page-title">{t('commissionsNav')}</h1>
       <div className="tabs no-print">
-        {tabs.map((k) => <button key={k} type="button" className={`tab${tab === k && !person ? ' active' : ''}`} onClick={() => { setTab(k); setPerson(null); }}>{t(k === 'mine' ? 'myCommissions' : k === 'overview' ? 'commissionOverview' : 'ratesTab')}</button>)}
+        {tabs.map((k) => <button key={k} type="button" className={`tab${tab === k && !person ? ' active' : ''}`} onClick={() => { setF({ tab: k }); setPerson(null); }}>{t(k === 'mine' ? 'myCommissions' : k === 'overview' ? 'commissionOverview' : 'ratesTab')}</button>)}
       </div>
       {person ? (
         <>
           <button type="button" className="link no-print" onClick={() => setPerson(null)}>← {t('back')}</button>
           <Statement userId={person} />
         </>
-      ) : tab === 'overview' ? <Overview onOpen={setPerson} /> : tab === 'rates' ? <Rates /> : <Statement userId={me.user.id} />}
+      ) : tab === 'overview' ? <Overview key={f.period} month={f.period} onOpen={setPerson} /> : tab === 'rates' ? <Rates /> : <Statement userId={me.user.id} />}
     </>
   );
 }

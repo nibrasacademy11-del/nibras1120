@@ -103,6 +103,8 @@ router.post('/me/2fa/setup', sensitive, handle(security.twoFactorSetup));
 router.post('/me/2fa/enable', sensitive, handle(security.twoFactorEnable));
 router.post('/me/2fa/disable', sensitive, handle(security.twoFactorDisable));
 router.post('/me/2fa/recovery-codes', sensitive, handle(security.regenerateRecoveryCodes));
+router.post('/me/deletion', sensitive, handle(security.askDeletion));
+router.delete('/me/deletion', handle(security.cancelDeletion));
 router.get('/me/sessions', handle(security.listSessions));
 router.post('/me/sessions/revoke-others', handle(security.revokeOtherSessions));
 router.delete('/me/sessions/:id', validId(), handle(security.revokeSession));
@@ -348,6 +350,7 @@ router.post('/finance/periods/:key', all('accounts.approve'), handle(finSetup.se
 
 // ---- finance: customer money ----
 router.get('/my/finance', handle(money.myFinance));
+router.get('/my/payments/:id', validId(), handle(money.myPayment));
 router.get('/customers/:id/finance', validId(), can('customer_financial.view'), handle(money.customerFinance));
 router.post('/charges', can('customer_financial.create'), handle(money.createCharge));
 router.post('/charges/:id/discount', validId(), can('customer_financial.update'), handle(money.requestDiscount));
@@ -363,10 +366,21 @@ router.post('/payments', can('payments.create'), handle(money.createPayment));
 // bank transfer receipts customers send from the website (24 Dec 2026)
 const receipts = require('../modules/finance/receiptController');
 router.get('/my/receipts', handle(receipts.mine));
+router.get('/my/documents', handle(issuedDocs.mine));
+router.get('/my/documents/:id', validId(), handle(issuedDocs.mineOne));
 router.post('/my/receipts', rateLimit({ windowMs: 60 * 60 * 1000, max: 10, message: tooMany, keyBy: 'user' }), uploadFile, handle(receipts.send));
 router.get('/transfer-receipts', can('payments.create'), handle(receipts.list));
 router.get('/transfer-receipts/:id/file', validId(), can('payments.create'), handle(receipts.file));
 router.post('/transfer-receipts/:id/reject', validId(), can('payments.create'), handle(receipts.reject));
+// ---- finance: online payment (28 Dec 2026) ----
+const pay = require('../modules/pay/payController');
+router.post('/my/pay', rateLimit({ windowMs: 60 * 60 * 1000, max: 30, message: tooMany, keyBy: 'user' }), handle(pay.mine));
+router.get('/customers/:id/payment-links', validId(), can('payments.create'), handle(pay.links));
+router.post('/payment-links', can('payments.create'), rateLimit({ windowMs: 60 * 60 * 1000, max: 120, message: tooMany, keyBy: 'user' }), handle(pay.createLink));
+router.get('/online-payments', all('payments.update'), handle(pay.list));
+router.post('/online-payments/:id/check', validId(), can('payments.create'), handle(pay.check));
+router.post('/online-payments/:id/cancel', validId(), can('payments.create'), handle(pay.cancel));
+router.post('/online-payments/:id/resolve', validId(), all('payments.update'), handle(pay.resolve));
 router.get('/payments/:id', validId(), handle(money.getPayment));
 router.post('/payments/:id/confirm', validId(), all('payments.update'), handle(money.confirmPayment));
 router.post('/payments/:id/void', validId(), can('payments.view'), handle(money.requestVoid));

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Acc, Body, Btn, COVER, Cl, Clock, Cover, Edge, Empty, F1, Fail, FavButton, Fly, Foot, Glyph, Hs, Ib, Loading, Note, Option, Pic, Price, ProgramCard, Rise, Rw, Sec, Shade, Sheet, T, Tabs, Tag, useFly, useTheme } from '@/kit';
+import { SELLS } from '@/lib/shop';
 import { API_URL, mediaUrl } from '@/lib/api';
 import { seePrograms } from '@/lib/browse';
 import { LV, toProgram, useCatalog, type Program } from '@/lib/catalog';
@@ -45,7 +46,7 @@ function Show({ p, same }: { p: Program; same: Program[] }) {
     [t('ما مدة البرنامج؟', 'How long is it?'), t(`مدة البرنامج ${p.duration}.`, `The program takes ${p.duration}.`)],
     [t('كيف تتم الدراسة؟', 'How do I study?'), t('عن بُعد، بمحاضرات مباشرة ومسجلة، مع حساب خاص تتابع منه تقدّمك.', 'Online, with live and recorded lectures, and your own account to follow your progress.')],
     [t('متى تصدر الشهادة؟', 'When is the certificate issued?'), t('بعد إتمام متطلبات البرنامج وسداد الرسوم كاملة.', 'After you finish the program and pay the full fee.')],
-    [t('هل يمكن التقسيط؟', 'Can I pay in instalments?'), t('تواصل معنا، ونوضّح لك المتاح لبرنامجك.', 'Talk to us, and we will tell you what is available for your program.')],
+    ...(SELLS ? [[t('هل يمكن التقسيط؟', 'Can I pay in instalments?'), t('تواصل معنا، ونوضّح لك المتاح لبرنامجك.', 'Talk to us, and we will tell you what is available for your program.')]] as [string, string][] : []),
   ];
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
@@ -69,7 +70,7 @@ function Show({ p, same }: { p: Program; same: Program[] }) {
             <View key={b} style={{ flex: 1, paddingHorizontal: i ? 12 : 0, paddingEnd: 12, borderStartWidth: i ? 1 : 0, borderColor: c.line }}><T f="d" size={15.5} lh={24}>{a}</T><T f="s" size={13} lh={19} c="ink3">{b}</T></View>
           ))}
         </Rw>
-        {course ? (
+        {SELLS && course ? (
           <Cl g={10} px={20} style={{ marginBottom: 22 }}>
             <T v="h2">{t('شكل الشهادة', 'Your certificate')}</T>
             <Option on={!pdf} onPress={() => { setPdf(false); if (cart) putInCart(p.id, false); }} t={t('مطبوعة وتصلك إلى بيتك', 'Printed, delivered to you')} s={t('ومعها نسخة رقمية', 'With a digital copy')} end={<Price n={p.price} cur={p.currency} />} />
@@ -103,12 +104,12 @@ function Show({ p, same }: { p: Program; same: Program[] }) {
         </Cl>
         {same.length ? <><Sec t={t('في المجال نفسه', 'In the same field')} more={t('الكل', 'All')} onMore={() => seePrograms({ spec: p.key })} /><Hs g={14}>{same.map((x) => <ProgramCard key={x.id} p={x} />)}</Hs></> : null}
       </Body>
-      <Foot>
+      {SELLS ? <Foot>
           <F1><Price n={price} cur={p.currency} size={20} /><T v="xs" f="s" c="ink3">{course ? (pdf ? t('بشهادة PDF', 'With a PDF certificate') : t('مع توصيل الشهادة', 'Certificate delivered')) : p.priceNote || t('شامل كل شيء', 'Everything included')}</T></F1>
           <Ib glyph="wa" kind="f" s={25} c="ok" box={54} label={t('استفسار على واتساب', 'Ask on WhatsApp')} onPress={() => talk(t(`مرحباً نبراس، أرغب في الاستفسار عن: ${p.title}`, `Hello Nibras, I would like to ask about: ${p.title}`))} />
           {cart ? <Btn k="s" icon="check" t={t('في السلة', 'In the cart')} onPress={() => router.push('/cart' as any)} style={{ width: 160 }} /> : <Btn t={t('أضف إلى السلة', 'Add to cart')} onPress={() => { putInCart(p.id, course && pdf); setAdded(true); }} style={{ width: 160 }} />}
-      </Foot>
-      <Fly solid={solid} t={p.name} right={(s) => <><Ib n="share-2" s={21} kind={s ? undefined : 'o'} label={t('مشاركة', 'Share')} onPress={() => share(`${p.title}\n${API_URL}${lang === 'en' ? '/en' : ''}/programs/${encodeURIComponent(p.slug)}`)} /><FavButton id={p.id} kind={s ? undefined : 'o'} /></>} />
+      </Foot> : null}
+      <Fly solid={solid} t={p.name} right={(s) => <>{SELLS ? <Ib n="share-2" s={21} kind={s ? undefined : 'o'} label={t('مشاركة', 'Share')} onPress={() => share(`${p.title}\n${API_URL}${lang === 'en' ? '/en' : ''}/programs/${encodeURIComponent(p.slug)}`)} /> : null}<FavButton id={p.id} kind={s ? undefined : 'o'} /></>} />
       <Sheet open={added} onClose={() => setAdded(false)}>
         <Rw g={14} style={{ marginBottom: 18 }}><Cover p={p} size={72} /><F1><Tag k="ok" icon="check" t={t('أُضيف إلى السلة', 'Added to the cart')} style={{ alignSelf: 'flex-start' }} /><T v="h3" style={{ marginTop: 4 }}>{p.name}</T></F1></Rw>
         <Cl g={10} style={{ paddingBottom: bottom ? 0 : 6 }}><Btn t={t('أكمل التسجيل', 'Finish registering')} onPress={() => { setAdded(false); router.push('/cart' as any); }} /><Btn k="s" t={t('تابع التصفح', 'Keep browsing')} onPress={() => setAdded(false)} /></Cl>

@@ -88,6 +88,7 @@ sudo -u nibras nano /var/www/nibras/.env
 | `CMS_HOST` | فاضي (تعديل الموقع من لوحة المالك) |
 | `EMAIL_HOST` / `EMAIL_PORT` / `EMAIL_SECURE` / `EMAIL_USER` / `EMAIL_PASS` | إيميل الأكاديمية على Hostinger (نفس الموجود دلوقتي) |
 | `ZOOM_ACCOUNT_ID` / `ZOOM_CLIENT_ID` / `ZOOM_CLIENT_SECRET` / `ZOOM_HOST_USER` | من تطبيق زوم (`DEPLOY-ERP.md` ← ربط زوم) |
+| `FAWATERAK_API_KEY` / `FAWATERAK_MODE` | المفتاح الحقيقي من فواتيرك، و`live`. من غيرهم الدفع الإلكتروني بيفضل «قريباً» |
 | `REQUIRE_2FA` | `admins` |
 | `CRON_SECRET` | اختياري: لتشغيل التذكيرات بإيدك |
 | `BACKUP_PASSPHRASE` | نفس عبارة السر اللي هتعمل بيها نسخة النقل (الخطوة ٤) |

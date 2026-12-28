@@ -105,11 +105,9 @@ export function Settings() {
                 <section className="card settings__card settings__card--wide">
                   <div className="settings__head"><span className="settings__icon" aria-hidden="true">🏛</span><div><h2>{t('academyProfile')}</h2><p className="muted">{t('apHint')}</p></div></div>
                   <div className="form-grid">
-                    {[['nameAr', 'apNameAr'], ['nameEn', 'apNameEn', 'ltr'], ['address', 'apAddress'], ['phone', 'apPhone', 'ltr'], ['email', 'apEmail', 'ltr'], ['website', 'apWebsite', 'ltr'], ['taxNumber', 'taxNumber', 'ltr'], ['commercialRegister', 'crNumber', 'ltr']].map(([k, lab, dir]) => (
+                    {[['nameAr', 'apNameAr'], ['nameEn', 'apNameEn', 'ltr'], ['address', 'apAddress'], ['phone', 'apPhone', 'ltr'], ['email', 'apEmail', 'ltr'], ['website', 'apWebsite', 'ltr'], ['commercialRegister', 'crNumber', 'ltr']].map(([k, lab, dir]) => (
                       <Field key={k} label={t(lab)}><input dir={dir} value={profile[k] || ''} onChange={(e) => setProfile(k, e.target.value)} /></Field>
                     ))}
-                    <Field label={t('apVatRate')}><input type="number" min={0} max={100} step="0.01" dir="ltr" value={profile.vatRate ?? 0} onChange={(e) => setProfile('vatRate', Number(e.target.value))} /></Field>
-                    <label className="check settings__check"><input type="checkbox" checked={profile.pricesIncludeVat !== false} onChange={(e) => setProfile('pricesIncludeVat', e.target.checked)} /> {t('apVatIncluded')}</label>
                   </div>
                 </section>
 

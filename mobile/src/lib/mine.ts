@@ -6,6 +6,7 @@ import type { Lang } from './i18n';
 import { stateAt, type LectureState } from './lectures';
 import type { Alert, Reminder } from './alerts';
 import { useQuery } from './query';
+import { allowedAlerts } from './shop';
 import { useRemindCell } from './saved';
 
 export type MyLecture = {
@@ -33,7 +34,7 @@ export const useMyLectures = () => useQuery<LecturesAnswer>(useOwn() ? '/api/v2/
 export const useMyEnrollments = () => useQuery<{ items: Enrollment[] }>(useOwn() ? '/api/v2/my/enrollments' : null, { fresh: 60 });
 export const useMyCertificates = () => useQuery<{ items: Certificate[] }>(useOwn() ? '/api/v2/my/certificates' : null, { fresh: 60 });
 export const useMyFinance = () => useQuery<Finance>(useOwn() ? '/api/v2/my/finance' : null, { fresh: 30 });
-export function useMyAlerts(every = 0) { const on = useOwn(), { features } = useAppConfig(); return useQuery<{ items: Alert[]; unread: number }>(on && features.alerts ? '/api/v2/me/notifications' : null, { every }); }
+export function useMyAlerts(every = 0) { const on = useOwn(), { features } = useAppConfig(); const q = useQuery<{ items: Alert[]; unread: number }>(on && features.alerts ? '/api/v2/me/notifications' : null, { every }); return q.data ? { ...q, data: allowedAlerts(q.data) } : q; }
 export function useMyGroups(every = 0) { const { me } = useSession(), { features } = useAppConfig(); return useQuery<{ items: Group[]; unread: number }>(me && features.groups ? '/api/v2/my/groups' : null, { every }); }
 
 export type Session = MyLecture & { module?: MyModule; program?: string; programAr: string; programEn: string; group?: MyGroupLectures };

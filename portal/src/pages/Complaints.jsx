@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useI18n } from '../i18n.jsx';
-import { ErrorBox, Field, Loading, Modal, Pager, Pill, StaffSelect, useAction, useLoad } from '../components/ui.jsx';
+import { ErrorBox, Field, Loading, Modal, Pager, Pill, StaffSelect, useAction, useLoad, useUrlFilter } from '../components/ui.jsx';
 import PhoneActions from '../components/PhoneActions.jsx';
 
 const STATUSES = ['open', 'in_progress', 'resolved', 'closed'];
@@ -78,7 +78,7 @@ function ComplaintDialog({ c, onClose, onSaved }) {
 export default function Complaints() {
   const { t, fmtDay } = useI18n();
   const { can } = useAuth();
-  const [filter, setFilter] = useState({ status: '', page: 1 });
+  const [filter, setFilter] = useUrlFilter({ status: '', page: 1 });
   const [dialog, setDialog] = useState(null);
   const q = new URLSearchParams({ page: String(filter.page), limit: '50' });
   if (filter.status) q.set('status', filter.status);
@@ -90,7 +90,7 @@ export default function Complaints() {
         <h1 className="page-title">{t('complaintsNav')}</h1>
         {can('complaints.create') && <button type="button" className="btn btn--primary" onClick={() => setDialog({ kind: 'new' })}>+ {t('newComplaint')}</button>}
       </div>
-      <div className="tabs">{['', ...STATUSES].map((s) => <button key={s || 'all'} type="button" className={`tab${filter.status === s ? ' active' : ''}`} onClick={() => setFilter({ status: s, page: 1 })}>{s ? t(`cs2_${s}`) : t('all')}</button>)}</div>
+      <div className="tabs">{['', 'active', ...STATUSES].map((s) => <button key={s || 'all'} type="button" className={`tab${filter.status === s ? ' active' : ''}`} onClick={() => setFilter({ status: s, page: 1 })}>{s ? t(`cs2_${s}`) : t('all')}</button>)}</div>
       <section className="card">
         <Loading state={state}>
           {(d) => (!d.items.length ? <p className="muted">{t('noData')}</p> : (
@@ -108,7 +108,7 @@ export default function Complaints() {
                   ))}</tbody>
                 </table>
               </div>
-              <Pager page={filter.page} total={d.total} limit={d.limit} onPage={(p) => setFilter({ ...filter, page: p })} />
+              <Pager page={filter.page} total={d.total} limit={d.limit} onPage={(p) => setFilter({ page: p })} />
             </>
           ))}
         </Loading>

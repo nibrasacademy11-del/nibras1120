@@ -15,7 +15,7 @@ const LOCK_AFTER = 3 * 60e3;   // minutes in the background before the phone's l
 
 export type Role = 'super_admin' | 'assistant' | 'team_manager' | 'team_leader' | 'customer_service' | 'employee' | 'student' | string;
 export type Me = {
-  user: { id: string; name: string; email: string; phone?: string; role: Role; roleLabel?: { ar: string; en: string }; isStaff: boolean; isPrimaryOwner?: boolean };
+  user: { id: string; name: string; email: string; phone?: string; role: Role; roleLabel?: { ar: string; en: string }; isStaff: boolean; isPrimaryOwner?: boolean; deletion?: { requestedAt: string; dueAt: string } | null };
   grants: Record<string, string>;
   security?: { mustChangePassword?: boolean };
 };

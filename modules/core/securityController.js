@@ -28,7 +28,7 @@ async function confirmPassword(user, password) {
 }
 
 exports.me = async (req, res) => {
-    const user = await User.findById(req.user.id).select('name email phone role status createdAt lastLoginAt isPrimaryOwner twoFactor.enabled twoFactor.recoveryCodes');
+    const user = await User.findById(req.user.id).select('name email phone role status createdAt lastLoginAt isPrimaryOwner deletion twoFactor.enabled twoFactor.recoveryCodes');
     if (!user) throw new HttpError(401, 'Unauthorized.');
     res.json({
         user: {
@@ -42,6 +42,8 @@ exports.me = async (req, res) => {
             // owner / admin / manager / employee / customer: decides the home page
             level: roleLevel(req.user.role),
             isPrimaryOwner: !!user.isPrimaryOwner,
+            // the customer asked to delete the account: { requestedAt, dueAt }
+            deletion: require('./accountDeletion').state(user),
             // the teams this person leads or works in: a team leader assigns work only inside them
             teamIds: req.user.teamIds || [],
             createdAt: user.createdAt,
@@ -235,4 +237,15 @@ exports.adminLoginAttempts = async (req, res) => {
     if (req.query.success === 'false') filter.success = false;
     const list = await LoginAttempt.find(filter).sort({ at: -1 }).limit(200).lean();
     res.json({ attempts: list });
+};
+
+// A customer asks to delete their own account, or changes their mind (28 Dec 2026)
+exports.askDeletion = async (req, res) => {
+    const user = await loadSelf(req);
+    await confirmPassword(user, req.body.password);
+    res.json({ deletion: await require('./accountDeletion').request(req, user) });
+};
+
+exports.cancelDeletion = async (req, res) => {
+    res.json({ deletion: await require('./accountDeletion').cancel(req, await loadSelf(req)) });
 };

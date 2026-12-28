@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Body, Btn, Cl, Clock, F1, Field, Icon, Mark, N, OX, Rise, Row, Rw, Sheet, Stars, T, Tag, Tap, toast, useTheme, type IconName } from '@/kit';
+import { SELLS } from '@/lib/shop';
 import { API_URL, api, errorText } from '@/lib/api';
 import { setLearn } from '@/lib/browse';
 import { useAppConfig } from '@/lib/config';
@@ -27,7 +28,7 @@ export default function MeTab() {
   const { stores } = useAppConfig();
   const favs = useFavs(), cart = useCart();
   const file = useQuery<{ customerNo: string; account: { createdAt: string } }>(me ? '/api/v2/my/profile' : null, { fresh: 300 });
-  const due = dues(useMyFinance().data)[0];
+  const owed = dues(useMyFinance().data)[0], due = SELLS ? owed : undefined;
   const dueLine = !due ? '' : due.at ? t(`القسط ${due.no}: ${ltr(num(due.amount))} ${curName(due.currency, 'ar')}${due.late ? '، فات موعده' : ` يوم ${date(due.at, 'ar')}`}`, `Instalment ${due.no}: ${num(due.amount)} ${curName(due.currency, 'en')}${due.late ? ', overdue' : ` on ${date(due.at, 'en')}`}`) : t(`المتبقي عليك ${ltr(num(due.amount))} ${curName(due.currency, 'ar')}`, `You still owe ${num(due.amount)} ${curName(due.currency, 'en')}`);
   const out = useSignOut();
   const [rate, setRate] = useState(false);
@@ -45,7 +46,7 @@ export default function MeTab() {
       <Row icon="calendar-heart" t={t('جلسة إرشادية', 'Guidance session')} s={t('موعد مع مرشد أكاديمي', 'A time with an academic adviser')} onPress={go('/session')} />
       {me || stores.android || stores.ios ? <Row icon="star" t={t('قيّم التطبيق', 'Rate the app')} onPress={() => setRate(true)} /> : null}
       <Row icon="share-2" t={t('شارك التطبيق', 'Share the app')} onPress={() => share(t(`أكاديمية نبراس للتدريب والتأهيل المهني\n${API_URL}`, `Nibras Academy for training\n${API_URL}/en`))} />
-      <Row icon="globe" t={t('موقع نبراس', 'The Nibras website')} onPress={() => openPublic(lang === 'en' ? '/en' : '/')} />
+      {SELLS ? <Row icon="globe" t={t('موقع نبراس', 'The Nibras website')} onPress={() => openPublic(lang === 'en' ? '/en' : '/')} /> : null}
       <Row icon="settings" t={t('الإعدادات', 'Settings')} s={t('الإشعارات والمظهر واللغة والأمان', 'Alerts, look, language, security')} onPress={go('/settings')} />
     </>
   );
@@ -56,19 +57,19 @@ export default function MeTab() {
         <View style={{ backgroundColor: OX, paddingTop: top + 14, paddingHorizontal: 20, paddingBottom: 24 }}>
           <Rise w={116} a="#c8973e" b="rgba(255,255,255,.85)" style={{ position: 'absolute', end: 22, top: top + 18 }} />
           <T v="h1" c="#fff" accessibilityRole="header">{t('حسابي', 'My account')}</T>
-          <T c="#ecd9cf" size={16} lh={27} style={{ marginTop: 48, marginBottom: 16 }}>{t('سجّل دخولك لتتابع برامجك ومدفوعاتك وشهاداتك.', 'Sign in to follow your programs, payments and certificates.')}</T>
+          <T c="#ecd9cf" size={16} lh={27} style={{ marginTop: 48, marginBottom: 16 }}>{SELLS ? t('سجّل دخولك لتتابع برامجك ومدفوعاتك وشهاداتك.', 'Sign in to follow your programs, payments and certificates.') : t('سجّل دخولك لتتابع برامجك ومحاضراتك وشهاداتك.', 'Sign in to follow your programs, lectures and certificates.')}</T>
           <Rw g={10}><Btn k="g" t={t('تسجيل الدخول', 'Sign in')} onPress={go('/login')} style={{ flex: 1 }} /><Btn k="w" t={t('حساب جديد', 'New account')} onPress={go('/register')} style={{ flex: 1 }} /></Rw>
         </View>
         <View style={{ paddingHorizontal: 20 }}>
           <Lab t={t('قائمتي', 'My list')} />
           <Row icon="heart" t={t('المفضلة', 'Favourites')} s={t('البرامج التي حفظتها', 'Programs you saved')} end={badge(favs.length)} onPress={go('/fav')} />
-          <Row icon="shopping-bag" t={t('السلة', 'Cart')} s={t('أكمل تسجيلك', 'Finish your registration')} end={badge(cart.length)} onPress={go('/cart')} />
+          {SELLS ? <Row icon="shopping-bag" t={t('السلة', 'Cart')} s={t('أكمل تسجيلك', 'Finish your registration')} end={badge(cart.length)} onPress={go('/cart')} /> : null}
           {more}
         </View>
       </Body>
     </View>
   );
-  const tiles: [IconName, string, () => void][] = [['award', t('شهاداتي', 'Certificates'), () => { setLearn({ tab: 'certs' }); router.navigate('/learn' as any); }], ['credit-card', t('مدفوعاتي', 'Payments'), go('/orders')], ['heart', t('المفضلة', 'Favourites'), go('/fav')], ['calendar-days', t('الجدول', 'Schedule'), () => { setLearn({ tab: 'week' }); router.navigate('/learn' as any); }]];
+  const tiles: [IconName, string, () => void][] = [['award', t('شهاداتي', 'Certificates'), () => { setLearn({ tab: 'certs' }); router.navigate('/learn' as any); }], SELLS ? ['credit-card', t('مدفوعاتي', 'Payments'), go('/orders')] : ['receipt-text', t('إيصالاتي', 'Receipts'), go('/orders')], ['heart', t('المفضلة', 'Favourites'), go('/fav')], ['calendar-days', t('الجدول', 'Schedule'), () => { setLearn({ tab: 'week' }); router.navigate('/learn' as any); }]];
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: top + 2 }}>
       <Clock />
@@ -80,7 +81,7 @@ export default function MeTab() {
         </Tap>
         <Rw g={8} style={{ marginTop: 18 }}>{tiles.map(([ic, w, f]) => <Tap key={w} onPress={f} style={{ flex: 1, alignItems: 'center', gap: 7 }}><View style={{ width: 56, height: 52, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: c.fld }}><Icon n={ic} s={22} c="brt" /></View><T f="b" size={13.5} lh={20}>{w}</T></Tap>)}</Rw>
         {due ? <Tap onPress={go('/orders')} style={{ flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 56, marginTop: 18, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 16, backgroundColor: due.late ? c.bads : c.gs }}><Icon n="clock" s={21} c={due.late ? 'bad' : 'gk'} /><F1><T f="b" size={15} lh={23}>{dueLine}</T></F1><Icon n="chevron-left" s={19} /></Tap> : null}
-        {cart.length ? <Row icon="shopping-bag" t={t('السلة', 'Cart')} s={t('أكمل تسجيلك', 'Finish your registration')} end={badge(cart.length)} onPress={go('/cart')} /> : null}
+        {SELLS && cart.length ? <Row icon="shopping-bag" t={t('السلة', 'Cart')} s={t('أكمل تسجيلك', 'Finish your registration')} end={badge(cart.length)} onPress={go('/cart')} /> : null}
         {more}
         <Btn k="s" icon="log-out" t={t('تسجيل الخروج', 'Sign out')} onPress={out} style={{ marginTop: 18 }} />
       </Body>

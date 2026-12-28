@@ -4,7 +4,7 @@ import QRCode from 'qrcode';
 import { api, pickMessage } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useI18n } from '../i18n.jsx';
-import { ErrorBox, Field, Loading, Modal, Pill, useAction, useLoad } from '../components/ui.jsx';
+import { ErrorBox, Field, Loading, Modal, Pill, useAction, useLoad, useUrlFilter } from '../components/ui.jsx';
 import { PrintButton, PrintHeader } from '../components/Print.jsx';
 
 const TONE = { present: 'ok', late: 'gold', absent: 'warn', leave: 'info', holiday: 'muted', weekend: 'muted', pending: 'muted', extra: 'info', in: 'ok', left: 'muted', not_in: 'warn', off: 'muted' };
@@ -337,11 +337,12 @@ export default function Attendance() {
   const { t } = useI18n();
   const { can } = useAuth();
   const tabs = ['mine', ...(can('attendance.view', 'team') ? ['today', 'month'] : []), ...(can('attendance.manage', 'all') ? ['setup'] : [])];
-  const [tab, setTab] = useState(tabs.includes('today') ? 'today' : 'mine');
+  const [f, setF] = useUrlFilter({ tab: tabs.includes('today') ? 'today' : 'mine' });
+  const tab = tabs.includes(f.tab) ? f.tab : 'mine';
   return (
     <>
       <h1 className="page-title">{t('attendanceNav')}</h1>
-      <div className="tabs no-print">{tabs.map((k) => <button key={k} type="button" className={`tab${tab === k ? ' active' : ''}`} onClick={() => setTab(k)}>{t(`at_${k}`)}</button>)}</div>
+      <div className="tabs no-print">{tabs.map((k) => <button key={k} type="button" className={`tab${tab === k ? ' active' : ''}`} onClick={() => setF({ tab: k })}>{t(`at_${k}`)}</button>)}</div>
       {tab === 'mine' && <MyAttendance />}
       {tab === 'today' && <Today />}
       {tab === 'month' && <MonthSheet />}
@@ -356,7 +357,8 @@ export function Leaves() {
   const { t } = useI18n();
   const { can } = useAuth();
   const approver = can('leaves.approve', 'team');
-  const [box, setBox] = useState('mine');
+  const [f, setF] = useUrlFilter({ box: 'mine' });
+  const box = approver ? f.box : 'mine';
   const state = useLoad(`/api/v2/leaves?box=${box}`, [box]);
   const [dialog, setDialog] = useState(null);
   const done = () => { setDialog(null); state.reload(); };
@@ -366,14 +368,14 @@ export function Leaves() {
         <h1 className="page-title">{t('leavesNav')}</h1>
         <button type="button" className="btn btn--primary" onClick={() => setDialog({ kind: 'new' })}>+ {t('newLeave')}</button>
       </div>
-      {approver && <div className="tabs">{['mine', 'approvals'].map((b) => <button key={b} type="button" className={`tab${box === b ? ' active' : ''}`} onClick={() => setBox(b)}>{t(b === 'mine' ? 'myRequests' : 'toApprove')}</button>)}</div>}
+      {approver && <div className="tabs">{['mine', 'approvals'].map((b) => <button key={b} type="button" className={`tab${box === b ? ' active' : ''}`} onClick={() => setF({ box: b })}>{t(b === 'mine' ? 'myRequests' : 'toApprove')}</button>)}</div>}
       <section className="card">
         <Loading state={state}>
           {(d) => (!d.items.length ? <p className="muted">{t('noData')}</p> : (
             <div className="table-wrap">
               <table className="table">
                 <thead><tr>{box !== 'mine' && <th>{t('name')}</th>}<th>{t('kind')}</th><th>{t('from')}</th><th>{t('to')}</th><th>{t('reason')}</th><th>{t('status')}</th><th /></tr></thead>
-                <tbody>{d.items.map((l) => (
+                <tbody>{[...d.items].sort((a, b) => (b.status === 'pending') - (a.status === 'pending')).map((l) => (
                   <tr key={l._id}>
                     {box !== 'mine' && <td>{l.user?.name}</td>}
                     <td>{t(`lt_${l.type}`)}{l.type === 'permission' && ` (${l.hours} ${t('hours')})`}</td>

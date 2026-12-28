@@ -4,8 +4,9 @@ import { api, pickMessage } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useI18n } from '../i18n.jsx';
 import { ErrorBox, Field, Loading, Modal, Pill, useAction, useLoad } from '../components/ui.jsx';
-import Payments, { Accounts, Amounts, Approvals, Currencies, Expenses, FinanceSummary, Money } from './Finance.jsx';
+import Payments, { Accounts, Amounts, Approvals, Currencies, Expenses, FinanceSummary, Money, Periods } from './Finance.jsx';
 import Receipts from './Receipts.jsx';
+import OnlinePayments from './OnlinePayments.jsx';
 import { PrintButton, PrintHeader } from '../components/Print.jsx';
 
 // One place for the academy's money, for an owner without an accountant:
@@ -33,7 +34,7 @@ function Today({ go }) {
             <button type="button" className="card stat stat--link" onClick={() => go('receivables', 'week')}>
               <small>{t('fhDueWeek')} · {d.dueWeek.customers} {t('fhCustomers')}</small><Amounts list={d.dueWeek.amounts} empty="0" />
             </button>
-            <button type="button" className="card stat stat--link" onClick={() => go('payments')}><small>{t('fhPendingPayments')}</small><strong>{d.pending.payments}</strong></button>
+            <button type="button" className="card stat stat--link" onClick={() => go('payments', { status: 'pending' })}><small>{t('fhPendingPayments')}</small><strong>{d.pending.payments}</strong></button>
             <button type="button" className="card stat stat--link" onClick={() => go('approvals')}><small>{t('fhPendingApprovals')}</small><strong>{d.pending.approvals}</strong>{d.pending.refunds > 0 && <small className="muted">{t('refunds')}: {d.pending.refunds}</small>}</button>
             <button type="button" className="card stat stat--link" onClick={() => go('close')}><small>{t('fhClose')}</small><strong dir="ltr">{thisMonth()}</strong></button>
           </div>
@@ -102,7 +103,7 @@ export function Receivables({ initial = 'overdue' }) {
                         <Fragment key={r.customer._id}>
                           <tr className={r.maxDaysLate > 0 ? 'row-late' : ''}>
                             <td>
-                              {r.customer.canOpen ? <Link to={`/customers/${r.customer._id}`}>{r.customer.customerNo}</Link> : r.customer.customerNo} {r.customer.nameAr}
+                              {r.customer.canOpen ? <Link to={`/customers/${r.customer._id}?tab=financial`}>{r.customer.customerNo}</Link> : r.customer.customerNo} {r.customer.nameAr}
                               <br /><button type="button" className="link no-print" onClick={() => setOpen(open === r.customer._id ? null : r.customer._id)}><small>{r.installments.length} {t('fhInstallments')}</small></button>
                             </td>
                             <td><Amounts list={r.owed} strong /></td>
@@ -217,9 +218,9 @@ function MonthClose() {
 const TABS = [
   { key: 'today', label: 'fhTodayTab', views: [['today', 'fhNow'], ['summary', 'financeSummary']] },
   { key: 'receivables', label: 'fhReceivables' },
-  { key: 'payments', label: 'paymentsNav', views: [['payments', 'fhPaymentsAll'], ['receipts', 'tr_title'], ['approvals', 'approvalsNav']] },
+  { key: 'payments', label: 'paymentsNav', views: [['payments', 'fhPaymentsAll'], ['online', 'op_title'], ['receipts', 'tr_title'], ['approvals', 'approvalsNav']] },
   { key: 'expenses', label: 'expensesNav' },
-  { key: 'accounts', label: 'fhVaults', views: [['accounts', 'accountsNav'], ['currencies', 'currenciesNav'], ['close', 'fhClose']] }
+  { key: 'accounts', label: 'fhVaults', views: [['accounts', 'accountsNav'], ['currencies', 'currenciesNav'], ['close', 'fhClose'], ['periods', 'periodsNav']] }
 ];
 const tabOf = (view) => TABS.find((x) => x.key === view || (x.views || []).some(([k]) => k === view));
 
@@ -228,7 +229,8 @@ export default function FinanceHub() {
   const [params, setParams] = useSearchParams();
   const view = tabOf(params.get('tab')) ? params.get('tab') : 'today';
   const tab = tabOf(view);
-  const go = (key, state) => setParams(state ? { tab: key, state } : { tab: key });
+  // more: the list to open on, as a name (state) or as filters
+  const go = (key, more) => setParams({ tab: key, ...(typeof more === 'string' ? { state: more } : more || {}) });
   return (
     <>
       <h1 className="page-title no-print">{t('fhTitle')}</h1>
@@ -245,12 +247,14 @@ export default function FinanceHub() {
         {view === 'summary' && <FinanceSummary />}
         {view === 'receivables' && <Receivables key={params.get('state') || 'overdue'} initial={params.get('state') || 'overdue'} />}
         {view === 'payments' && <Payments />}
+        {view === 'online' && <OnlinePayments key={params.get('state') || ''} initial={params.get('state') || ''} />}
         {view === 'receipts' && <Receipts />}
         {view === 'approvals' && <Approvals />}
         {view === 'expenses' && <Expenses />}
         {view === 'accounts' && <Accounts />}
         {view === 'currencies' && <Currencies />}
         {view === 'close' && <MonthClose />}
+        {view === 'periods' && <Periods />}
       </div>
     </>
   );

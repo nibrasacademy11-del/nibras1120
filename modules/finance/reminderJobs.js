@@ -82,7 +82,7 @@ async function run(now = new Date()) {
                 await notify(c.owner || r.owner, {
                     type: 'payment_overdue',
                     titleAr: `قسط متأخر ${r.daysLate} يوم: ${c.customerNo}`, titleEn: `Installment ${r.daysLate} days late: ${c.customerNo}`,
-                    bodyAr: `${c.nameAr} · ${amount}`, bodyEn: `${c.nameAr} · ${amount}`, link: `/customers/${c._id}`
+                    bodyAr: `${c.nameAr} · ${amount}`, bodyEn: `${c.nameAr} · ${amount}`, link: `/customers/${c._id}?tab=financial`
                 });
                 out.owners++;
             }

@@ -33,6 +33,7 @@ function view(i) {
         program: i.programOrService, subject: i.subject, message: i.message,
         items: (i.items || []).map((x) => ({ course: x.course, title: x.title, amount: x.finalPrice, currency: x.currency, certificate: x.certificate || '' })),
         totals: i.totals || [], paymentMethod: i.paymentMethod || '',
+        paidOnline: i.paidOnline && i.paidOnline.at ? { at: i.paidOnline.at, amount: i.paidOnline.amount, currency: i.paidOnline.currency } : null,
         application: i.application && i.application.nameEn ? i.application : null,
         ad: i.ad && i.ad.name ? { name: i.ad.name, platform: i.ad.platform } : null,
         handledBy: i.handledBy ? i.handledBy.name : null, handledAt: i.handledAt,

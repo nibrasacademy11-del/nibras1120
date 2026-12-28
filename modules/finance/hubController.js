@@ -208,14 +208,16 @@ exports.closeCheck = async (req, res) => {
     ]);
     const accounts = await F.FinanceAccount.find({ active: true }).select('code nameAr currency').lean();
     const balances = await L.accountBalances(accounts.map((a) => a._id));
+    // each check opens the list of exactly what it counted
+    const days = `from=${key}-01&to=${new Date(to.getTime() - 864e5).toISOString().slice(0, 10)}`;
     res.json({
         key, status: period ? period.status : 'open',
         checks: [
-            { id: 'pendingPayments', count: pendingPayments, blocking: true, link: '/payments?status=pending' },
-            { id: 'pendingApprovals', count: pendingApprovals, blocking: true, link: '/approvals' },
-            { id: 'pendingRefunds', count: pendingRefunds, blocking: false, link: '/approvals' },
-            { id: 'commissionsDue', count: commissionsDue, blocking: false, link: '/commissions' },
-            { id: 'expensesNoReceipt', count: noReceipt, blocking: false, link: '/expenses' }
+            { id: 'pendingPayments', count: pendingPayments, blocking: true, link: `/finance?tab=payments&status=pending&${days}` },
+            { id: 'pendingApprovals', count: pendingApprovals, blocking: true, link: '/finance?tab=approvals' },
+            { id: 'pendingRefunds', count: pendingRefunds, blocking: false, link: '/finance?tab=approvals' },
+            { id: 'commissionsDue', count: commissionsDue, blocking: false, link: `/commissions?period=${key}` },
+            { id: 'expensesNoReceipt', count: noReceipt, blocking: false, link: `/finance?tab=expenses&receipt=missing&status=posted&${days}` }
         ],
         totals: M.currencyTotals({ collected, refunded, expenses, commissions }),
         accounts: accounts.map((a) => ({ ...a, balance: M.round((balances[String(a._id)] || { balance: 0 }).balance, 3) }))

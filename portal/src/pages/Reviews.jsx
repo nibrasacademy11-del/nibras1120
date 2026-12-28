@@ -44,6 +44,7 @@ function Board({ month, onMonth, onOpen }) {
         <label className="row">{t('pr_month')} <input type="month" value={month} onChange={(e) => onMonth(e.target.value)} /></label>
       </div>
       <p className="muted">{t('rv_boardHint')}</p>
+      {state.data?.drafts?.some((x) => x.month !== month) && <p className="row">{t('rv_draftsIn')} {state.data.drafts.map((x) => <button key={x.month} type="button" className={`chip${x.month === month ? ' chip--on' : ''}`} onClick={() => onMonth(x.month)}><bdi dir="ltr">{x.month}</bdi> ({x.n})</button>)}</p>}
       <ErrorBox error={error} />
       <Loading state={state}>
         {(d) => (!d.items.length ? <p className="empty">{t('rv_nobody')}</p> : (

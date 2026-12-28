@@ -71,22 +71,33 @@ export function useCurrencies() {
   const q = useQuery<{ items: { code: string; nameAr: string; active: boolean }[] }>('/api/v2/finance/currencies', { fresh: 900 });
   return q.data ? q.data.items.filter((x) => x.active !== false).map((x) => ({ k: x.code, t: x.nameAr })) : CURRENCIES;
 }
-export const Num = ({ label, value, onChange, cur, need, hint }: { label: string; value: string; onChange: (v: string) => void; cur?: string; need?: boolean; hint?: string }) => <Field style={{ flex: 1 }} label={label} hint={hint} need={need} type="decimal" ltr value={value} onChange={onChange} suffix={cur ? curName(cur) : undefined} />;
+export const Num = ({ label, value, onChange, cur, need, hint, fixed }: { label: string; value: string; onChange: (v: string) => void; cur?: string; need?: boolean; hint?: string; fixed?: boolean }) => <Field editable={!fixed} style={{ flex: 1 }} label={label} hint={hint} need={need} type="decimal" ltr value={value} onChange={onChange} suffix={cur ? curName(cur) : undefined} />;
 export { amountOf };
 
+// A program's price is the website's, in riyals, and is not typed over (28 Dec 2026): an agreement on
+// less is a discount. Its own discount on the website is taken off here, as the website shows it.
+export function sitePrice(p?: { price?: number; pdfPrice?: number; discountPercent?: number; currency?: string } | null, pdf = false) {
+  const off = 100 - Math.min(Math.max(p?.discountPercent || 0, 0), 90), v = pdf && (p?.pdfPrice || 0) > 0 ? p!.pdfPrice! : p?.price || 0;
+  return Math.round(v * off) / 100;
+}
 function ChargeAdd({ x, open, onClose }: { x: Customer; open: boolean; onClose: () => void }) {
   const { busy, run } = useRun();
-  const curs = useCurrencies();
   const en = useQuery<{ items: any[] }>(open ? `/api/v2/customers/${x.id}/enrollments` : null, { fresh: 60 });
-  const [f, set] = useState({ enrollment: '', description: '', amount: '', currency: 'SAR', count: '1', first: '', due: todayKey() });
+  const [f, set] = useState({ enrollment: '', description: '', amount: '', discount: '', discountReason: '', count: '1', first: '', due: todayKey() });
   const n = Math.max(1, Math.min(60, Math.round(amountOf(f.count)) || 1));
-  const save = async () => { if (await run('ch', '/api/v2/charges', { body: { customer: x.id, enrollment: f.enrollment || undefined, description: f.description.trim(), listAmount: amountOf(f.amount), currency: f.currency, installments: { count: n, firstDue: f.due, everyMonths: 1, firstAmount: n > 1 && f.first ? amountOf(f.first) : undefined } }, ok: 'اتضاف المستحق', touch: fileTouch(x.id) })) onClose(); };
+  const e = en.data?.items.find((i) => i._id === f.enrollment);
+  const prog = useQuery<{ item: any }>(e ? `/api/v2/programs/${e.program?._id || e.program}` : null, { fresh: 60 });
+  const site = e ? sitePrice(prog.data?.item, e.certificateDelivery === 'pdf') : 0;
+  const amount = site > 0 ? site : amountOf(f.amount), off = amountOf(f.discount);
+  const save = async () => { if (await run('ch', '/api/v2/charges', { body: { customer: x.id, enrollment: f.enrollment || undefined, description: f.description.trim(), listAmount: amount, currency: site > 0 ? prog.data?.item.currency || 'SAR' : 'SAR', discount: off, discountReason: f.discountReason.trim(), now: true, installments: { count: n, firstDue: f.due, everyMonths: 1, firstAmount: n > 1 && f.first ? amountOf(f.first) : undefined } }, ok: 'اتضاف المستحق', touch: fileTouch(x.id) })) onClose(); };
   return (
-    <Sheet open={open} onClose={onClose} t="مستحق جديد" s={x.nameAr || x.name} foot={<Btn t="حفظ" onPress={save} loading={busy === 'ch'} disabled={!amountOf(f.amount) || (!f.enrollment && !f.description.trim())} style={{ flex: 1 }} />}>
+    <Sheet open={open} onClose={onClose} t="مستحق جديد" s={x.nameAr || x.name} foot={<Btn t="حفظ" onPress={save} loading={busy === 'ch'} disabled={!amount || off >= amount || (off > 0 && !f.discountReason.trim()) || !!(e && prog.loading) || (!f.enrollment && !f.description.trim())} style={{ flex: 1 }} />}>
       <Fields>
         {en.data?.items.length ? <Select label="على برنامج" title="البرنامج" value={f.enrollment} onChange={(enrollment) => set({ ...f, enrollment })} items={[...en.data.items.map((e) => ({ k: e._id, t: e.programTitleAr, s: e.enrollmentNo })), { k: '', t: 'مش على برنامج' }]} placeholder="اختار البرنامج" /> : null}
         <Field label="الوصف" need={!f.enrollment} value={f.description} onChange={(description) => set({ ...f, description })} placeholder="مثال: رسوم الماجستير" />
-        <Rw g={12} style={{ alignItems: 'flex-end' }}><Num label="المبلغ الكلي" need value={f.amount} onChange={(amount) => set({ ...f, amount })} /><Select style={{ flex: 1 }} label="العملة" title="العملة" value={f.currency} onChange={(currency) => set({ ...f, currency })} items={curs} /></Rw>
+        <Rw g={12} style={{ alignItems: 'flex-end' }}><Num label="المبلغ الكلي" need fixed={site > 0} value={site > 0 ? String(site) : f.amount} onChange={(v) => set({ ...f, amount: v })} cur="SAR" /><Num label="الخصم" value={f.discount} onChange={(discount) => set({ ...f, discount })} /></Rw>
+        {site > 0 ? <T size={14} c="ink3">السعر ثابت من الموقع. لو متفقين على أقل، اكتب الفرق في الخصم.</T> : null}
+        {off > 0 ? <Field label="سبب الخصم" need value={f.discountReason} onChange={(discountReason) => set({ ...f, discountReason })} /> : null}
         <Rw g={12} style={{ alignItems: 'flex-end' }}><Num label="عدد الأقساط" value={f.count} onChange={(count) => set({ ...f, count })} />{n > 1 ? <Num label="أول دفعة" hint="اختياري" value={f.first} onChange={(first) => set({ ...f, first })} /> : null}</Rw>
         <DateField label="ميعاد أول دفعة" value={f.due} onChange={(due) => set({ ...f, due })} />
       </Fields>

@@ -59,24 +59,14 @@ test('commission is earned on the amount in the payment currency', () => {
 });
 
 test('academy profile: cleaned, bounded, defaults kept', () => {
-    const p = A.cleanProfile({ nameAr: '  أكاديمية نبراس  ', taxNumber: '123-456-789', vatRate: '14', pricesIncludeVat: false });
+    const p = A.cleanProfile({ nameAr: '  أكاديمية نبراس  ', commercialRegister: ' 98765 ', taxNumber: '123-456-789', vatRate: 14 });
     assert.equal(p.nameAr, 'أكاديمية نبراس');
-    assert.equal(p.taxNumber, '123-456-789');
-    assert.equal(p.vatRate, 14);
-    assert.equal(p.pricesIncludeVat, false);
+    assert.equal(p.commercialRegister, '98765');
+    assert.ok(!('taxNumber' in p) && !('vatRate' in p), 'the academy issues nothing with tax');
     assert.equal(p.website, A.PROFILE_DEFAULT.website);
-    assert.equal(A.cleanProfile({ vatRate: 150 }), null);
     assert.equal(A.cleanProfile({ phone: 5 }), null);
     assert.equal(A.cleanProfile('x'), null);
     assert.equal(A.cleanProfile({ nameAr: '' }).nameAr, A.PROFILE_DEFAULT.nameAr, 'the name is never empty');
-});
-
-test('VAT inside or on top of the amount', () => {
-    assert.deepEqual(A.vatSplit(1140, 14, true), { net: 1000, vat: 140, total: 1140, rate: 14 });
-    assert.deepEqual(A.vatSplit(1000, 14, false), { net: 1000, vat: 140, total: 1140, rate: 14 });
-    const odd = A.vatSplit(999.99, 14, true);
-    assert.equal(Math.round((odd.net + odd.vat) * 100) / 100, 999.99, 'net + vat = total');
-    assert.deepEqual(A.vatSplit(500, 0), { net: 500, vat: 0, total: 500, rate: 0 });
 });
 
 test('receipt verification key: stable, short, different per receipt', () => {

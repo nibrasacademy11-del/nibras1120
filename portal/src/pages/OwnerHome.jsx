@@ -124,14 +124,15 @@ export function Attention({ a }) {
   const items = [
     // what customers sent from the website and nobody answered yet
     ...(a.webOrders === undefined ? [] : [['/web-orders', 'oh_att_webOrders', a.webOrders, 'hot']]),
-    // money waiting for a decision: only with the money permissions
-    ...(a.payments === undefined ? [] : [['/approvals', 'oh_att_payments', a.payments + a.approvals + a.refunds, 'hot']]),
+    // money waiting for a decision: only with the money permissions. Each card opens exactly what it
+    // counted: payments to confirm are one list, requests to approve another (28 Dec 2026)
+    ...(a.payments === undefined ? [] : [['/finance?tab=payments&status=pending', 'oh_att_payments', a.payments, 'hot'], ['/finance?tab=approvals', 'oh_att_approvals', a.approvals, 'hot']]),
     ...(a.receipts ? [['/finance?tab=receipts', 'oh_att_receipts', a.receipts, 'hot']] : []),
-    ['/tasks', 'oh_att_tasks', a.tasksOverdue, 'warm'],
-    ['/complaints', 'oh_att_complaints', a.complaintsOpen, 'warm'],
+    ['/tasks?mine=all&due=overdue', 'oh_att_tasks', a.tasksOverdue, 'warm'],
+    ['/complaints?status=active', 'oh_att_complaints', a.complaintsOpen, 'warm'],
     ...(a.dataRequests ? [['/requests', 'oh_att_requests', a.dataRequests, 'warm']] : []),
-    ['/leaves', 'oh_att_leaves', a.leaves, 'warm'],
-    ['/performance', 'oh_att_reviews', a.reviewsDraft, '']
+    ['/leaves?box=approvals', 'oh_att_leaves', a.leaves, 'warm'],
+    [a.reviewsMonth ? `/performance?month=${a.reviewsMonth}` : '/performance', 'oh_att_reviews', a.reviewsDraft, '']
   ];
   return <div className="attention">{items.map(([to, key, n, tone]) => <Link key={key} to={to} className={n ? `is-${tone}` : ''}><b>{n}</b>{t(key)}</Link>)}</div>;
 }

@@ -37,7 +37,8 @@ exports.list = async (req, res) => {
     if (req.user.role === 'customer') base = { customer: { $in: (await customerFiles(req.user.id)).map((c) => c._id) } };
     else base = P.scopeFilter(req.scope, req.user, FIELDS);
     const and = [base];
-    if (req.query.status) and.push({ status: String(req.query.status) });
+    // active: every one that is not finished yet, which is what the home page counts
+    if (req.query.status) and.push({ status: req.query.status === 'active' ? { $in: ['open', 'in_progress'] } : String(req.query.status) });
     if (req.query.category) and.push({ category: String(req.query.category) });
     if (oid(req.query.customer)) and.push({ customer: oid(req.query.customer) });
     if (req.query.mine === '1') and.push({ assignee: req.user.id });

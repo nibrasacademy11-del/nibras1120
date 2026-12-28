@@ -126,3 +126,24 @@
 .pay-way p { margin: 0; color: var(--text-muted); font-size: .92rem; }
 .pay-way.is-soon { border-style: dashed; }
 @media (max-width: 720px) { .pay-more { grid-template-columns: minmax(0, 1fr); } .pay-option { flex-wrap: wrap; } .pay-option .pay-logos { width: 100%; justify-content: flex-start; padding-inline-start: 26px; } }
+
+/* the page after paying online */
+.pay-result { max-width: 640px; margin-inline: auto; text-align: center; }
+.pay-result h2 { margin: 10px 0 6px; font-size: clamp(1.4rem, 4vw, 1.8rem); outline: 0; }
+.pay-result__icon { font-size: 3rem; color: var(--gold); }
+.pay-result--ok .pay-result__icon { color: #1f8a4c; }
+.pay-result--bad .pay-result__icon { color: var(--primary); }
+.pay-result__facts { margin: 22px 0; padding: 6px 18px; border: 1px solid var(--border); border-radius: var(--radius-sm); text-align: start; }
+.pay-result__facts div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding-block: 12px; }
+.pay-result__facts div + div { border-top: 1px solid var(--border); }
+.pay-result__facts dt { flex: 1 1 200px; min-width: 0; }
+.pay-result__facts dd { margin: 0; font-weight: 700; }
+.pay-result__facts dd a { color: var(--primary); text-decoration: underline; }
+.pay-result__test { color: var(--text-muted); font-size: .92rem; }
+.pay-result__main { margin-top: 22px; }
+.pay-result__more { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 22px; margin-top: 14px; }
+.pay-result__more a { display: inline-flex; align-items: center; min-height: 44px; color: var(--primary); font-weight: 600; text-decoration: underline; }
+
+/* The terms, accepted before an order is sent (28 Dec 2026) */
+.pay-agree { display: flex; align-items: flex-start; gap: 10px; margin: 4px 0 18px; font-size: .95rem; cursor: pointer; }
+.pay-agree input { flex: none; width: 20px; height: 20px; margin-top: 4px; accent-color: var(--primary); }

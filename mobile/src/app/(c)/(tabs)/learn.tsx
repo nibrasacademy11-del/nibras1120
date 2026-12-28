@@ -13,7 +13,7 @@ import { clock12, sessionsOf, useMyCertificates, useMyEnrollments, useMyGroups, 
 import { useNow } from '@/lib/now';
 import { useSession } from '@/lib/session';
 import { copy, share } from '@/lib/share';
-import { openSignedIn } from '@/lib/web';
+import { certificatePath, openSignedIn } from '@/lib/web';
 import { PhotoCard } from '@/screens/bits';
 import { CertPaper } from '@/screens/cert-paper';
 import { RemindRow, WeekStrip } from '@/screens/home-trainee';
@@ -152,7 +152,7 @@ function Certs() {
   if (!q.data) return <Loading />;
   const link = x ? `${API_URL}/pages/${lang}/verify.html?code=${encodeURIComponent(x.cert_num)}` : '';
   const title = (z: Certificate) => (z.moduleName ? t(z.moduleName, z.moduleNameEn || z.moduleName) : t(z.program_name, z.programNameEn || z.program_name));
-  const save = async () => { if (!x) return; setBusy(true); try { await openSignedIn(`/pages/${lang}/certificate.html?id=${encodeURIComponent(x._id)}`); } catch (e) { toast(errorText(e, lang), true); } setBusy(false); };
+  const save = async () => { if (!x) return; setBusy(true); try { await openSignedIn(certificatePath(x._id, lang)); } catch (e) { toast(errorText(e, lang), true); } setBusy(false); };
   return (
     <Body refresh={{ refreshing: q.refreshing, refresh: () => { q.refresh(); enr.refresh(); } }}>
       {x ? (

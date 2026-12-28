@@ -187,7 +187,7 @@ export default function MyDay({ quiet }) {
           <>
             {d.desk && (
               <div className="attention">
-                {[['/web-orders', 'oh_att_webOrders', d.desk.webOrders, 'hot'], ['/complaints', 'oh_att_complaints', d.desk.complaints, 'warm'], ['/requests', 'oh_att_requests', d.desk.dataRequests, 'warm']].map(([to, key, n, tone]) => <Link key={key} to={to} className={n ? `is-${tone}` : ''}><b>{n}</b>{t(key)}</Link>)}
+                {[['/web-orders', 'oh_att_webOrders', d.desk.webOrders, 'hot'], ['/complaints?status=active', 'oh_att_complaints', d.desk.complaints, 'warm'], ['/requests', 'oh_att_requests', d.desk.dataRequests, 'warm']].map(([to, key, n, tone]) => <Link key={key} to={to} className={n ? `is-${tone}` : ''}><b>{n}</b>{t(key)}</Link>)}
               </div>
             )}
             <MyTarget target={d.target} />

@@ -6,9 +6,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, pickMessage } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useI18n } from '../i18n.jsx';
-import { BrandBand, PrintFooter } from '../components/Print.jsx';
+import { Paper, PaperButtons } from '../components/Paper.jsx';
 import { ErrorBox, Field, Loading, Modal, Pill, useLoad } from '../components/ui.jsx';
-import { QrImg } from './Finance.jsx';
 
 const fmtMoney = (amount, currency) => `${Number(amount || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })} ${currency}`;
 const totalsText = (list) => (list && list.length ? list.map((x) => fmtMoney(x.amount, x.currency)).join(' + ') : '0');
@@ -172,71 +171,6 @@ export function IssuedDocsList() {
   );
 }
 
-// ---- the printable document ----
-
-function DocSheet({ d, verifyUrl }) {
-  const { t, fmtDay } = useI18n();
-  const isQuote = d.kind === 'quote';
-  return (
-    <section className="card receipt doc-sheet">
-      <BrandBand title={isQuote ? `${t('doc_quote')} · Price Quotation` : `${t('doc_statement')} · Payment Statement`}>
-        <div className="receipt-no">
-          <span dir="ltr">{d.no}</span>
-          {d.status === 'cancelled' ? <Pill tone="muted">{t('doc_cancelled')}</Pill> : <Pill tone="ok">{t('doc_valid')}</Pill>}
-        </div>
-      </BrandBand>
-      <div className="receipt-body">
-        <table className="table receipt-table">
-          <tbody>
-            <tr><th>{t('date')}</th><td>{fmtDay(d.createdAt)}</td><th>{isQuote ? t('doc_validUntil') : t('doc_customerNo')}</th><td dir="ltr">{isQuote ? fmtDay(d.validUntil) : d.customerNo}</td></tr>
-            <tr><th>{t('doc_name')}</th><td colSpan={isQuote ? 1 : 3}><strong>{d.name}</strong>{!isQuote && d.nameEn && <small className="muted" dir="ltr"> · {d.nameEn}</small>}</td>{isQuote && <><th>{t('phone')}</th><td dir="ltr">{d.phone}</td></>}</tr>
-          </tbody>
-        </table>
-
-        {isQuote ? (
-          <>
-            <p className="receipt-line">{t('doc_quoteIntro')}</p>
-            <table className="table doc-items">
-              <thead><tr><th>#</th><th>{t('doc_program')}</th><th>{t('doc_type')}</th><th>{t('doc_price')}</th></tr></thead>
-              <tbody>
-                {d.items.map((i, n) => (
-                  <tr key={n}><td>{n + 1}</td><td>{i.titleAr}{i.titleEn && <small className="muted" dir="ltr"><br />{i.titleEn}</small>}</td><td>{TYPE_AR[i.type] || i.type}</td><td dir="ltr" className="nowrap">{fmtMoney(i.price, i.currency)}</td></tr>
-                ))}
-                {d.discountPercent > 0 && <tr><td colSpan={3}>{t('doc_discount')}</td><td dir="ltr">{d.discountPercent}%</td></tr>}
-                <tr className="receipt-total"><th colSpan={3}>{t('doc_total')}</th><td dir="ltr"><strong>{totalsText(d.totals)}</strong></td></tr>
-              </tbody>
-            </table>
-          </>
-        ) : (
-          <>
-            <p className="receipt-line">{t('doc_to')}: <strong>{d.addressedTo}</strong></p>
-            <p className="receipt-line">{t('doc_statementIntro').replace('{name}', d.name)}</p>
-            {d.programs.length > 0 && <p className="receipt-line">{t('doc_enrolledIn')}: {d.programs.join('، ')}</p>}
-            <table className="table doc-items">
-              <thead><tr><th>{t('receiptNo')}</th><th>{t('paidAt')}</th><th>{t('forWhat')}</th><th>{t('amount')}</th></tr></thead>
-              <tbody>
-                {d.payments.map((p) => (
-                  <tr key={p.receiptNo}><td dir="ltr" className="nowrap">{p.receiptNo}</td><td>{fmtDay(p.paidAt)}</td><td>{p.forWhat || '—'}</td><td dir="ltr" className="nowrap">{fmtMoney(p.amount - (p.refunded || 0), p.currency)}{p.refunded > 0 && <small className="muted"> ({t('refunds')} {fmtMoney(p.refunded, p.currency)})</small>}</td></tr>
-                ))}
-                <tr className="receipt-total"><th colSpan={3}>{t('doc_paidTotal')}</th><td dir="ltr"><strong>{totalsText(d.totals)}</strong></td></tr>
-                <tr><th colSpan={3}>{t('doc_remaining')}</th><td dir="ltr"><strong>{totalsText(d.remaining)}</strong></td></tr>
-              </tbody>
-            </table>
-            <p className="muted"><small>{t('doc_statementFoot')}</small></p>
-          </>
-        )}
-        {d.note && <p className="receipt-line">{t('doc_note')}: {d.note}</p>}
-        {d.status === 'cancelled' && <div className="alert alert--error">{t('doc_cancelled')}: {d.cancelReason}</div>}
-        <div className="receipt-bottom">
-          <div className="receipt-sign"><span>{t('doc_issuedBy')}: {d.issuedByName}</span><span>{t('signStamp')}</span></div>
-          <div className="receipt-qr"><QrImg text={verifyUrl} /><small>{t('doc_scan')}</small></div>
-        </div>
-      </div>
-      <PrintFooter />
-    </section>
-  );
-}
-
 export function IssuedDocPage() {
   const { id } = useParams();
   const { t, lang } = useI18n();
@@ -256,12 +190,12 @@ export function IssuedDocPage() {
           <div className="page-head no-print">
             <Link to="/issued-documents" className="muted">← {t('doc_title')}</Link>
             <div className="row">
-              <button type="button" className="btn btn--primary" onClick={() => window.print()}>{t('doc_print')}</button>
+              <PaperButtons kind="issued" data={{ item, verifyUrl }} />
               {item.customer && <Link className="btn btn--ghost" to={`/customers/${item.customer}`}>{t('doc_openFile')}</Link>}
               {item.status === 'valid' && can('documents.archive', 'all') && <button type="button" className="btn btn--ghost" onClick={() => setCancelling(true)}>{t('doc_cancel')}</button>}
             </div>
           </div>
-          <DocSheet d={item} verifyUrl={verifyUrl} />
+          <Paper kind="issued" data={{ item, verifyUrl }} />
           {cancelling && (
             <Modal title={`${t('doc_cancel')}: ${item.no}`} onClose={() => setCancelling(false)}>
               <div className="stack">

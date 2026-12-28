@@ -1584,19 +1584,49 @@ async function initCheckout(isEN) {
         render(getCart());
     });
 
-    // The way to pay: the button says where it leads. The online gateways join this list later
+    // The way to pay: the button says where it leads
     const buttonText = {
+        online: isEN ? 'Go to the secure payment page <i class="fas fa-lock" aria-hidden="true"></i>' : 'الانتقال إلى صفحة الدفع الآمنة <i class="fas fa-lock" aria-hidden="true"></i>',
         bank: button.innerHTML,
         service: isEN ? 'Confirm & pay with customer service <i class="fab fa-whatsapp" aria-hidden="true"></i>' : 'تأكيد الطلب والدفع مع خدمة العملاء <i class="fab fa-whatsapp" aria-hidden="true"></i>'
     };
     const method = () => (form.querySelector('input[name="paymentMethod"]:checked') || {}).value || 'bank';
     form.querySelectorAll('input[name="paymentMethod"]').forEach((r) => r.addEventListener('change', () => { button.innerHTML = buttonText[method()]; }));
 
+    // Paying online (28 Dec 2026) is written in the page as "coming soon". Once the server says a gateway
+    // is on, it opens, comes first and is chosen, unless the customer has already chosen another way.
+    let touched = false;
+    form.querySelector('.pay-options').addEventListener('change', () => { touched = true; });
+    (async () => {
+        let on;
+        try { on = await apiFetch('/api/pay/options'); } catch (e) { return; }
+        const input = document.getElementById('payOnline');
+        if (!on.on || !input) return;
+        const option = input.closest('.pay-option');
+        option.classList.remove('is-soon');
+        if (!on.applePay) option.querySelectorAll('.fa-cc-apple-pay').forEach((i) => i.remove());   // until Fawaterak turns it on
+        const pill = option.querySelector('.soon-pill');
+        if (on.test) pill.textContent = isEN ? 'Test' : 'تجربة'; else pill.remove();
+        option.querySelector('small').textContent = isEN ? `By bank card${on.applePay ? ' or Apple Pay' : ''}, on the secure page of Fawaterak` : `بالبطاقة البنكية${on.applePay ? ' أو Apple Pay' : ''}، من خلال صفحة فواتيرك الآمنة`;
+        input.disabled = false;
+        option.parentElement.prepend(option);
+        if (!touched && !sent) { input.checked = true; button.innerHTML = buttonText.online; }
+    })();
+
+    // From the order that was just saved to the gateway's page. Without it, the order is still there
+    // and the customer can pay another way.
+    async function goPay(data) {
+        const d = await apiFetch('/api/pay/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: data.payToken, lang: isEN ? 'en' : 'ar' }) });
+        window.location.href = d.url || `/pages/${isEN ? 'en' : 'ar'}/payment.html?p=${d.key}`;
+    }
+
     // The order is saved, and the chosen way to pay takes the form's place. The other way stays one
-    // press away, without sending the order again; the program stays in the cart.
+    // press away, without sending the order again. The order is with us now, so the cart is emptied.
     function showPay(data, way) {
         sent = true;
         render(getCart());
+        saveCart([]);
+        updateCartBadge();
         const box = form.closest('.checkout-box');
         const layout = form.closest('.checkout-container');
         box.innerHTML = `<h3><i class="fas fa-circle-check"></i> ${isEN ? 'We have received your request' : 'تم تلقي طلبك'}</h3>
@@ -1652,7 +1682,12 @@ async function initCheckout(isEN) {
                     lang: isEN ? 'en' : 'ar'
                 })
             });
-            showPay(data, paymentMethod);
+            if (paymentMethod === 'online') {
+                if (data.payToken) {
+                    try { await goPay(data); return; } catch (err) { showToast(err.message, true); }
+                } else showToast(isEN ? 'Online payment is not available now. Choose another way.' : 'الدفع الإلكتروني غير متاح الآن. اختر طريقة أخرى.', true);
+            }
+            showPay(data, paymentMethod === 'online' ? 'service' : paymentMethod);
         } catch (err) {
             showToast(err.message, true);
             // The cart held programs that closed in the meantime: show what is left

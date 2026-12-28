@@ -70,24 +70,36 @@
    "updated": "آخر تحديث: ديسمبر 2026",
    "items": [
     [
-     "جمع المعلومات",
-     "نحن في أكاديمية نبراس نجمع المعلومات التي تقدمها لنا مباشرة عند التسجيل في البرامج التدريبية أو التواصل معنا. تشمل هذه المعلومات الاسم، البريد الإلكتروني، رقم الهاتف، ومعلومات الدفع."
+     "المعلومات التي نجمعها",
+     "نجمع ما تقدمه لنا عند التسجيل أو التواصل: الاسم والبريد الإلكتروني ورقم الهاتف والدولة، والجنسية ورقم الهوية أو الجواز عند الحاجة إليها لإصدار الشهادات، والمستندات والإيصالات التي ترفعها. ونحتفظ بسجل برامجك وحضورك ومدفوعاتك. وفي تطبيق الهاتف نحفظ رمز جهازك لإرسال الإشعارات إذا سمحت بها."
     ],
     [
      "استخدام المعلومات",
-     "نستخدم معلوماتك لتقديم الخدمات التعليمية لك، ولتحسين تجربتك في الموقع، وإرسال التحديثات الهامة المتعلقة ببرامجك، بالإضافة إلى إرسال النشرات البريدية في حال موافقتك على ذلك."
+     "نستخدم معلوماتك لتقديم الخدمات التعليمية وإصدار الشهادات والإيصالات، والتواصل معك بشأن برامجك، وتحسين تجربتك في الموقع والتطبيق، وإرسال النشرات البريدية إذا وافقت على ذلك."
     ],
     [
      "حماية البيانات",
-     "نحن نتخذ كافة التدابير الأمنية التقنية والتنظيمية المناسبة لحماية بياناتك الشخصية من الوصول غير المصرح به أو التعديل أو الإفصاح أو الإتلاف."
+     "نتخذ التدابير التقنية والتنظيمية المناسبة لحماية بياناتك من الوصول غير المصرح به أو التعديل أو الإفصاح أو الإتلاف. ويُحفظ رقم الهوية أو الجواز مشفّراً."
     ],
     [
      "مشاركة المعلومات",
-     "لا نقوم ببيع أو تأجير بياناتك الشخصية لأي جهة خارجية. قد نشارك بياناتك فقط مع شركائنا المعتمدين (مثل بوابات الدفع) لتسهيل تقديم الخدمة لك، وذلك في حدود ما تقتضيه الضرورة."
+     "لا نبيع بياناتك الشخصية ولا نؤجرها. نشارك القدر الضروري فقط مع من يساعدنا في تقديم الخدمة: شركة فواتيرك للدفع الإلكتروني، ومنصة Zoom للمحاضرات، ومزودي الاستضافة والبريد والإشعارات."
+    ],
+    [
+     "الدفع الإلكتروني",
+     "تُدخل بيانات بطاقتك في صفحة شركة فواتيرك الآمنة، وليس في موقعنا. لا تصل إلينا بيانات البطاقة ولا نحتفظ بها. يصلنا فقط رقم العملية والمبلغ ووسيلة الدفع وحالتها."
     ],
     [
      "ملفات تعريف الارتباط",
-     "نستخدم ملفات تعريف ارتباط ضرورية لتسجيل الدخول وحفظ سلتك ولغتك. وإذا وصلت إلينا من إعلان، نحتفظ باسم الإعلان مدة 30 يوماً لنعرف أي إعلاناتنا أفاد عملاءنا، ولا نشارك هذه المعلومة مع أي جهة."
+     "نستخدم ملفات تعريف ارتباط ضرورية لتسجيل الدخول وحفظ سلتك ولغتك. وإذا وصلت إلينا من إعلان، نحتفظ باسم الإعلان مدة 30 يوماً لنعرف أي إعلاناتنا أفاد عملاءنا، ولا نشارك هذه المعلومة مع أحد."
+    ],
+    [
+     "حذف الحساب ومدة الاحتفاظ",
+     "نحتفظ ببياناتك ما دام حسابك قائماً. يمكنك طلب حذفه في أي وقت من صفحتك أو من التطبيق، ويُحذف نهائياً بعد 30 يوماً. تبقى بعد ذلك سجلات المدفوعات والشهادات الصادرة وسجل الأمان. التفاصيل في صفحة حذف الحساب."
+    ],
+    [
+     "تواصل معنا",
+     "لأي سؤال عن بياناتك أو لتصحيحها، راسلنا على info@nibras-ac.com."
     ]
    ]
   },
@@ -97,24 +109,36 @@
    "updated": "Last updated: December 2026",
    "items": [
     [
-     "Collect information",
-     "We at Nibras collect the information you provide to us directly when you register for training programs or Contact Us. This information includes name, email, phone number, and payment information."
+     "Information we collect",
+     "We collect what you give us when you register or contact us: name, email, phone number and country, your nationality and ID or passport number when certificates need them, and the documents and receipts you upload. We keep a record of your programs, attendance and payments. In the phone app we keep your device token to send alerts, if you allow them."
     ],
     [
-     "Use of information",
-     "We use your information to provide educational services to you, improve your experience on the site, send important updates regarding your programs, and send newsletters if you agree to this."
+     "How we use it",
+     "We use your information to provide training, issue certificates and receipts, contact you about your programs, improve the website and the app, and send newsletters if you agree to them."
     ],
     [
      "Data protection",
-     "We take all appropriate technical and organizational security measures to protect your personal data from unauthorized access, modification, disclosure or destruction."
+     "We take appropriate technical and organizational measures to protect your data from unauthorized access, modification, disclosure or destruction. ID and passport numbers are stored encrypted."
     ],
     [
-     "Share information",
-     "We do not sell or rent your personal data to any third party. We may only share your data with our authorized partners (such as payment gateways) to facilitate the provision of the service to you, to the extent necessary."
+     "Sharing information",
+     "We do not sell or rent your personal data. We share only what is necessary with those who help us provide the service: Fawaterak for online payment, Zoom for lectures, and our hosting, email and notification providers."
+    ],
+    [
+     "Online payment",
+     "You enter your card details on the secure page of Fawaterak, not on our website. Card details never reach us and we do not keep them. We receive only the transaction number, amount, payment method and status."
     ],
     [
      "Cookies",
      "We use the cookies needed to sign you in and to keep your cart and language. If you reached us through an advertisement, we keep its name for 30 days to learn which of our advertisements helped our customers. We do not share this with anyone."
+    ],
+    [
+     "Deleting your account and how long we keep data",
+     "We keep your data while your account exists. You can ask to delete it at any time from your profile or the app, and it is deleted for good after 30 days. Payment records, issued certificates and the security log are kept. See Delete your account."
+    ],
+    [
+     "Contact us",
+     "For any question about your data, or to correct it, write to info@nibras-ac.com."
     ]
    ]
   }

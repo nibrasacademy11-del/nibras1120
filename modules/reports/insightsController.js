@@ -307,22 +307,25 @@ async function staff(p, a, b, f) {
 }
 
 // What waits for the owner or the general manager right now (not limited to the period)
-async function attention() {
+// Each number is what the list behind its card shows to this person: their own leave is not theirs to
+// decide. A refund waits as an approval, so it is not counted a second time.
+async function attention(user) {
     const now = new Date();
     const A = require('../../models/attendance');
-    const [webOrders, payments, approvals, refunds, tasksOverdue, complaintsOpen, leaves, reviewsDraft, dataRequests, receipts] = await Promise.all([
+    const [webOrders, payments, approvals, refunds, tasksOverdue, complaintsOpen, leaves, reviewsDraft, dataRequests, receipts, oldestDraft] = await Promise.all([
         require('../crm/orders').waitingCount(),
         F.Payment.countDocuments({ status: 'pending' }),
         F.Approval.countDocuments({ status: 'pending' }),
         F.Refund.countDocuments({ status: 'pending' }),
         Task.countDocuments({ status: 'open', dueAt: { $lt: now } }),
         Complaint.countDocuments({ status: { $in: ['open', 'in_progress'] } }),
-        A.LeaveRequest.countDocuments({ status: 'pending' }),
+        A.LeaveRequest.countDocuments({ status: 'pending', ...(user ? { user: { $ne: user.id } } : {}) }),
         Review.countDocuments({ status: 'draft' }),
         require('../../models/ProfileRequest').countDocuments({ status: 'pending' }),
-        require('../finance/receiptController').waitingCount()
+        require('../finance/receiptController').waitingCount(),
+        Review.findOne({ status: 'draft' }).sort({ month: 1 }).select('month').lean()
     ]);
-    return { webOrders, payments, approvals, refunds, tasksOverdue, complaintsOpen, leaves, reviewsDraft, dataRequests, receipts };
+    return { reviewsMonth: oldestDraft ? oldestDraft.month : '', webOrders, payments, approvals, refunds, tasksOverdue, complaintsOpen, leaves, reviewsDraft, dataRequests, receipts };
 }
 exports.attention = attention;
 
@@ -331,7 +334,7 @@ exports.overview = async (req, res) => {
     const f = await filtersOf(req.query);
     // only the owner reaches this page (routes/v2.js); without the money permission, no figures
     const seeMoney = P.seesMoney(req.user.grants);
-    const [m, s, l, sv, st, att, options, replies, quality, finished] = await Promise.all([seeMoney ? money(p, p.from, p.to, f) : null, sales(p, p.from, p.to, f), learning(p, p.from, p.to, f), service(p, p.from, p.to, f), staff(p, p.from, p.to, f), attention(), filterOptions(),
+    const [m, s, l, sv, st, att, options, replies, quality, finished] = await Promise.all([seeMoney ? money(p, p.from, p.to, f) : null, sales(p, p.from, p.to, f), learning(p, p.from, p.to, f), service(p, p.from, p.to, f), staff(p, p.from, p.to, f), attention(req.user), filterOptions(),
         deeper.replies(p.from, p.to, f.customer), deeper.quality(p.from, p.to, f.program), deeper.finishers(f.customer, { limit: 12 })]);
     if (seeMoney) {
         // the targets of the month the period ends in

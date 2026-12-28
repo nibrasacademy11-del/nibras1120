@@ -2,6 +2,7 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import { Body, Clock, Edge, F1, Fly, Hs, Ib, Icon, Mark, OX, PARTNERS, PHOTO, Pic, ProgramCard, Rw, Sec, Shade, T, Tap, levelCount, useFly, useTheme, type IconName } from '@/kit';
+import { SELLS } from '@/lib/shop';
 import { seePrograms, setGoal } from '@/lib/browse';
 import { LEVELS, LV, specsOf, useCatalog, type Level } from '@/lib/catalog';
 import { ltr } from '@/lib/format';
@@ -98,7 +99,7 @@ export function HomeVisitor() {
         left={<Rw g={10}><Mark s={40} onLight={solid} /><T f="d" size={20} lh={30} c={solid ? 'ink' : '#fff'}>{t('نبراس', 'Nibras')}</T></Rw>}
         right={(s) => (
           <>
-            <Ib n="shopping-bag" s={21} kind={s ? undefined : 'o'} badge={cart.length} label={t('السلة', 'Cart')} onPress={() => router.push('/cart' as any)} />
+            {SELLS ? <Ib n="shopping-bag" s={21} kind={s ? undefined : 'o'} badge={cart.length} label={t('السلة', 'Cart')} onPress={() => router.push('/cart' as any)} /> : null}
             {me ? <Ib n="bell" s={21} kind={s ? undefined : 'o'} badge={alerts.data?.unread} label={t('الإشعارات', 'Alerts')} onPress={() => router.push('/notes' as any)} /> : null}
           </>
         )}

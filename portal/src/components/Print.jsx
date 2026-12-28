@@ -6,12 +6,16 @@ import { useI18n } from '../i18n.jsx';
 // The academy's identity (name, contacts, tax number), loaded once and shared by every printout
 let academyCache = null;
 let academyPromise = null;
+export function academyProfile() {
+  if (academyCache) return Promise.resolve(academyCache);
+  academyPromise = academyPromise || api('/api/v2/academy').then((d) => { academyCache = d.profile; return d.profile; }).catch(() => { academyPromise = null; return null; });
+  return academyPromise;
+}
 export function useAcademy() {
   const [profile, setProfile] = useState(academyCache);
   useEffect(() => {
     if (academyCache) return;
-    academyPromise = academyPromise || api('/api/v2/academy').then((d) => { academyCache = d.profile; return d.profile; }).catch(() => null);
-    academyPromise.then((p) => p && setProfile(p));
+    academyProfile().then((p) => p && setProfile(p));
   }, []);
   return profile;
 }
@@ -47,7 +51,7 @@ export function BrandBand({ title, subtitle, children }) {
 export function PrintFooter() {
   const { t } = useI18n();
   const a = useAcademy() || {};
-  const parts = [a.nameAr, a.phone, a.website, a.taxNumber ? `${t('taxNumber')}: ${a.taxNumber}` : '', a.commercialRegister ? `${t('crNumber')}: ${a.commercialRegister}` : ''].filter(Boolean);
+  const parts = [a.nameAr, a.phone, a.website, a.commercialRegister ? `${t('crNumber')}: ${a.commercialRegister}` : ''].filter(Boolean);
   return <div className="print-only print-footer">{parts.map((c, i) => <span key={i}>{i > 0 && ' · '}<bdi dir="auto">{c}</bdi></span>)}</div>;
 }
 

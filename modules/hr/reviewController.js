@@ -84,8 +84,11 @@ exports.board = async (req, res) => {
     const people = emps.filter((e) => String(e.user) !== String(req.user.id) && !above.includes(String(e.user)));
     const reviews = await Review.find({ month, user: { $in: people.map((e) => e.user) } }).select('user status average').lean();
     const byUser = Object.fromEntries(reviews.map((r) => [String(r.user), r]));
+    // the months that still have reviews nobody finished
+    const drafts = await Review.aggregate([{ $match: { status: 'draft', user: { $in: people.map((e) => e.user) } } }, { $group: { _id: '$month', n: { $sum: 1 } } }, { $sort: { _id: 1 } }]);
     res.json({
         month,
+        drafts: drafts.map((x) => ({ month: x._id, n: x.n })),
         criteria: await criteria(),
         items: people.map((e) => {
             const r = byUser[String(e.user)];

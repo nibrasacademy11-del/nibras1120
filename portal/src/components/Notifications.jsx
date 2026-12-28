@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
+import { useAuth } from '../auth.jsx';
 import { useI18n } from '../i18n.jsx';
 
 // The bell in the top bar. Checks for new notifications every minute while the page is visible.
 export default function Notifications() {
   const { t, lang, fmtDate } = useI18n();
   const navigate = useNavigate();
+  const location = useLocation();
+  const { urls } = useAuth();
   const [data, setData] = useState({ items: [], unread: 0 });
   const [open, setOpen] = useState(false);
   const box = useRef(null);
@@ -27,7 +30,12 @@ export default function Notifications() {
     setOpen(false);
     if (!n.readAt) await api('/api/v2/notifications/read', { method: 'POST', body: { ids: [n._id] } }).catch(() => {});
     load();
-    if (n.link) navigate(n.link);
+    if (!n.link) return;
+    // a page of the website is not one of the portal's own
+    if (/^(https?:|\/pages\/)/.test(n.link)) window.location.assign(n.link.startsWith('/') ? `${urls?.site || ''}${n.link}` : n.link);
+    // already on that page: load it again, so what the alert is about shows
+    else if (n.link === location.pathname + location.search) navigate(0);
+    else navigate(n.link);
   };
   const readAll = () => api('/api/v2/notifications/read', { method: 'POST', body: {} }).then(load);
 

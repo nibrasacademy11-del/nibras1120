@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useI18n } from '../i18n.jsx';
-import { ErrorBox, Field, Loading, Modal, Pill, useAction, useLoad } from '../components/ui.jsx';
+import { ErrorBox, Field, Loading, Modal, Pill, useAction, useLoad, useUrlFilter } from '../components/ui.jsx';
 
 function Decide({ r, onClose, onDone }) {
   const { t, en } = useI18n();
@@ -37,17 +37,18 @@ function Decide({ r, onClose, onDone }) {
 export default function AccessRequests() {
   const { t, en, fmtDate } = useI18n();
   const { me, can } = useAuth();
-  const [box, setBox] = useState('incoming');
+  const [f, setF] = useUrlFilter({ box: 'incoming' });
   const [deciding, setDeciding] = useState(null);
+  const boxes = ['incoming', 'outgoing', ...(can('access_requests.approve', 'all') ? ['all'] : [])];
+  const box = boxes.includes(f.box) ? f.box : 'incoming';
   const state = useLoad(`/api/v2/access-requests?box=${box}`);
   const revoke = (r) => api(`/api/v2/access-requests/${r._id}/revoke`, { method: 'POST', body: {} }).then(state.reload);
-  const boxes = ['incoming', 'outgoing', ...(can('access_requests.approve', 'all') ? ['all'] : [])];
 
   return (
     <>
       <h1 className="page-title">{t('accessRequests')}</h1>
       <div className="tabs">
-        {boxes.map((b) => <button key={b} type="button" className={`tab${box === b ? ' active' : ''}`} onClick={() => setBox(b)}>{t(b)}</button>)}
+        {boxes.map((b) => <button key={b} type="button" className={`tab${box === b ? ' active' : ''}`} onClick={() => setF({ box: b })}>{t(b)}</button>)}
       </div>
       <section className="card">
         <Loading state={state}>

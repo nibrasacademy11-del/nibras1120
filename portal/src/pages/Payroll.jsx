@@ -4,7 +4,8 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useI18n } from '../i18n.jsx';
 import { ErrorBox, Field, Loading, Modal, Pill, useAction, useLoad, useStaff } from '../components/ui.jsx';
-import { BrandBand, PrintFooter } from '../components/Print.jsx';
+import { BrandBand } from '../components/Print.jsx';
+import { Paper, PaperButtons } from '../components/Paper.jsx';
 import { Money } from './Finance.jsx';
 
 // Payroll for HR and the owner: the monthly sheet, basic salaries and advances.
@@ -135,7 +136,7 @@ function RunSheet({ id, onBack }) {
             <p className="report-foot"><strong>{t('pr_total')}:</strong> <Totals totals={r.totals} /></p>
           </section>
           {editing && <LineDialog run={r} line={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); state.reload(); }} />}
-          {slip && <Modal title={t('pr_payslip')} wide onClose={() => setSlip(null)}><Payslip month={r.month} line={slip} /><div className="row no-print" style={{ marginTop: 12 }}><button type="button" className="btn btn--primary" onClick={() => window.print()}>{t('printPdf')}</button></div></Modal>}
+          {slip && <Modal title={t('pr_payslip')} wide onClose={() => setSlip(null)}><div className="row" style={{ marginBottom: 12 }}><PaperButtons kind="payslip" data={{ month: r.month, line: slip }} /></div><Paper kind="payslip" data={{ month: r.month, line: slip }} /></Modal>}
         </>
       )}
     </Loading>
@@ -166,34 +167,6 @@ function LineDialog({ run: r, line, onClose, onSaved }) {
         <div className="row"><button className="btn btn--primary" disabled={busy}>{t('save')}</button><button type="button" className="btn btn--ghost" onClick={onClose}>{t('cancel')}</button></div>
       </form>
     </Modal>
-  );
-}
-
-// The payslip itself (also printed)
-export function Payslip({ month, line }) {
-  const { t } = useI18n();
-  const rows = [
-    [t('pr_basic'), line.basic],
-    [t('pr_commission'), line.commission],
-    [`${t('pr_bonus')}${line.bonusNote ? ` (${line.bonusNote})` : ''}`, line.bonus],
-    [t('pr_advance'), -line.advanceDeduction],
-    [`${t('pr_deduction')}${line.deductionNote ? ` (${line.deductionNote})` : ''}`, -line.deduction]
-  ];
-  return (
-    <div className="receipt">
-      <BrandBand title={t('pr_payslip')} subtitle={<span dir="ltr">{month}</span>} />
-      <p className="receipt-line"><strong>{line.name}</strong> · {line.employeeNo}{line.jobTitle ? ` · ${line.jobTitle}` : ''}{line.teamName ? ` · ${line.teamName}` : ''}</p>
-      <table className="table receipt-table">
-        <tbody>
-          {rows.map(([k, v]) => <tr key={k}><th>{k}</th><td><Money amount={v} currency={line.currency} /></td></tr>)}
-          {line.otherCommissions?.length > 0 && <tr><th>{t('pr_otherCommissions')}</th><td>{line.otherCommissions.map((o) => <div key={o.currency}><Money amount={o.amount} currency={o.currency} /></div>)}</td></tr>}
-          <tr className="receipt-total"><th>{t('pr_net')}</th><td><Money amount={line.net} currency={line.currency} strong /></td></tr>
-        </tbody>
-      </table>
-      <p className="muted"><small>{t('pr_attendance')}: {t('pr_present')} {line.attendance.present}/{line.attendance.workingDays} · {t('pr_absent')} {line.attendance.absent} · {t('pr_lateMin')} {line.attendance.lateMinutes} · {t('pr_leaveDays')} {line.attendance.leave}</small></p>
-      <div className="receipt-bottom"><div className="receipt-sign"><span>{t('pr_signHr')}</span><span>{t('pr_signEmployee')}</span></div></div>
-      <PrintFooter />
-    </div>
   );
 }
 
@@ -324,7 +297,7 @@ export function MyPayslips() {
         {(d) => {
           if (!d.items.length) return <p className="card empty">{t('pr_noPayslips')}</p>;
           const open = d.items.find((x) => x.month === month);
-          if (open) return (<><p className="no-print"><Link to="/my-payslips">← {t('myPayslipsNav')}</Link></p><section className="card"><Payslip month={open.month} line={open.line} /></section><button type="button" className="btn btn--primary no-print" onClick={() => window.print()}>{t('printPdf')}</button></>);
+          if (open) return (<><p className="no-print"><Link to="/my-payslips">← {t('myPayslipsNav')}</Link></p><div className="row" style={{ marginBottom: 12 }}><PaperButtons kind="payslip" data={{ month: open.month, line: open.line }} /></div><Paper kind="payslip" data={{ month: open.month, line: open.line }} /></>);
           return (
             <section className="card">
               <h2>{t('pr_payslips')}</h2>

@@ -17,8 +17,6 @@ export type PhotoName = keyof typeof PHOTO;
 export const LOGO = {
   adib: require('../../assets/photos/adib.webp'),
   qnb: require('../../assets/photos/qnb.webp'),
-  tamara: require('../../assets/photos/tamara.webp'),
-  tabby: require('../../assets/photos/tabby.svg'),
 } as const;
 
 export const PARTNERS: readonly { key: string; ar: string; en: string; src: number }[] = [

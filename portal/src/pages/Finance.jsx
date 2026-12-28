@@ -1,13 +1,16 @@
 import QRCode from 'qrcode';
 import { compressForDocuments } from '../compress.js';
-import { BrandBand, PrintFooter } from '../components/Print.jsx';
+import { BrandBand, PrintFooter, PrintHeader } from '../components/Print.jsx';
+import { sitePrice } from '../sitePrice.js';
+import { Paper, PaperButtons } from '../components/Paper.jsx';
 import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, pickMessage } from '../api.js';
 import { CustomerReceipts } from './Receipts.jsx';
+import { CustomerPaymentLinks } from './OnlinePayments.jsx';
 import { useAuth, useManagement } from '../auth.jsx';
 import { useI18n } from '../i18n.jsx';
-import { ErrorBox, Field, Loading, Modal, Pager, Pill, StaffSelect, sendMoneyOut, useAction, useLoad, useTyped } from '../components/ui.jsx';
+import { ErrorBox, Field, Loading, Modal, Pager, Pill, StaffSelect, sendMoneyOut, useAction, useLoad, useTyped, useUrlFilter } from '../components/ui.jsx';
 
 const METHODS = ['cash', 'bank_transfer', 'card', 'wallet', 'gateway', 'cheque', 'other'];
 const TONE = { confirmed: 'ok', paid: 'ok', approved: 'ok', pending: 'gold', voided: 'muted', rejected: 'warn', cancelled: 'muted', active: 'info', overdue: 'warn', partial: 'gold', due: 'info' };
@@ -64,29 +67,30 @@ export function ReasonPrompt({ title, onClose, onSubmit, children, label }) {
 export function ChargeForm({ customer, onClose, onSaved }) {
   const { t, label } = useI18n();
   const enrollments = useLoad(`/api/v2/customers/${customer.id}/enrollments`);
-  const currencies = useLoad('/api/v2/finance/currencies');
   const [f, setF] = useState({ enrollment: '', description: '', currency: 'SAR', listAmount: '', discount: '', discountReason: '', count: 1, firstAmount: '', firstDue: today(), every: 1 });
   const { busy, error, run } = useAction();
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
-  // Choosing an enrollment fills the program's price and its own currency (as on the website);
-  // both stay editable. Without permission to see programs the fields are left as they are.
-  const [pdf, setPdf] = useState(0);   // the program's price with a PDF certificate, offered beside the amount
+  // A program's price is the website's, in riyals, and is not typed over: less than it is a discount.
+  // Other fees (no program, or one without a price on the website) are typed, in riyals too.
+  const [site, setSite] = useState(null);
   const pickEnrollment = async (e) => {
     const id = e.target.value;
-    setPdf(0);
-    setF((cur) => ({ ...cur, enrollment: id }));
+    setSite(null);
+    setF((cur) => ({ ...cur, enrollment: id, currency: 'SAR', listAmount: site ? '' : cur.listAmount }));
     const x = (enrollments.data?.items || []).find((i) => i._id === id);
     if (!x) return;
     try {
-      const p = (await api(`/api/v2/programs/${x.program?._id || x.program}`)).item;
-      const code = String(p.currency || 'USD').trim().toUpperCase();
-      const currency = code === 'US$' || code === '$' ? 'USD' : code;
-      const net = (v) => Math.round((v || 0) * (100 - Math.min(Math.max(p.discountPercent || 0, 0), 90))) / 100;
-      const amount = net(p.price);
-      setPdf(net(p.pdfPrice));
-      setF((cur) => (cur.enrollment !== id ? cur : { ...cur, currency, listAmount: amount > 0 ? String(amount) : cur.listAmount }));
-    } catch { /* no access to programs: nothing filled */ }
+      const price = sitePrice((await api(`/api/v2/programs/${x.program?._id || x.program}`)).item);
+      if (!(price.full > 0)) return;
+      const amount = price.pdf > 0 && x.certificateDelivery === 'pdf' ? price.pdf : price.full;
+      setF((cur) => {
+        if (cur.enrollment !== id) return cur;
+        setSite(price);
+        return { ...cur, currency: price.currency, listAmount: String(amount) };
+      });
+    } catch { /* no access to programs: the amount is typed */ }
   };
+  const after = roundTo((Number(f.listAmount) || 0) - (Number(f.discount) || 0), 2);
   const submit = (e) => {
     e.preventDefault();
     run(() => api('/api/v2/charges', { method: 'POST', body: {
@@ -105,12 +109,14 @@ export function ChargeForm({ customer, onClose, onSaved }) {
           </select>
         </Field>
         <Field label={t('description')}><input value={f.description} onChange={set('description')} required={!f.enrollment} /></Field>
-        <Field label={t('currency')}>
-          <select value={f.currency} onChange={set('currency')}>{(currencies.data?.items || []).filter((c) => c.active !== false).map((c) => <option key={c.code} value={c.code}>{c.code} · {label({ ar: c.nameAr, en: c.nameEn })}</option>)}</select>
+        <Field label={`${t('amount')} (${f.currency})`} hint={site ? t('sitePriceHint') : undefined}>
+          {site && site.pdf > 0
+            ? <select value={f.listAmount} onChange={set('listAmount')}><option value={String(site.full)}>{t('sitePaper')}: {site.full}</option><option value={String(site.pdf)}>{t('sitePdf')}: {site.pdf}</option></select>
+            : <input type="number" step="0.001" min="0" required readOnly={!!site} value={f.listAmount} onChange={set('listAmount')} dir="ltr" />}
         </Field>
-        <Field label={t('amount')} hint={pdf > 0 ? `${t('wsPdfPrice')}: ${pdf} ${f.currency}` : undefined}><input type="number" step="0.001" min="0" required value={f.listAmount} onChange={set('listAmount')} dir="ltr" /></Field>
         <Field label={`${t('discount')} (${t('optional')})`} hint={t('discountNow')}><input type="number" step="0.001" min="0" value={f.discount} onChange={set('discount')} dir="ltr" /></Field>
         {Number(f.discount) > 0 && <Field label={t('reason')}><input required value={f.discountReason} onChange={set('discountReason')} /></Field>}
+        {Number(f.discount) > 0 && <Field label={t('net')}><input dir="ltr" disabled value={`${after} ${f.currency}`} /></Field>}
         <Field label={`${t('firstAmount')} (${t('optional')})`} hint={t('firstAmountHint')}><input type="number" step="0.001" min="0" value={f.firstAmount} onChange={set('firstAmount')} dir="ltr" /></Field>
         <Field label={t('installmentsCount')}><input type="number" min="1" max="60" value={f.count} onChange={set('count')} /></Field>
         <Field label={t('firstDue')}><input type="date" value={f.firstDue} onChange={set('firstDue')} /></Field>
@@ -302,10 +308,12 @@ export function CustomerFinance({ c }) {
       {(d) => (
         <>
           {can('payments.create') && <CustomerReceipts c={c} onDone={state.reload} />}
+          {canEdit && can('payments.create') && <CustomerPaymentLinks c={c} charges={d.charges} onDone={state.reload} />}
           <section className="card">
             <div className="card-head">
               <h2>{t('byCurrencyTitle')}</h2>
               <div className="row">
+                <PaperButtons kind="account" data={{ data: { ...d, charges: d.charges.filter((x) => x.status === 'active'), payments: d.payments.filter((x) => x.status === 'confirmed') }, customer: c }} label={t('paperAccount')} onlyDownload />
                 {canEdit && <button type="button" className="btn btn--ghost" onClick={() => setDialog({ kind: 'charge' })}>+ {t('newCharge')}</button>}
                 {can('payments.create') && <button type="button" className="btn btn--primary" onClick={() => setDialog({ kind: 'payment' })}>+ {t('recordPayment')}</button>}
               </div>
@@ -430,13 +438,14 @@ function PaymentTable({ items, onOpen, actions, oneCustomer }) {
 export default function Payments() {
   const { t, en } = useI18n();
   const navigate = useNavigate();
-  const [filter, setFilter] = useState({ status: '', from: '', to: '', q: '', page: 1 });
+  const [filter, setFilter] = useUrlFilter({ status: '', from: '', to: '', q: '', page: 1 });
   const q = new URLSearchParams({ page: String(filter.page), limit: '50' });
   for (const k of ['status', 'from', 'to', 'q']) if (filter[k]) q.set(k, filter[k]);
   const state = useLoad(`/api/v2/payments?${q}`);
-  const set = (k) => (e) => setFilter({ ...filter, [k]: e.target.value, page: 1 });
-  const [receipt, setReceipt] = useState('');
-  useTyped(receipt, (v) => setFilter((f) => ({ ...f, q: v, page: 1 })));
+  const set = (k) => (e) => setFilter({ [k]: e.target.value });
+  const [receipt, setReceipt] = useState(filter.q);
+  useTyped(receipt, (v) => { if (v !== filter.q) setFilter({ q: v }); });
+  useEffect(() => { setReceipt((r) => (r.trim() === filter.q ? r : filter.q)); }, [filter.q]);
   return (
     <>
       <h1 className="page-title">{t('paymentsNav')}</h1>
@@ -456,7 +465,7 @@ export default function Payments() {
             )}
             <section className="card">
               <PaymentTable items={d.items} onOpen={(p) => navigate(`/payments/${p._id}`)} />
-              <Pager page={filter.page} total={d.total} limit={d.limit} onPage={(p) => setFilter({ ...filter, page: p })} />
+              <Pager page={filter.page} total={d.total} limit={d.limit} onPage={(p) => setFilter({ page: p })} />
             </section>
           </>
         )}
@@ -466,49 +475,7 @@ export default function Payments() {
 }
 
 // The receipt page doubles as the printable A4 receipt
-// The printed receipt (a tax invoice when the academy is tax registered). Also used for the print samples.
-export function ReceiptSheet({ p, vat, verifyUrl }) {
-  const { t, en, label, fmtDay, fmtDate } = useI18n();
-  return (
-    <section className="card receipt">
-      <BrandBand title={vat ? `${t('taxInvoiceTitle')} / ${t('receiptTitle')}` : t('receiptTitle')}>
-        <div className="receipt-no">
-          <span dir="ltr">{p.receiptNo}</span>
-          <Pill tone={TONE[p.status]}>{en('payStatus', p.status)}</Pill>
-        </div>
-      </BrandBand>
-      <div className="receipt-body">
-        <p className="receipt-line">{t('receiptFor')}: <strong>{p.customer.nameAr}</strong> <small className="muted">({p.customer.customerNo})</small></p>
-        <p className="receipt-line">{t('theSumOf')}: <Money amount={p.amount} currency={p.currency} strong /></p>
-        <p className="receipt-line">{t('forWhat')}: {p.charge ? p.charge.description : p.enrollment ? p.enrollment.programTitleAr : t('advance')}{p.installmentNo ? ` — ${t('paymentNumber').replace('{n}', p.installmentNo)}` : ''}</p>
-        <table className="table receipt-table">
-          <tbody>
-            <tr><th>{t('paidAt')}</th><td>{fmtDay(p.paidAt)}</td><th>{t('method')}</th><td>{en('payMethod', p.method)}{p.reference ? ` · ${p.reference}` : ''}</td></tr>
-            <tr><th>{t('account')}</th><td>{label({ ar: p.account.nameAr, en: p.account.nameEn })}</td><th>{t('collectedBy')}</th><td>{p.collectedBy?.name || '—'}</td></tr>
-            {(p.charge || p.enrollment) && <tr><th>{t('charge')}</th><td>{p.charge ? p.charge.chargeNo : '—'}</td><th>{t('enrollment')}</th><td>{p.enrollment ? p.enrollment.enrollmentNo : '—'}</td></tr>}
-            {vat && (
-              <>
-                <tr><th>{t('netBeforeVat')}</th><td><Money amount={vat.net} currency={p.currency} /></td><th>{t('vatLabel')} ({vat.rate}%)</th><td><Money amount={vat.vat} currency={p.currency} /></td></tr>
-                <tr className="receipt-total"><th>{t('totalLabel')}</th><td colSpan={3}><Money amount={vat.total} currency={p.currency} strong /></td></tr>
-              </>
-            )}
-            {!vat && <tr className="receipt-total"><th>{t('totalLabel')}</th><td colSpan={3}><Money amount={p.amount} currency={p.currency} strong /></td></tr>}
-          </tbody>
-        </table>
-        {p.refundedAmount > 0 && <p className="late">{t('refunds')}: <Money amount={p.refundedAmount} currency={p.currency} /></p>}
-        {p.note && <p>{p.note}</p>}
-        {(p.status === 'voided' || p.status === 'rejected') && <div className="alert alert--error">{p.voidReason}</div>}
-        <div className="receipt-bottom">
-          <div className="receipt-sign"><span>{t('signCollector')}</span><span>{t('signStamp')}</span></div>
-          {verifyUrl && <div className="receipt-qr"><QrImg text={verifyUrl} /><small>{t('scanToVerify')}</small></div>}
-        </div>
-        <p className="muted receipt-foot">{t('recordedBy')}: {p.recordedBy?.name}{p.confirmedBy ? ` · ${t('confirmed')}: ${p.confirmedBy.name}` : ''} · {fmtDate(new Date())}</p>
-      </div>
-      <PrintFooter />
-    </section>
-  );
-}
-
+// A payment: its facts, its receipt and the refunds.
 export function PaymentDetail() {
   const { id } = useParams();
   const { t, en, label, fmtDate, fmtDay } = useI18n();
@@ -517,20 +484,21 @@ export function PaymentDetail() {
   const state = useLoad(`/api/v2/payments/${id}`, [id]);
   const [dialog, setDialog] = useState(null);
   const mail = useAction();
+  const confirming = useAction();
   const [mailed, setMailed] = useState(false);
   const done = () => { setDialog(null); state.reload(); };
   return (
     <Loading state={state}>
-      {({ item: p, refunds, vat, verifyUrl }) => (
+      {({ item: p, refunds, verifyUrl }) => (
         <>
           <div className="page-head no-print">
             <Link to={me.user.isStaff ? '/payments' : '/my-payments'} className="muted">← {t('paymentsNav')}</Link>
             <div className="row">
-              <button type="button" className="btn btn--ghost" onClick={() => window.print()}>{t('printReceipt')}</button>
+              <PaperButtons kind="receipt" data={{ item: p, verifyUrl }} />
               {manages && ['pending', 'confirmed'].includes(p.status) && <button type="button" className="btn btn--primary" onClick={() => setDialog('edit')}>{t('edit')}</button>}
               {p.status === 'pending' && can('payments.update', 'all') && (
                 <>
-                  <button type="button" className="btn btn--primary" onClick={() => api(`/api/v2/payments/${p._id}/confirm`, { method: 'POST', body: { __v: p.__v } }).then(state.reload)}>{t('confirmPayment')}</button>
+                  <button type="button" className="btn btn--primary" disabled={confirming.busy} onClick={() => confirming.run(() => api(`/api/v2/payments/${p._id}/confirm`, { method: 'POST', body: { __v: p.__v } })).then(state.reload).catch(() => {})}>{t('confirmPayment')}</button>
                   <button type="button" className="btn btn--danger" onClick={() => setDialog('reject')}>{t('rejectPayment')}</button>
                 </>
               )}
@@ -539,8 +507,18 @@ export function PaymentDetail() {
               {p.status === 'confirmed' && me.user.isStaff && !p.refundedAmount && <button type="button" className="btn btn--ghost" onClick={() => setDialog('void')}>{manages ? t('voidPayment') : t('requestVoid')}</button>}
             </div>
           </div>
-          <div className="no-print"><ErrorBox error={mail.error} />{mailed && !mail.error && <div className="alert alert--info">{t('emailReceiptSent')}</div>}</div>
-          <ReceiptSheet p={p} vat={vat} verifyUrl={verifyUrl} />
+          <div className="no-print"><ErrorBox error={confirming.error} /><ErrorBox error={mail.error} />{mailed && !mail.error && <div className="alert alert--info">{t('emailReceiptSent')}</div>}</div>
+          <section className="card no-print pay-facts">
+            <div><small>{t('customer')}</small>{me.user.isStaff ? <Link to={`/customers/${p.customer._id}?tab=financial`}>{p.customer.nameAr}</Link> : p.customer.nameAr}</div>
+            <div><small>{t('amount')}</small><Money amount={p.amount} currency={p.currency} strong /></div>
+            <div><small>{t('status')}</small><Pill tone={TONE[p.status]}>{en('payStatus', p.status)}</Pill></div>
+            <div><small>{t('paidAt')}</small>{fmtDay(p.paidAt)}</div>
+            <div><small>{t('method')}</small>{en('payMethod', p.method)}</div>
+            <div><small>{t('account')}</small>{p.account ? label({ ar: p.account.nameAr, en: p.account.nameEn }) : '—'}</div>
+            <div><small>{t('recordedBy')}</small>{p.recordedBy?.name || (p.online ? t('op_title') : '—')}</div>
+            {p.confirmedBy && <div><small>{t('confirmed')}</small>{p.confirmedBy.name}</div>}
+          </section>
+          <Paper kind="receipt" data={{ item: p, verifyUrl }} />
           {refunds.length > 0 && (
             <section className="card no-print">
               <h2>{t('refunds')}</h2>
@@ -563,6 +541,7 @@ function RefundDialog({ p, onClose, onDone }) {
   const [amount, setAmount] = useState(String(p.amount - p.refundedAmount));
   return (
     <ReasonPrompt title={`${t('requestRefund')}: ${p.receiptNo}`} onClose={onClose} onSubmit={(reason) => api(`/api/v2/payments/${p._id}/refunds`, { method: 'POST', body: { amount: Number(amount), reason } }).then(onDone)}>
+      {p.online && <p className="op-alert">{t('op_refundHint')}</p>}
       <Field label={`${t('amount')} (${p.currency})`}><input type="number" step="0.001" min="0" max={p.amount - p.refundedAmount} required dir="ltr" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
     </ReasonPrompt>
   );
@@ -573,30 +552,29 @@ function RefundDialog({ p, onClose, onDone }) {
 export function Approvals() {
   const { t, fmtDate } = useI18n();
   const { can } = useAuth();
-  const [status, setStatus] = useState('pending');
+  const [{ status }, setFilter] = useUrlFilter({ status: 'pending' });
   const state = useLoad(`/api/v2/approvals?status=${status}`);
   const [deciding, setDeciding] = useState(null);
   const approver = can('payments.approve', 'all');
   return (
     <>
       <h1 className="page-title">{t('approvalsNav')}</h1>
-      <div className="tabs">{['pending', 'approved', 'rejected'].map((s) => <button key={s} type="button" className={`tab${status === s ? ' active' : ''}`} onClick={() => setStatus(s)}>{t(s)}</button>)}</div>
+      <div className="tabs">{['pending', 'approved', 'rejected'].map((s) => <button key={s} type="button" className={`tab${status === s ? ' active' : ''}`} onClick={() => setFilter({ status: s })}>{t(s)}</button>)}</div>
       <section className="card">
         <Loading state={state}>
           {(d) => (!d.items.length ? <p className="muted">{t('noData')}</p> : (
-            <div className="table-wrap">
+            <div className="table-wrap table-wrap--cards table-wrap--wide">
               <table className="table">
-                <thead><tr><th>{t('approvalType')}</th><th>{t('summary')}</th><th>{t('customer')}</th><th>{t('reason')}</th><th>{t('requestedBy')}</th><th>{t('decision')}</th><th /></tr></thead>
+                <thead><tr><th>{t('approvalType')}</th><th>{t('summary')}</th><th>{t('customer')}</th><th>{t('reason')}</th><th>{t('requestedBy')}</th><th>{t('decision')}</th></tr></thead>
                 <tbody>
                   {d.items.map((a) => (
                     <tr key={a._id}>
-                      <td><Pill tone="gold">{t(`${a.type}_t`)}</Pill></td>
-                      <td dir="auto">{a.summary}</td>
-                      <td>{a.customer ? <Link to={`/customers/${a.customer._id}`}>{a.customer.customerNo}</Link> : '—'}</td>
-                      <td>{a.reason}</td>
-                      <td>{a.requestedBy?.name}<br /><small className="muted">{fmtDate(a.createdAt)}</small></td>
-                      <td>{a.decidedBy ? `${a.decidedBy.name}: ${a.decisionNote || t(a.status)}` : '—'}</td>
-                      <td>{approver && a.status === 'pending' && <button type="button" className="btn btn--small btn--primary" onClick={() => setDeciding(a)}>{t('decision')}</button>}</td>
+                      <td data-label={t('approvalType')} className="cell-second"><Pill tone="gold">{t(`${a.type}_t`)}</Pill></td>
+                      <td data-label={t('summary')} className="cell-first" dir="auto">{a.payment ? <Link to={`/payments/${a.payment}`}>{a.summary}</Link> : a.summary}</td>
+                      <td data-label={t('customer')}>{a.customer ? <><Link to={`/customers/${a.customer._id}?tab=financial`}>{a.customer.customerNo}</Link><div className="muted">{a.customer.nameAr}</div></> : '—'}</td>
+                      <td data-label={t('reason')}>{a.reason}</td>
+                      <td data-label={t('requestedBy')}>{a.requestedBy?.name}<br /><small className="muted">{fmtDate(a.createdAt)}</small></td>
+                      <td data-label={t('decision')}>{a.decidedBy ? `${a.decidedBy.name}: ${a.decisionNote || t(a.status)}` : approver && a.status === 'pending' ? <button type="button" className="btn btn--small btn--primary" onClick={() => setDeciding(a)}>{t('decision')}</button> : '—'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -749,6 +727,7 @@ export function AccountStatement() {
     <Loading state={state}>
       {(d) => (
         <>
+          <PrintHeader title={`${t('statement')}: ${label({ ar: d.account.nameAr, en: d.account.nameEn })}`} subtitle={`${range.from} — ${range.to}`} />
           <Link to="/accounts" className="muted no-print">← {t('accountsNav')}</Link>
           <div className="page-head">
             <h1 className="page-title">{t('statement')}: {label({ ar: d.account.nameAr, en: d.account.nameEn })} <small className="muted">{d.account.currency}</small></h1>
@@ -788,9 +767,12 @@ export function AccountStatement() {
 export function Expenses() {
   const { t, fmtDay } = useI18n();
   const { can } = useAuth();
-  const [page, setPage] = useState(1);
-  const [missing, setMissing] = useState(false);
-  const state = useLoad(`/api/v2/expenses?page=${page}&limit=50${missing ? '&receipt=missing' : ''}`, [missing]);
+  const [f, setF] = useUrlFilter({ receipt: '', status: '', from: '', to: '', page: 1 });
+  const missing = f.receipt === 'missing';
+  const page = f.page;
+  const q = new URLSearchParams({ page: String(page), limit: '50' });
+  for (const k of ['receipt', 'status', 'from', 'to']) if (f[k]) q.set(k, f[k]);
+  const state = useLoad(`/api/v2/expenses?${q}`);
   const accounts = useLoad('/api/v2/finance/accounts');
   const [dialog, setDialog] = useState(null);
   const done = () => { setDialog(null); state.reload(); };
@@ -799,7 +781,9 @@ export function Expenses() {
       <div className="page-head">
         <h1 className="page-title">{t('expensesNav')}</h1>
         <div className="row">
-          <label className="check"><input type="checkbox" checked={missing} onChange={(e) => { setPage(1); setMissing(e.target.checked); }} /> {t('fhNoReceipt')}</label>
+          <Field label={t('from')}><input type="date" value={f.from} onChange={(e) => setF({ from: e.target.value })} /></Field>
+          <Field label={t('to')}><input type="date" value={f.to} onChange={(e) => setF({ to: e.target.value })} /></Field>
+          <label className="check"><input type="checkbox" checked={missing} onChange={(e) => setF({ receipt: e.target.checked ? 'missing' : '', status: '' })} /> {t('fhNoReceipt')}</label>
           {can('expenses.create', 'all') && <button type="button" className="btn btn--primary" onClick={() => setDialog({ kind: 'new' })}>+ {t('newExpense')}</button>}
         </div>
       </div>
@@ -823,7 +807,7 @@ export function Expenses() {
                   </tbody>
                 </table>
               </div>
-              <Pager page={page} total={d.total} limit={d.limit} onPage={setPage} />
+              <Pager page={page} total={d.total} limit={d.limit} onPage={(p) => setF({ page: p })} />
             </>
           ))}
         </Loading>
@@ -1028,7 +1012,7 @@ export function FinanceSummary() {
                 <p className="muted"><small>{t('noConversionNote')}</small></p>
               </section>
             )}
-            {d.pendingPayments > 0 && <div className="alert alert--warn"><Link to="/payments">{t('pendingConfirm')}: {d.pendingPayments}</Link></div>}
+            {d.pendingPayments > 0 && <div className="alert alert--warn"><Link to="/finance?tab=payments&status=pending">{t('pendingConfirm')}: {d.pendingPayments}</Link></div>}
             <div className="grid grid--2">
               <section className="card"><h2>{t('byMethod')}</h2><Rows rows={d.byMethod} group="payMethod" /></section>
               <section className="card"><h2>{t('byAccountTitle')}</h2><Rows rows={d.byAccount} name /></section>
@@ -1054,7 +1038,7 @@ export function MyPayments() {
     <>
       <div className="page-head">
         <h1 className="page-title">{t('myPayments')}</h1>
-        <button type="button" className="btn btn--ghost no-print" onClick={() => window.print()}>{t('printPdf')}</button>
+        {state.data?.customer && <PaperButtons kind="account" data={{ data: state.data, customer: state.data.customer }} />}
       </div>
       <Loading state={state}>
         {(d) => <StatementView d={d} onOpen={(p) => navigate(`/payments/${p._id}`)} />}

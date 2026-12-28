@@ -206,7 +206,7 @@ async function runDue() {
                 const key = `cert-unpaid:${it.enrollment}:${it.module || 'program'}`;
                 const owed = R.money(it.remaining);
                 if (it.customer.owner) {
-                    await notify(it.customer.owner, { type: 'certificate_unpaid', titleAr: `شهادة متوقفة على السداد: ${it.customer.customerNo}`, titleEn: `Certificate waiting for payment: ${it.customer.customerNo}`, bodyAr: `${it.titleAr} · المتبقي ${owed}`, bodyEn: `${it.titleEn || it.titleAr} · due ${owed}`, link: `/customers/${it.customer._id}`, dedupeKey: key });
+                    await notify(it.customer.owner, { type: 'certificate_unpaid', titleAr: `شهادة متوقفة على السداد: ${it.customer.customerNo}`, titleEn: `Certificate waiting for payment: ${it.customer.customerNo}`, bodyAr: `${it.titleAr} · المتبقي ${owed}`, bodyEn: `${it.titleEn || it.titleAr} · due ${owed}`, link: `/customers/${it.customer._id}?tab=financial`, dedupeKey: key });
                 }
                 if (it.customer.user) {
                     await notify(it.customer.user, { type: 'certificate_unpaid', titleAr: `شهادتك جاهزة بعد سداد المتبقي: ${owed}`, titleEn: `Your certificate is ready once ${owed} is paid`, bodyAr: it.titleAr, bodyEn: it.titleEn || it.titleAr, link: '/my-certificates', dedupeKey: `${key}:customer` });

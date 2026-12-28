@@ -102,7 +102,7 @@ async function main() {
 
     // ---- settings ----
     await owner('PUT', '/api/v2/settings', { reason: 'بيانات تجريبية', settings: {
-        'academy.profile': { nameAr: 'أكاديمية نبراس للتدريب والتأهيل المهني', nameEn: 'Nibras Academy for Training & Professional Development', address: 'الشيخ زايد، الجيزة، مصر', phone: '+20 111 222 0796', email: 'info@nibras-ac.com', website: 'www.nibras-ac.com', taxNumber: '123-456-789', commercialRegister: '98765', vatRate: 14, pricesIncludeVat: true }
+        'academy.profile': { nameAr: 'أكاديمية نبراس للتدريب والتأهيل المهني', nameEn: 'Nibras Academy for Training & Professional Development', address: 'الشيخ زايد، الجيزة، مصر', phone: '+20 111 222 0796', email: 'info@nibras-ac.com', website: 'www.nibras-ac.com', commercialRegister: '98765' }
     } });
     const acct = {};
     for (const a of [['CASH-EGP', 'خزنة المكتب', 'cash', 'EGP', true], ['BM-EGP', 'بنك مصر - الحساب الجاري', 'bank', 'EGP', false], ['SAR-1', 'حساب الريال', 'bank', 'SAR', false]]) {

@@ -18,8 +18,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=El+Messiri:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261224f" />
-  <link rel="stylesheet" href="/assets/css/application.css?v=20261223b" />
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261228e" />
+  <link rel="stylesheet" href="/assets/css/application.css?v=20261228c" />
 </head>
 <body>
 
@@ -115,9 +115,10 @@
                 <div class="pay-options">
                   <div class="pay-option"><input type="radio" id="payBank" name="paymentMethod" value="bank" checked><label for="payBank">التحويل البنكي<small>حوّل على أحد حسابي الأكاديمية، وأرسل الإيصال إلى خدمة العملاء</small></label><span class="pay-logos" aria-hidden="true"><img src="/assets/img/payments/adib.webp" alt="" width="118" height="24" /><img src="/assets/img/payments/qnb.webp" alt="" width="77" height="24" /></span></div>
                   <div class="pay-option"><input type="radio" id="payWa" name="paymentMethod" value="service"><label for="payWa">الدفع مع خدمة العملاء<small>أكمل الدفع مع أحد ممثلي خدمة العملاء عبر واتساب</small></label><span class="pay-logos" aria-hidden="true"><i class="fab fa-whatsapp"></i></span></div>
-                  <div class="pay-option is-soon"><input type="radio" id="payOnline" name="paymentMethod" value="online" disabled><label for="payOnline">الدفع الإلكتروني <span class="soon-pill">قريباً</span><small>بالبطاقة أو بالتقسيط، مباشرة من الموقع</small></label><span class="pay-logos" aria-hidden="true"><i class="fab fa-cc-visa"></i><i class="fab fa-cc-mastercard"></i><img src="/assets/img/payments/tabby.svg" alt="" width="60" height="24" /><img src="/assets/img/payments/tamara.webp" alt="" width="73" height="24" /></span></div>
+                  <div class="pay-option is-soon"><input type="radio" id="payOnline" name="paymentMethod" value="online" disabled><label for="payOnline">الدفع الإلكتروني <span class="soon-pill">قريباً</span><small>بالبطاقة البنكية أو Apple Pay، مباشرة من الموقع</small></label><span class="pay-logos" aria-hidden="true"><i class="fab fa-cc-visa"></i><i class="fab fa-cc-mastercard"></i><i class="fab fa-cc-apple-pay"></i><img src="/assets/img/payments/fawaterak.webp" alt="" width="90" height="24" /></span></div>
                 </div>
                 
+                <label class="pay-agree"><input type="checkbox" id="payAgree" required> <span>أوافق على <a target="_blank" rel="noopener" href="/pages/ar/terms.html" style="text-decoration: underline; color: var(--primary)">الشروط والأحكام</a> و<a target="_blank" rel="noopener" href="/pages/ar/refund.html" style="text-decoration: underline; color: var(--primary)">سياسة الاسترداد</a> و<a target="_blank" rel="noopener" href="/pages/ar/privacy.html" style="text-decoration: underline; color: var(--primary)">سياسة الخصوصية</a>.</span></label>
                 <button class="btn-primary" type="submit" style="width: 100%">تأكيد الطلب وعرض الحسابات البنكية <i class="fas fa-building-columns" aria-hidden="true"></i></button>
             </form>
         </div>
@@ -156,7 +157,7 @@
               <a href="https://www.linkedin.com/in/nibras-academy-5803a239b" class="social-link" aria-label="LinkedIn" target="_blank" rel="noopener"><i class="fab fa-linkedin-in"></i></a>
               <a href="https://wa.me/201112220796" class="social-link" aria-label="WhatsApp" target="_blank" rel="noopener"><i class="fab fa-whatsapp"></i></a>
             </div>
-              <div class="footer-pay" aria-label="طرق الدفع"><img src="/assets/img/payments/tabby.svg" alt="تابي" width="60" height="24" loading="lazy" /><img src="/assets/img/payments/tamara.webp" alt="تمارا" width="73" height="24" loading="lazy" /></div>
+              <div class="footer-pay" role="group" aria-label="طرق الدفع"><span><i class="fab fa-cc-visa" role="img" aria-label="Visa"></i></span><span><img src="/assets/img/payments/mastercard.svg" alt="Mastercard" width="32" height="20" loading="lazy" /></span><span><i class="fab fa-apple-pay" role="img" aria-label="Apple Pay"></i></span><span><img src="/assets/img/payments/fawaterak.webp" alt="فواتيرك" width="75" height="20" loading="lazy" /></span><span><img src="/assets/img/payments/adib.webp" alt="مصرف أبوظبي الإسلامي" width="98" height="20" loading="lazy" /></span><span><img src="/assets/img/payments/qnb.webp" alt="QNB" width="64" height="20" loading="lazy" /></span></div>
             </div>
           </div>
           <div class="footer-links-col">
@@ -187,6 +188,7 @@
               <li><a href="/pages/ar/privacy.html">سياسة الخصوصية</a></li>
               <li><a href="/pages/ar/terms.html">الشروط والأحكام</a></li>
               <li><a href="/pages/ar/refund.html">سياسة الاسترداد</a></li>
+              <li><a href="/pages/ar/delete-account.html">حذف الحساب</a></li>
               <li><a href="/pages/ar/accessibility.html">إمكانية الوصول</a></li>
             </ul>
           </div>
@@ -210,7 +212,7 @@
 
   <script src="/assets/js/specialties.js?v=20261101"></script>
   <script src="/assets/js/input-rules.js?v=20261121"></script>
-  <script src="/assets/js/script.js?v=20261225a"></script>
+  <script src="/assets/js/script.js?v=20261228c"></script>
   <script src="/assets/js/bank-transfer.js?v=20261223b"></script>
 </body>
 </html>

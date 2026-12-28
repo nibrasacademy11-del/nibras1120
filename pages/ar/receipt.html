@@ -55,8 +55,7 @@
         '<dt>التاريخ</dt><dd class="ltr">' + esc(String(d.date).slice(0, 10)) + '</dd>' +
         '<dt>المبلغ</dt><dd class="ltr">' + esc(amount) + '</dd>' +
         (d.refunded > 0 ? '<dt>مسترد</dt><dd class="ltr">' + esc(Number(d.refunded).toLocaleString('en-US') + ' ' + d.currency) + '</dd>' : '') +
-        '<dt>العميل</dt><dd>' + esc(d.customer) + '</dd>' +
-        (d.academy.taxNumber ? '<dt>الرقم الضريبي</dt><dd class="ltr">' + esc(d.academy.taxNumber) + '</dd>' : '') + '</dl>';
+        '<dt>العميل</dt><dd>' + esc(d.customer) + '</dd>' + '</dl>';
     })
     .catch(function () { bad('لم يتم العثور على هذا الإيصال.', 'This receipt was not found.'); });
 })();

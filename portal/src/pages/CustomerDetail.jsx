@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { compressForDocuments } from '../compress.js';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth, useManagement } from '../auth.jsx';
 import MoreMenu from '../components/MoreMenu.jsx';
@@ -622,14 +622,20 @@ function FollowUp({ c, views }) {
   );
 }
 
+// each customer opens fresh: no dialog or tab of the one before stays on the screen
 export default function CustomerDetail() {
   const { id } = useParams();
+  return <CustomerFile key={id} id={id} />;
+}
+
+function CustomerFile({ id }) {
   const { t, en } = useI18n();
   const { can, me } = useAuth();
   const ownsNumbers = useManagement();
   const state = useLoad(`/api/v2/customers/${id}`, [id]);
   // a link may open the file on one of its tabs (?tab=financial)
-  const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).get('tab') || 'overview');
+  const [params, setParams] = useSearchParams();
+  const setTab = (k) => setParams(k === 'overview' ? {} : { tab: k }, { replace: true });
   const [dialog, setDialog] = useState(null);
   const [transferTo, setTransferTo] = useState('');
   const [mergeNo, setMergeNo] = useState('');
@@ -642,6 +648,7 @@ export default function CustomerDetail() {
         const only = (list) => list.filter(([, show]) => show).map(([k]) => k);
         const follow = only([['communications', s.contact], ['notes', s.notes], ['tasks', c.access === 'full' && can('tasks.view')], ['timeline', true]]);
         const tabs = only([['overview', true], ['programs', c.access === 'full' && can('enrollments.view')], ['financial', s.financial], ['followUpTab', true], ['documents', s.documents]]);
+        const tab = tabs.includes(params.get('tab')) ? params.get('tab') : 'overview';
         const reload = state.reload;
         return (
           <>

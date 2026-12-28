@@ -671,14 +671,13 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); widt
 .footer-links-col a { display: inline-block; padding-block: 5px; font-size: .95rem; transition: color .2s; }
 .footer-links-col a:hover { color: #fff; }
 .social-links { display: flex; flex-wrap: wrap; gap: 8px; }
-/* Tabby and Tamara beside the social pages; under them on a phone */
-.footer-social-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
-.footer-pay { display: flex; align-items: center; gap: 10px; padding-inline-start: 14px; border-inline-start: 1px solid rgba(224, 188, 114, .25); }
-.footer-pay img { height: 24px; width: auto; display: block; }
-@media (max-width: 600px) {
-  .footer-social-row { flex-direction: column; align-items: flex-start; }
-  .footer-pay { padding-inline-start: 0; border-inline-start: 0; }
-}
+/* The ways to pay, under the social pages (28 Dec 2026) */
+.footer-social-row { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+.footer-pay { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 320px; }
+.footer-pay span { display: grid; place-items: center; height: 34px; min-width: 52px; padding-inline: 9px; border-radius: 8px; background: #fff; }
+.footer-pay img { width: auto; height: 20px; margin: 0; display: block; }
+.footer-pay i { font-size: 1.65rem; line-height: 1; color: #000; }
+.footer-pay .fa-cc-visa { color: #1a1f71; }
 .social-link { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; color: var(--on-dark); border: 1px solid rgba(224, 188, 114, .35); transition: background .2s, color .2s; }
 .social-link:hover { color: var(--primary-dark); background: var(--gold-bright); }
 .footer-help { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-top: 36px; padding: 20px 24px; border-radius: var(--radius); border: 1px solid rgba(224, 188, 114, .3); }

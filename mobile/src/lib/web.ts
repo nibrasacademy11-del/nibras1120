@@ -3,11 +3,14 @@
 // minute, so the customer never types their password again.
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
+import { SELLS } from '@/lib/shop';
 import { API_URL, api } from './api';
 import type { Lang } from './i18n';
 import type { CartItem } from './saved';
 
 const LOOK = { toolbarColor: '#5a020e', controlsColor: '#e0bc72' };
+// The website's certificate page without its menu, so the page leads nowhere else
+export const certificatePath = (id: string, lang: Lang) => `/pages/${lang}/certificate.html?id=${encodeURIComponent(id)}${SELLS ? '' : '&bare=1'}`;
 export function openPublic(path: string) {
   return WebBrowser.openBrowserAsync(path.startsWith('http') ? path : `${API_URL}${path}`, LOOK);
 }

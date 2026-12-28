@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useI18n } from '../i18n.jsx';
-import { ErrorBox, Field, Loading, Modal, Pager, Pill, StaffSelect, fromLocalInput, toLocalInput, useAction, useLoad } from '../components/ui.jsx';
+import { ErrorBox, Field, Loading, Modal, Pager, Pill, StaffSelect, fromLocalInput, toLocalInput, useAction, useLoad, useUrlFilter } from '../components/ui.jsx';
 
 export function TaskForm({ customer, task, onClose, onSaved }) {
   const { t } = useI18n();
@@ -90,14 +90,14 @@ export function TaskTable({ items, onChanged, hideCustomer }) {
 export default function Tasks() {
   const { t } = useI18n();
   const { can } = useAuth();
-  const [filter, setFilter] = useState({ mine: '1', status: 'open', due: '' });
-  const [page, setPage] = useState(1);
+  const [filter, setFilter] = useUrlFilter({ mine: '1', status: 'open', due: '', page: 1 });
+  const page = filter.page;
   const [adding, setAdding] = useState(false);
   const q = new URLSearchParams({ page: String(page), limit: '50', status: filter.status });
-  if (filter.mine) q.set('mine', '1');
+  if (filter.mine === '1') q.set('mine', '1');
   if (filter.due) q.set('due', filter.due);
   const state = useLoad(`/api/v2/tasks?${q}`);
-  const set = (k) => (e) => { setPage(1); setFilter({ ...filter, [k]: e.target.value }); };
+  const set = (k) => (e) => setFilter({ [k]: e.target.value });
   return (
     <>
       <div className="page-head">
@@ -105,12 +105,12 @@ export default function Tasks() {
         {can('tasks.create') && <button type="button" className="btn btn--primary" onClick={() => setAdding(true)}>+ {t('newTask')}</button>}
       </div>
       <div className="card filters">
-        <Field label={t('assignee')}><select value={filter.mine} onChange={set('mine')}><option value="1">{t('mine')}</option>{can('tasks.view', 'team') && <option value="">{t('all')}</option>}</select></Field>
+        <Field label={t('assignee')}><select value={filter.mine} onChange={set('mine')}><option value="1">{t('mine')}</option>{can('tasks.view', 'team') && <option value="all">{t('all')}</option>}</select></Field>
         <Field label={t('status')}><select value={filter.status} onChange={set('status')}>{['open', 'done', 'cancelled'].map((s) => <option key={s} value={s}>{t(`task_${s}`)}</option>)}</select></Field>
         <Field label={t('dueAt')}><select value={filter.due} onChange={set('due')}><option value="">{t('all')}</option><option value="overdue">{t('overdue')}</option><option value="today">{t('today')}</option></select></Field>
       </div>
       <section className="card">
-        <Loading state={state}>{(d) => (<><TaskTable items={d.items} onChanged={state.reload} /><Pager page={page} total={d.total} limit={d.limit} onPage={setPage} /></>)}</Loading>
+        <Loading state={state}>{(d) => (<><TaskTable items={d.items} onChanged={state.reload} /><Pager page={page} total={d.total} limit={d.limit} onPage={(p) => setFilter({ page: p })} /></>)}</Loading>
       </section>
       {adding && <TaskForm onClose={() => setAdding(false)} onSaved={() => { setAdding(false); state.reload(); }} />}
     </>

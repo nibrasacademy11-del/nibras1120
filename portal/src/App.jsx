@@ -51,6 +51,17 @@ function Guard({ permission, minScope = 'own', children }) {
   return children;
 }
 
+// The money pages live in the finance page; their old addresses (alerts, saved links) open the right
+// tab there, with the same filter. Whoever has no finance page keeps the page itself.
+function InFinance({ tab, children }) {
+  const { can } = useAuth();
+  const { search } = useLocation();
+  if (!can('accounts.view', 'all')) return children;
+  const q = new URLSearchParams(search);
+  q.set('tab', tab);
+  return <Navigate to={`/finance?${q}`} replace />;
+}
+
 export default function App() {
   const { loading, me, zone, urls, can } = useAuth();
   const { t } = useI18n();
@@ -104,7 +115,7 @@ export default function App() {
         <Route path="/attendance" element={<Guard permission="attendance.view"><Attendance /></Guard>} />
         <Route path="/leaves" element={<Guard permission="leaves.view"><Leaves /></Guard>} />
         <Route path="/payroll" element={<Guard permission="payroll.view" minScope="all"><Payroll /></Guard>} />
-        <Route path="/my-team" element={<Guard permission="teams.invite" minScope="team"><MyTeam /></Guard>} />
+        <Route path="/my-team" element={can('teams.invite', 'team') ? <MyTeam /> : <Navigate to="/" replace />} />
         <Route path="/my-profile" element={me.user.isStaff ? <MyProfile /> : <Navigate to="/" replace />} />
         <Route path="/performance" element={<Guard permission="reviews.create" minScope="team"><PerformanceReviews /></Guard>} />
         <Route path="/my-performance" element={<Guard permission="reviews.view"><MyPerformance /></Guard>} />
@@ -120,14 +131,14 @@ export default function App() {
         <Route path="/certificates/:id" element={<CertificateDetail />} />
         <Route path="/commissions" element={<Guard permission="commissions.view"><Commissions /></Guard>} />
         <Route path="/finance" element={<Guard permission="accounts.view" minScope="all"><FinanceHub /></Guard>} />
-        <Route path="/payments" element={<Guard permission="payments.view"><Payments /></Guard>} />
+        <Route path="/payments" element={<InFinance tab="payments"><Guard permission="payments.view"><Payments /></Guard></InFinance>} />
         <Route path="/payments/:id" element={<PaymentDetail />} />
-        <Route path="/approvals" element={<Guard permission="accounts.view" minScope="all"><Approvals /></Guard>} />
-        <Route path="/accounts" element={<Guard permission="accounts.view" minScope="all"><Accounts /></Guard>} />
+        <Route path="/approvals" element={<InFinance tab="approvals"><Guard permission="payments.view"><Approvals /></Guard></InFinance>} />
+        <Route path="/accounts" element={<InFinance tab="accounts"><Guard permission="accounts.view" minScope="all"><Accounts /></Guard></InFinance>} />
         <Route path="/accounts/:id" element={<Guard permission="accounts.view" minScope="all"><AccountStatement /></Guard>} />
-        <Route path="/expenses" element={<Guard permission="expenses.view" minScope="all"><Expenses /></Guard>} />
-        <Route path="/currencies" element={<Guard permission="currencies.view" minScope="all"><Currencies /></Guard>} />
-        <Route path="/periods" element={<Guard permission="accounts.view" minScope="all"><Periods /></Guard>} />
+        <Route path="/expenses" element={<InFinance tab="expenses"><Guard permission="expenses.view" minScope="all"><Expenses /></Guard></InFinance>} />
+        <Route path="/currencies" element={<InFinance tab="currencies"><Guard permission="currencies.view" minScope="all"><Currencies /></Guard></InFinance>} />
+        <Route path="/periods" element={<InFinance tab="periods"><Guard permission="accounts.view" minScope="all"><Periods /></Guard></InFinance>} />
         <Route path="/groups" element={<Guard permission="programs.view"><Groups /></Guard>} />
         <Route path="/groups/:id" element={<Guard permission="programs.view"><GroupDetail /></Guard>} />
         <Route path="/programs" element={<Guard permission="programs.view"><Programs /></Guard>} />

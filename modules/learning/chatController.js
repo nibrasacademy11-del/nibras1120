@@ -150,7 +150,7 @@ async function tell(c, m) {
         await notify(id, {
             type: 'group_message', titleAr: c.nameAr, titleEn: c.nameEn || c.nameAr,
             bodyAr: `${m.authorName}: ${lastText(m)}`.slice(0, 200), bodyEn: `${m.authorName}: ${lastText(m)}`.slice(0, 200),
-            link: `/groups/${c._id}`, dedupeKey: `chat:${c._id}:${id}:${r && r.readAt ? +new Date(r.readAt) : 0}`
+            link: `/groups/${c._id}?tab=grpChat`, dedupeKey: `chat:${c._id}:${id}:${r && r.readAt ? +new Date(r.readAt) : 0}`
         });
     }
 }
@@ -188,8 +188,8 @@ exports.report = async (req, res) => {
         m.reports.push({ user: req.user.id, at: new Date() });
         await m.save();
         const c = await Cohort.findById(m.cohort).select('nameAr nameEn').lean();
-        const people = await User.find({ role: { $in: ['super_admin', 'assistant', 'customer_support', 'customer_service'] }, status: 'active' }).select('_id').lean();
-        for (const u of people) await notify(u._id, { type: 'group_report', titleAr: `بلاغ عن رسالة في ${c.nameAr}`, titleEn: `A reported message in ${c.nameEn || c.nameAr}`, bodyAr: `${m.authorName}: ${lastText(m)}`.slice(0, 200), link: `/groups/${m.cohort}`, dedupeKey: `report:${m._id}:${u._id}` });
+        const people = await User.find({ role: { $in: ['super_admin', 'assistant', 'customer_support'] }, status: 'active' }).select('_id').lean();   // those who may open the conversation
+        for (const u of people) await notify(u._id, { type: 'group_report', titleAr: `بلاغ عن رسالة في ${c.nameAr}`, titleEn: `A reported message in ${c.nameEn || c.nameAr}`, bodyAr: `${m.authorName}: ${lastText(m)}`.slice(0, 200), link: `/groups/${m.cohort}?tab=grpChat`, dedupeKey: `report:${m._id}:${u._id}` });
     }
     res.json({ ok: true });
 };

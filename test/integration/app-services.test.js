@@ -145,7 +145,7 @@ test('phone app services', { skip }, async (t) => {
         assert.deepEqual([info.files.length, info.members.length, info.members.find((m) => m.me).name], [1, 2, 'متدرب رقم']);
         // reporting and removing
         assert.equal((await B('POST', `/api/v2/my/messages/${first.j._id}/report`)).s, 200);
-        assert.equal(await Notification.countDocuments({ type: 'group_report' }), 2);
+        assert.deepEqual((await Notification.find({ type: 'group_report' }).lean()).map((n) => String(n.user)), [String(owner._id)], 'only those who can open the conversation are told');
         assert.equal((await B('DELETE', `/api/v2/my/messages/${first.j._id}`)).s, 403);
         assert.equal((await O('GET', `${at}/messages`)).j.items.find((m) => m._id === first.j._id).reports, 1);
         const cut = (await B('GET', `${at}/messages`)).j.now;

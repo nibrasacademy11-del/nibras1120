@@ -225,7 +225,7 @@ exports.correct = async (req, res) => {
     if (rec.checkIn && rec.checkOut && rec.checkOut.at < rec.checkIn.at) throw new HttpError(400, 'وقت الانصراف قبل الحضور. / Check-out is before check-in.');
     await rec.save();
     await audit.record(req, { action: 'attendance.corrected', resource: 'attendance', resourceId: rec._id, summary: `${user.name} ${date} ${field} ${time}`, reason, changes: { [field]: { from: before, to: at } } });
-    await notify(user._id, { type: 'attendance', titleAr: `تم تعديل حضورك يوم ${date}`, titleEn: `Your attendance on ${date} was corrected`, bodyAr: reason, bodyEn: reason, link: '/attendance' });
+    await notify(user._id, { type: 'attendance', titleAr: `تم تعديل حضورك يوم ${date}`, titleEn: `Your attendance on ${date} was corrected`, bodyAr: reason, bodyEn: reason, link: '/attendance?tab=mine' });
     res.json({ item: rec });
 };
 
@@ -259,7 +259,7 @@ exports.requestLeave = async (req, res) => {
     // The team leader decides; without a team, HR does
     const Team = require('../../models/Team');
     const leader = team ? (await Team.findById(team).select('leader').lean())?.leader : null;
-    const message = { type: 'leave', titleAr: `طلب ${type === 'permission' ? 'استئذان' : 'إجازة'} من ${req.user.name}`, titleEn: `${type === 'permission' ? 'Permission' : 'Leave'} request from ${req.user.name}`, bodyAr: `${from}${to !== from ? ` → ${to}` : ''}`, bodyEn: `${from}${to !== from ? ` → ${to}` : ''}`, link: '/leaves' };
+    const message = { type: 'leave', titleAr: `طلب ${type === 'permission' ? 'استئذان' : 'إجازة'} من ${req.user.name}`, titleEn: `${type === 'permission' ? 'Permission' : 'Leave'} request from ${req.user.name}`, bodyAr: `${from}${to !== from ? ` → ${to}` : ''}`, bodyEn: `${from}${to !== from ? ` → ${to}` : ''}`, link: '/leaves?box=approvals' };
     if (leader && String(leader) !== req.user.id) await notify(leader, message);
     else {
         const hr = await User.find({ role: { $in: P.MANAGEMENT_ROLES }, status: 'active' }).select('_id').lean();

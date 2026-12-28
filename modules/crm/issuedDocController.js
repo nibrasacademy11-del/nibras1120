@@ -14,7 +14,7 @@ const audit = require('../../lib/audit');
 const { nextNumber } = require('../../lib/sequence');
 const { customerAccess, partialName } = require('../../lib/customerAccess');
 const { HttpError, paging } = require('../../lib/http');
-const { addEvent, getSetting } = require('./service');
+const { addEvent, getSetting, notify } = require('./service');
 
 const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const oid = (v) => (v && mongoose.Types.ObjectId.isValid(v) ? new mongoose.Types.ObjectId(String(v)) : null);
@@ -98,6 +98,10 @@ exports.create = async (req, res) => {
 
     doc.no = (await nextNumber(kind)).number;
     const saved = await IssuedDocument.create(doc);
+    if (saved.customer) {
+        const file = await Customer.findById(saved.customer).select('user').lean();
+        if (file && file.user) await notify(file.user, { type: 'document_issued', titleAr: kind === 'statement' ? 'إفادتك المالية جاهزة' : 'وصلك عرض سعر من نبراس', titleEn: kind === 'statement' ? 'Your payment statement is ready' : 'You have a price quote from Nibras', bodyAr: `${saved.no}: نزّلها من «مدفوعاتي» في صفحتك على الموقع`, bodyEn: `${saved.no}: download it from "My payments" on the website`, link: '/my-payments', dedupeKey: `doc:${saved._id}` });
+    }
     if (saved.customer) await addEvent(req, saved.customer, 'document', `${kind === 'statement' ? 'Payment statement' : 'Price quote'} ${saved.no} issued`, { section: kind === 'statement' ? 'financial' : 'general' });
     await audit.record(req, { action: `document.${kind}_issued`, resource: 'documents', resourceId: saved._id, summary: `${saved.no} · ${saved.name}` });
     res.status(201).json({ item: saved, verifyUrl: verifyUrl(saved.no) });
@@ -141,6 +145,20 @@ exports.cancel = async (req, res) => {
     if (!item) throw new HttpError(409, 'المستند ده ملغي بالفعل. / Already cancelled.', 'ALREADY');
     await audit.record(req, { action: 'document.cancelled', resource: 'documents', resourceId: item._id, summary: `${item.no}: ${reason}` });
     res.json({ item });
+};
+
+// GET /my/documents and /my/documents/:id: the signed-in customer's own statements and quotes. Only the
+// data is kept: the page draws the paper, and makes the PDF, when it is opened.
+const mineOnly = async (req) => ({ customer: { $in: await Customer.distinct('_id', { user: req.user.id }) }, status: 'valid' });
+exports.mine = async (req, res) => {
+    const items = await IssuedDocument.find(await mineOnly(req)).select('kind no totals createdAt validUntil').sort({ createdAt: -1 }).limit(50).lean();
+    res.json({ items });
+};
+exports.mineOne = async (req, res) => {
+    const item = await IssuedDocument.findOne({ _id: req.params.id, ...(await mineOnly(req)) })
+        .select('kind no name nameEn phone customerNo addressedTo note items discountPercent validUntil payments programs totals remaining status createdAt').lean();
+    if (!item) throw new HttpError(404, 'المستند ده مش موجود. / This document is not available.');
+    res.json({ item, verifyUrl: verifyUrl(item.no), academy: { ...A.PROFILE_DEFAULT, ...(await getSetting('academy.profile')) } });
 };
 
 // GET /public/documents/:no?k= — the QR check page. Only what proves the document: never the phone.

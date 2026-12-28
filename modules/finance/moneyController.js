@@ -344,18 +344,34 @@ async function loadPayment(req, id) {
     return p;
 }
 
-exports.getPayment = async (req, res) => {
-    const p = await loadPayment(req, req.params.id);
-    const refunds = await F.Refund.find({ payment: p._id }).populate('requestedBy', 'name').sort({ createdAt: -1 }).lean();
+// What the receipt's paper needs besides the payment: the page its QR code opens and
+// the academy's details
+async function receiptPaper(p) {
     const A = require('../../lib/academy');
     const profile = { ...A.PROFILE_DEFAULT, ...(await getSetting('academy.profile')) };
     const site = (process.env.SITE_URL || 'https://www.nibras-ac.com').replace(/\/$/, '');
-    res.json({
-        item: p, refunds, base: await L.baseCurrency(),
-        // VAT inside the amount, when the academy is tax registered
-        vat: profile.taxNumber && profile.vatRate > 0 ? A.vatSplit(p.amount, profile.vatRate, profile.pricesIncludeVat, await L.decimals(p.currency)) : null,
+    return {
+        academy: profile,
         verifyUrl: `${site}/pages/ar/receipt.html?no=${encodeURIComponent(p.receiptNo)}&k=${A.receiptKey(p.receiptNo)}`
-    });
+    };
+}
+
+exports.getPayment = async (req, res) => {
+    const p = await loadPayment(req, req.params.id);
+    const refunds = await F.Refund.find({ payment: p._id }).populate('requestedBy', 'name').sort({ createdAt: -1 }).lean();
+    const { verifyUrl } = await receiptPaper(p);
+    res.json({ item: p, refunds, base: await L.baseCurrency(), verifyUrl });
+};
+
+// GET /my/payments/:id: the customer's own confirmed payment, only what the receipt prints (no notes, no staff but the collector)
+exports.myPayment = async (req, res) => {
+    const p = await F.Payment.findOne({ _id: req.params.id, status: 'confirmed', customer: { $in: await Customer.distinct('_id', { user: req.user.id }) } })
+        .select('receiptNo amount currency method reference paidAt status refundedAmount installmentNo customer account collectedBy charge enrollment').populate([
+            { path: 'customer', select: 'customerNo nameAr' }, { path: 'account', select: 'nameAr' }, { path: 'collectedBy', select: 'name' },
+            { path: 'charge', select: 'chargeNo description' }, { path: 'enrollment', select: 'enrollmentNo programTitleAr' }
+        ]).lean();
+    if (!p) throw new HttpError(404, 'الإيصال ده مش موجود. / This receipt is not available.');
+    res.json({ item: p, ...(await receiptPaper(p)) });
 };
 
 // Public check of a printed receipt (from its QR code): only what the paper already shows
@@ -370,7 +386,7 @@ exports.verifyReceipt = async (req, res) => {
     res.json({
         receiptNo: p.receiptNo, date: p.paidAt, amount: p.amount, currency: p.currency, refunded: p.refundedAmount || 0,
         status: p.status, customer: partialName(p.customer ? p.customer.nameAr : ''),
-        academy: { nameAr: profile.nameAr, nameEn: profile.nameEn, taxNumber: profile.taxNumber }
+        academy: { nameAr: profile.nameAr, nameEn: profile.nameEn }
     });
 };
 
@@ -486,6 +502,10 @@ exports.listApprovals = async (req, res) => {
     const filter = canApprove(req) ? {} : { requestedBy: req.user.id };
     if (req.query.status) filter.status = String(req.query.status);
     const items = await F.Approval.find(filter).populate('requestedBy', 'name').populate('decidedBy', 'name').populate('customer', 'customerNo nameAr').sort({ createdAt: -1 }).limit(300).lean();
+    // the payment each one is about, to open it from the list
+    const refunds = await F.Refund.find({ _id: { $in: items.filter((a) => a.type === 'refund').map((a) => a.target.id) } }).select('payment').lean();
+    const paymentOf = Object.fromEntries(refunds.map((r) => [String(r._id), r.payment]));
+    for (const a of items) a.payment = a.type === 'void_payment' ? a.target.id : a.type === 'refund' ? paymentOf[String(a.target.id)] || null : null;
     res.json({ items });
 };
 
@@ -588,7 +608,18 @@ async function applyDecision(req, a, approve, note) {
 
     if (a.customer) await addEvent(req, a.customer, 'finance_approval', `${a.type} ${a.status}: ${a.summary}${note ? ` — ${note}` : ''}`, { section: 'financial' });
     await audit.record(req, { action: `approval.${a.status}.${a.type}`, resource: 'payments', resourceId: a._id, summary: a.summary, reason: note || a.reason });
-    if (String(a.requestedBy) !== req.user.id) await notify(a.requestedBy, { type: 'finance_decision', titleAr: `${approve ? 'تمت الموافقة على' : 'تم رفض'}: ${a.summary}`, titleEn: `${approve ? 'Approved' : 'Rejected'}: ${a.summary}`, bodyAr: note, bodyEn: note, link: '/approvals' });
+    if (String(a.requestedBy) !== req.user.id) await notify(a.requestedBy, { type: 'finance_decision', titleAr: `${approve ? 'تمت الموافقة على' : 'تم رفض'}: ${a.summary}`, titleEn: `${approve ? 'Approved' : 'Rejected'}: ${a.summary}`, bodyAr: note, bodyEn: note, link: await subjectOf(a) });
+}
+
+// What a request is about, for the person who asked (the approvals page is not theirs to open)
+async function subjectOf(a) {
+    if (a.type === 'void_expense') return '/expenses';
+    if (a.type === 'void_payment') return `/payments/${a.target.id}`;
+    if (a.type === 'refund') {
+        const r = await F.Refund.findById(a.target.id).select('payment').lean();
+        if (r) return `/payments/${r.payment}`;
+    }
+    return `/customers/${a.customer}?tab=financial`;
 }
 
 // ---- expenses and transfers ----
@@ -705,8 +736,8 @@ exports.customerFinance = async (req, res) => {
 };
 
 exports.myFinance = async (req, res) => {
-    const files = await Customer.find({ user: req.user.id }).select('_id').lean();
-    const out = { charges: [], payments: [], byCurrency: [] };
+    const files = await Customer.find({ user: req.user.id }).select('_id nameAr customerNo').lean();
+    const out = { charges: [], payments: [], byCurrency: [], academy: { ...require('../../lib/academy').PROFILE_DEFAULT, ...(await getSetting('academy.profile')) }, customer: files[0] ? { nameAr: files[0].nameAr, customerNo: files[0].customerNo } : null };
     for (const f of files) {
         const s = await customerStatement(f._id);
         out.base = s.base;

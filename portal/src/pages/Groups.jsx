@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useI18n } from '../i18n.jsx';
 import { ErrorBox, Field, Loading, Modal, Pill, fromLocalInput, toLocalInput, useAction, useLoad } from '../components/ui.jsx';
 import GroupCertificates from './GroupCertificates.jsx';
+import GroupChat from './GroupChat.jsx';
 import { LectureRatings, starsText } from './ModuleFeedback.jsx';
 
 // Training groups: their lectures (Zoom), members (with bulk add) and attendance
@@ -87,7 +88,8 @@ export function GroupDetail() {
   const { id } = useParams();
   const { t, label, fmtDay } = useI18n();
   const state = useLoad(`/api/v2/groups/${id}`, [id]);
-  const [tab, setTab] = useState('grpLectures');
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') || 'grpLectures';
   return (
     <Loading state={state}>
       {(d) => {
@@ -111,8 +113,9 @@ export function GroupDetail() {
               <ZoomStatus connected={d.zoomConnected} canManage={d.canManage} />
             </div>
             <div className="tabs" role="tablist">
-              {['grpLectures', 'grpMembers', 'grpCertificates'].map((k) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={`tab${tab === k ? ' active' : ''}`} onClick={() => setTab(k)}>{t(k)}</button>)}
+              {['grpLectures', 'grpMembers', 'grpCertificates', ...(d.canManage ? ['grpChat'] : [])].map((k) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={`tab${tab === k ? ' active' : ''}`} onClick={() => setParams({ tab: k }, { replace: true })}>{t(k)}</button>)}
             </div>
+            {tab === 'grpChat' && d.canManage && <GroupChat key={g._id} id={g._id} />}
             {tab === 'grpLectures' && <LecturesTab group={g} modules={covered.length ? covered : d.modules.filter((m) => m.active)} zoomConnected={d.zoomConnected} canManage={d.canManage} />}
             {tab === 'grpMembers' && <MembersTab group={g} canManage={d.canManage} canEnroll={d.canEnroll} onChanged={state.reload} />}
             {tab === 'grpCertificates' && <GroupCertificates group={g} />}

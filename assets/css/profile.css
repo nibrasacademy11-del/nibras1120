@@ -151,6 +151,9 @@
 .pf-stat span { color: var(--text-muted); font-size: .9rem; }
 .pf-charge + .pf-charge { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
 .pf-charge h3 { font-size: 1rem; }
+.pf-pay { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-block: 10px 14px; }
+.pf-pay .pf-btn { min-height: 44px; }
+.pf-pay .pf-money, .pf-pay .pf-money small { color: inherit; }
 
 /* ---- certificates ---- */
 .pf-certs { display: grid; gap: 14px; }
@@ -309,3 +312,11 @@ input[type="number"], input[type="date"], input[type="month"], input[type="time"
 
 /* due, paid and remaining stay on one line per currency */
 @media (min-width: 760px) { .pf-page .pf-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* receipts, statements and quotes with their PDF */
+.pf-list--papers li { flex-wrap: wrap; }
+.pf-paper { display: flex; align-items: center; justify-content: flex-end; gap: 14px; flex: 1 0 100%; }
+.pf-btn--sm { padding: 7px 14px; font-size: .85rem; min-height: 40px; }
+.pf-link { color: var(--primary); font-weight: 600; padding: 8px 4px; }
+.pf-toolbar { gap: 10px; }
+.doc-page { padding: 28px 0 60px; } .doc-page .nd-view { box-shadow: 0 10px 36px rgba(40, 10, 14, .13); }

@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Btn, Cl, Cover, F1, Icon, List, Loading, N, Note, OX, Page, Price, Q, Row, Rw, Sq, Sqi, T, Tag, Void, toast, type TagKind } from '@/kit';
+import { SELLS } from '@/lib/shop';
 import { errorText } from '@/lib/api';
 import { seePrograms } from '@/lib/browse';
 import { useCatalog } from '@/lib/catalog';
@@ -29,11 +30,12 @@ export default function Orders() {
   const done = sent ? (
     <Rw g={12} style={{ padding: 16, borderRadius: 18, marginBottom: 18, backgroundColor: '#17653f' }}><Icon n="circle-check" s={26} c="#fff" /><F1><T f="b" c="#fff">{t('وصل طلبك', 'Your order has arrived')}</T><T v="sm" c="#d9efe3">{t('يراجعه فريق نبراس ويتواصل معك على رقمك.', 'The Nibras team reviews it and contacts you on your number.')}</T></F1></Rw>
   ) : null;
-  if (!me) return <Page t={t('طلباتي والمدفوعات', 'My payments')}>{done}<Void icon="receipt-text" t={t('ادخل بحسابك', 'Sign in')} s={t('بعد تسجيل الدخول تتابع طلباتك وأقساطك وإيصالاتك من هنا.', 'After signing in, you follow your orders, instalments and receipts here.')}><Btn t={t('تسجيل الدخول', 'Sign in')} onPress={() => router.push('/login')} /></Void></Page>;
+  const title = SELLS ? t('طلباتي والمدفوعات', 'My payments') : t('إيصالاتي وبرامجي', 'My receipts and programs');
+  if (!me) return <Page t={title}>{done}<Void icon="receipt-text" t={t('ادخل بحسابك', 'Sign in')} s={SELLS ? t('بعد تسجيل الدخول تتابع طلباتك وأقساطك وإيصالاتك من هنا.', 'After signing in, you follow your orders, instalments and receipts here.') : t('بعد تسجيل الدخول تجد إيصالاتك وبرامجك هنا.', 'After signing in, your receipts and programs are here.')}><Btn t={t('تسجيل الدخول', 'Sign in')} onPress={() => router.push('/login')} /></Void></Page>;
   const refresh = () => { fin.refresh(); enr.refresh(); files.refresh(); };
   const TAG: Record<Sent['status'], [string, TagKind]> = { waiting: [t('قيد المراجعة', 'In review'), 'go'], recorded: [t('سُجّل', 'Recorded'), 'ok'], rejected: [t('لم يُقبل', 'Not accepted'), 'bad'] };
   return (
-    <Page t={t('طلباتي والمدفوعات', 'My payments')} refresh={{ refreshing: fin.refreshing, refresh }}>
+    <Page t={title} refresh={{ refreshing: fin.refreshing, refresh }}>
       {done}
       <Q q={fin} load={<Loading />}>
         {(f) => {
@@ -42,7 +44,7 @@ export default function Orders() {
           return (
             <>
               <Cl g={12}>
-                {f.byCurrency.map((b) => (
+                {(SELLS ? f.byCurrency : []).map((b) => (
                   <View key={b.currency} style={{ padding: 20, borderRadius: 22, backgroundColor: OX }}>
                     <T size={13.5} c="#ecd9cf">{b.remaining > 0 ? t('المتبقي عليك', 'You still owe') : t('سددت الرسوم كاملة', 'You have paid in full')}</T>
                     <Rw g={8} style={{ alignItems: 'baseline' }}><N size={38} lh={50} c="#fff">{num(b.remaining > 0 ? b.remaining : b.paid)}</N><T f="s" c="#eac784">{curName(b.currency, lang)}</T></Rw>
@@ -51,14 +53,14 @@ export default function Orders() {
                   </View>
                 ))}
               </Cl>
-              {open.length ? (
+              {SELLS && open.length ? (
                 <>
                   <Btn icon="credit-card" t={t('ادفع من الموقع', 'Pay on the website')} loading={busy === 'pay'} onPress={() => web('pay', () => openPayments(lang))} style={{ marginTop: 14 }} />
                   <T v="xs" c="ink3" center style={{ marginTop: 8 }}>{t('نفتح لك صفحة مدفوعاتك على موقع نبراس، وأنت مسجّل الدخول، وترفع إيصال التحويل من هناك.', 'We open your payments page on the Nibras website, signed in. You send a transfer receipt from there.')}</T>
                 </>
               ) : null}
-              {f.charges.some((ch) => ch.installmentStatus?.length) ? <T v="h2" style={{ marginTop: 26, marginBottom: 4 }}>{t('الأقساط', 'Instalments')}</T> : null}
-              {f.charges.filter((ch) => ch.installmentStatus?.length).map((ch) => (
+              {SELLS && f.charges.some((ch) => ch.installmentStatus?.length) ? <T v="h2" style={{ marginTop: 26, marginBottom: 4 }}>{t('الأقساط', 'Instalments')}</T> : null}
+              {(SELLS ? f.charges : []).filter((ch) => ch.installmentStatus?.length).map((ch) => (
                 <View key={ch._id} style={{ marginBottom: 8 }}>
                   {f.charges.length > 1 ? <T v="sm" f="b" c="ink3" style={{ marginTop: 8 }}>{ch.description}</T> : null}
                   <List>
@@ -75,7 +77,7 @@ export default function Orders() {
                   </List>
                 </View>
               ))}
-              {files.data?.items.length ? (
+              {SELLS && files.data?.items.length ? (
                 <>
                   <T v="h2" style={{ marginTop: 26, marginBottom: 4 }}>{t('إيصالات أرسلتها', 'Receipts you sent')}</T>
                   <List>{files.data.items.map((x) => <Row key={x.id} icon="receipt-text" t={x.amount ? num(x.amount) : t('إيصال تحويل', 'Transfer receipt')} s={x.reason ? `${date(x.at, lang)} · ${x.reason}` : date(x.at, lang)} end={<Tag k={TAG[x.status]?.[1]} t={TAG[x.status]?.[0] || x.status} />} />)}</List>
@@ -84,7 +86,7 @@ export default function Orders() {
               {f.payments.length ? (
                 <>
                   <T v="h2" style={{ marginTop: 28, marginBottom: 4 }}>{t('الإيصالات', 'Receipts')}</T>
-                  <List>{f.payments.map((p) => <Row key={p._id} icon="file-text" t={t(`إيصال ${ltr(p.receiptNo)}`, `Receipt ${p.receiptNo}`)} s={`${money(p.amount, p.currency, lang)} · ${date(p.paidAt, lang)}`} arrow={false} end={<Icon n="download" s={20} c="ink3" />} onPress={() => web(p._id, () => openSignedIn(`/portal/payments/${p._id}`))} />)}</List>
+                  <List>{f.payments.map((p) => <Row key={p._id} icon="file-text" t={t(`إيصال ${ltr(p.receiptNo)}`, `Receipt ${p.receiptNo}`)} s={`${money(p.amount, p.currency, lang)} · ${date(p.paidAt, lang)}`} arrow={false} end={SELLS ? <Icon n="download" s={20} c="ink3" /> : undefined} onPress={SELLS ? () => web(p._id, () => openSignedIn(`/portal/payments/${p._id}`)) : undefined} />)}</List>
                 </>
               ) : null}
               {items.length ? (
