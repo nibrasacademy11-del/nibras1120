@@ -82,6 +82,11 @@
   </div>
 
   <section id="home" class="hero">
+    <picture class="hero-scene">
+      <source media="(max-width: 600px)" srcset="/assets/img/hero/ar-phone.webp" width="1156" height="833" />
+      <source media="(max-width: 960px)" srcset="/assets/img/hero/ar-tablet.webp" width="1350" height="702" />
+      <img src="/assets/img/hero/ar-wide-s.webp" srcset="/assets/img/hero/ar-wide-s.webp 2000w, /assets/img/hero/ar-wide.webp 3240w" sizes="2030px" width="2000" height="750" alt="" fetchpriority="high" />
+    </picture>
     <div class="container">
       <div class="hero-inner">
         <div class="hero-copy">
@@ -101,6 +106,8 @@
             </video>
             <button type="button" class="hero-video__sound" data-hero-sound data-on="كتم الصوت" data-off="شغّل بالصوت"><i class="fas fa-volume-xmark" aria-hidden="true"></i><span>شغّل بالصوت</span></button>
           </figure>
+        </div>
+        <div class="hero-notes">
           <p class="hero-note hero-note--mode"><i class="fas fa-video" aria-hidden="true"></i><span><strong>عن بُعد بالكامل</strong>محاضرات مباشرة ومسجلة</span></p>
           <a class="hero-note hero-note--verify" href="/pages/ar/verify.html"><i class="fas fa-circle-check" aria-hidden="true"></i><span><strong>شهادات قابلة للتحقق</strong>تحقق من أي شهادة برمزها</span></a>
         </div>
