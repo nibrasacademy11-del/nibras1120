@@ -151,10 +151,20 @@ async function safely(fn, label) {
 // Someone opened an account on the website or in the app (25 Dec 2026). When the phone or email is
 // already in another file that has an employee, that employee is told; otherwise the owner, the
 // general manager and customer service, who hand customers out.
+const bossTell = async (same, customer, phone) => {
+    const { tell } = require('./service');
+    const staff = await require('../../models/User').findById(same.owner).select('name').lean();
+    await tell(null, { owner: same.owner, team: same.team }, {
+        type: 'new_account', titleAr: `عميل فتح حساب: ${customer.nameAr}`, titleEn: `A customer opened an account: ${customer.nameEn || customer.nameAr}`,
+        bodyAr: [customer.customerNo, phone, staff && `مع ${staff.name}`].filter(Boolean).join(' · '), bodyEn: [customer.customerNo, phone, staff && `with ${staff.name}`].filter(Boolean).join(' · '),
+        link: `/customers/${same._id}`, dedupeKey: `account-boss:${customer._id}`
+    }, { skip: [same.owner] });
+};
 async function announceAccount(customer) {
     const phone = customer.contact && customer.contact.phone, email = customer.contact && customer.contact.email;
     const same = customer.owner ? customer : await findExisting({ phone, email });
     const owner = same && same.owner;
+    if (owner) await bossTell(same, customer, phone);
     const people = owner ? [owner] : (await require('../../models/User').find({ role: { $in: ['super_admin', 'assistant', 'customer_support', 'customer_service'] }, status: 'active' }).select('_id').lean()).map((u) => u._id);
     const other = owner && String(same._id) !== String(customer._id);
     await Promise.all(people.map((id) => notify(id, {

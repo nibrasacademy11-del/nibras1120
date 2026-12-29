@@ -62,6 +62,7 @@ exports.createAdvance = async (req, res) => {
     const run = await PayrollRun.findOne({ month: startMonth, status: 'approved' }).select('_id').lean();
     if (run) throw new HttpError(400, 'كشف الشهر ده اتعتمد. ابدأ السلفة من الشهر اللي بعده. / That month is already approved; start from the next month.');
     const item = await Advance.create({ user, team: emp.team || null, amount: PR.money(amount), currency: (emp.salary && emp.salary.currency) || 'EGP', installments, startMonth, reason: str(req.body.reason, 500), createdBy: req.user.id });
+    await require('../crm/service').tell(req, { owner: user }, { type: 'advance', titleAr: 'اتسجلت لك سلفة', titleEn: 'An advance was recorded for you', bodyAr: `على ${installments} قسط، من شهر ${startMonth}`, bodyEn: `${installments} installments from ${startMonth}`, link: '/my-payslips' }, { bosses: false });
     await audit.record(req, { action: 'payroll.advance_created', resource: 'payroll', resourceId: item._id, summary: `Advance of ${item.amount} ${item.currency} for ${emp.nameAr} over ${installments} months from ${startMonth}` });
     res.status(201).json({ item });
 };

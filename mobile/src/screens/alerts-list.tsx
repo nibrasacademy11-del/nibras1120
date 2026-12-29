@@ -12,7 +12,8 @@ import type { useQuery } from '@/lib/query';
 import { Lab } from './bits';
 
 const LOOK: [RegExp, IconName, SqKind][] = [
-  [/^customer_assigned|^new_account|^transferred/, 'user-round-plus', 'br'], [/^website_order/, 'shopping-bag', 'br'], [/^website_message/, 'mail', 'go'], [/^transfer_receipt/, 'receipt-text', 'go'],
+  [/^offer/, 'tag', 'go'], [/^news/, 'megaphone', 'br'], [/^rating/, 'star', 'go'], [/^customer_note/, 'message-circle-warning', 'go'], [/^receipt_rejected/, 'receipt-text', 'bad'], [/^enrolled/, 'graduation-cap', 'ok'], [/^charge|^expense|^advance/, 'briefcase', 'go'], [/^employee/, 'users-round', ''], [/^recording/, 'video', 'br'],
+  [/^customer_|^new_|^transferred/, 'user-round-plus', 'br'], [/^website_order/, 'shopping-bag', 'br'], [/^website_message/, 'mail', 'go'], [/^transfer_receipt/, 'receipt-text', 'go'],
   [/^task/, 'list-checks', 'br'], [/^follow_up/, 'phone', 'go'], [/^access/, 'lock-keyhole', 'go'], [/^complaint/, 'message-circle-warning', 'bad'], [/^profile_request/, 'contact', ''],
   [/^payment_(rejected|overdue)/, 'clock', 'bad'], [/^payment/, 'credit-card', 'go'], [/^finance/, 'briefcase', 'go'], [/^commission|^payroll/, 'briefcase', 'ok'], [/^enrollment|^module/, 'book-open', ''],
   [/^certificate/, 'award', 'ok'], [/^attendance/, 'calendar-check', ''], [/^leave/, 'calendar-heart', 'go'], [/^review/, 'star', 'go'], [/^team|^invitation/, 'users-round', ''], [/^backup/, 'shield', 'bad'],

@@ -35,6 +35,46 @@ async function notify(userId, { type, titleAr, titleEn = '', bodyAr = '', bodyEn
     }
 }
 
+// Who follows the work of an employee: the leader of the team, the manager over it, and the owner with
+// the general manager. (29 Dec 2026, the owner's request: everyone hears about what is theirs.)
+const activeIds = async (roles) => (await require('../../models/User').find({ role: { $in: roles }, status: 'active' }).select('_id').lean()).map((u) => String(u._id));
+async function bossesOf({ team = null, management = true, service = false } = {}) {
+    const t = team ? await require('../../models/Team').findOne({ _id: team._id || team, active: true }).select('leader manager').lean() : null;
+    const up = await activeIds([...(management ? ['super_admin', 'assistant', 'customer_support'] : []), ...(service ? ['customer_service'] : [])]);
+    return [...new Set([t && t.leader, t && t.manager, ...up].filter(Boolean).map(String))];
+}
+
+// Tells everyone an event concerns, except whoever did it: the employee the record is with (about.owner),
+// their team's leader and manager, and the management. `also` adds people, `skip` leaves out those who
+// were told in other words. Never breaks the request that caused it.
+async function tell(req, about, message, { also = [], skip = [], management = true, service = false, bosses = true } = {}) {
+    try {
+        const idOf = (v) => (v ? String(v._id || v) : '');
+        const a = about || {};
+        const team = a.team || (a.owner ? await require('../../lib/teams').teamOf(a.owner._id || a.owner) : null);
+        const people = new Set([idOf(a.owner), ...also.map(idOf), ...(bosses ? await bossesOf({ team, management, service }) : [])].filter(Boolean));
+        for (const id of [...skip.map(idOf), req && req.user ? String(req.user.id) : '']) people.delete(id);
+        const { dedupeKey, ...m } = message;
+        const cut = { ...m, titleAr: String(m.titleAr).slice(0, 200), titleEn: String(m.titleEn || '').slice(0, 200), bodyAr: String(m.bodyAr || '').slice(0, 500), bodyEn: String(m.bodyEn || m.bodyAr || '').slice(0, 500) };
+        await Promise.all([...people].map((id) => notify(id, { ...cut, dedupeKey: dedupeKey ? `${dedupeKey}:${id}` : undefined })));
+        return people.size;
+    } catch (err) {
+        console.error('Alert to the team failed:', message && message.type, err.message);
+        return 0;
+    }
+}
+
+// The customer's own account, when they have one
+async function tellCustomer(customer, message) {
+    try {
+        const c = customer && customer.user !== undefined ? customer : await Customer.findById(customer && (customer._id || customer)).select('user').lean();
+        if (c && c.user) await notify(c.user._id || c.user, message);
+    } catch (err) {
+        console.error('Alert to the customer failed:', message && message.type, err.message);
+    }
+}
+const byWhom = (req) => (req && req.user && req.user.name ? req.user.name : 'الموقع');
+
 // Someone of the staff reached the customer (a call, a WhatsApp message or an email from the file):
 // the last contact moves, and what they had sent from the website counts as answered.
 async function contacted(customerId, { at = new Date(), by = null } = {}) {
@@ -94,4 +134,4 @@ async function getSetting(key) {
     return doc ? doc.value : SETTING_DEFAULTS[key];
 }
 
-module.exports = { contacted, quietFor, WAITING, addEvent, notify, approvedSections, getSetting, SETTING_DEFAULTS };
+module.exports = { tell, tellCustomer, bossesOf, byWhom, contacted, quietFor, WAITING, addEvent, notify, approvedSections, getSetting, SETTING_DEFAULTS };

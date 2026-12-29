@@ -16,7 +16,7 @@ const { nextNumber } = require('../../lib/sequence');
 const { HttpError, assertVersion, paging } = require('../../lib/http');
 const { customerAccess, serializeCustomer, basicCard } = require('../../lib/customerAccess');
 const data = require('../../lib/customerData');
-const { addEvent, approvedSections, getSetting, quietFor } = require('./service');
+const { addEvent, approvedSections, byWhom, getSetting, notify, quietFor, tell } = require('./service');
 const { transferCustomer } = require('./transfer');
 
 const oid = (v) => (v && mongoose.Types.ObjectId.isValid(v) ? new mongoose.Types.ObjectId(String(v)) : null);
@@ -313,6 +313,7 @@ exports.create = async (req, res) => {
     await c.save();
     await addEvent(req, c._id, 'created', `File ${c.customerNo} created`, { meta: { source: c.source } });
     await audit.record(req, { action: 'customer.created', resource: 'customers', resourceId: c._id, summary: `${c.customerNo} ${c.nameAr}`, meta: { possibleDuplicates: matches.length } });
+    await tell(req, c, { type: 'new_customer', titleAr: `عميل جديد: ${c.nameAr}`, titleEn: `New customer: ${c.nameEn || c.nameAr}`, bodyAr: `${c.customerNo} · سجّله ${byWhom(req)}`, bodyEn: `${c.customerNo} · added by ${byWhom(req)}`, link: `/customers/${c._id}` });
     const saved = await Customer.findById(c._id).populate(POPULATE);
     res.status(201).json({ item: serializeCustomer(saved, customerAccess({ actor: req.user, grants: req.user.grants, customer: saved })) });
 };
@@ -597,7 +598,13 @@ exports.transfer = async (req, res) => {
     if (String(customer.owner?._id || '') === String(to)) throw new HttpError(400, 'العميل مسند لهذا الموظف بالفعل. / Already assigned to this employee.');
     await assertAssignable(req, req.scope, to);
     const doc = await Customer.findById(customer._id);
+    const from = doc.owner;
     await transferCustomer(req, doc, to, reason);
+    const taker = await User.findById(to).select('name').lean();
+    const moved = { type: 'customer_moved', titleAr: `العميل ${doc.nameAr} اتنقل إلى ${taker.name}`, titleEn: `${doc.nameEn || doc.nameAr} moved to ${taker.name}`, bodyAr: `${doc.customerNo} · ${reason} · ${byWhom(req)}`, bodyEn: `${doc.customerNo} · ${reason} · ${byWhom(req)}`, link: `/customers/${doc._id}` };
+    // the one who had them can no longer open the file, so their alert opens the list
+    if (from && String(from) !== req.user.id && String(from) !== String(to)) await notify(from, { ...moved, link: '/customers' });
+    await tell(req, { owner: to }, moved, { skip: [to, from] });
     res.json({ ok: true });
 };
 
@@ -620,9 +627,21 @@ exports.assign = async (req, res) => {
         if (c.status === 'merged') continue;
         const to = Object.entries(load).sort((a, b) => a[1] - b[1])[0][0];
         if (String(c.owner || '') === to) continue;
-        await transferCustomer(req, c, oid(to), reason);
+        // one alert for the whole lot, not one for each customer
+        await transferCustomer(req, c, oid(to), reason, { quiet: customers.length > 1 });
         load[to] += 1;
         result[to] = (result[to] || 0) + 1;
+    }
+    const total = Object.values(result).reduce((x, n) => x + n, 0);
+    if (customers.length > 1) {
+        for (const [id, n] of Object.entries(result)) await notify(id, { type: 'customer_assigned', titleAr: `اتسند لك عملاء جدد: ${n}`, titleEn: `New customers for you: ${n}`, bodyAr: `من ${byWhom(req)}`, bodyEn: `From ${byWhom(req)}`, link: '/customers?mine=1' });
+    }
+    if (total) {
+        for (const [i, id] of Object.keys(result).entries()) {
+            const who = await User.findById(id).select('name').lean();
+            await tell(req, { owner: id }, { type: 'customer_moved', titleAr: `اتسند إلى ${who.name}: ${result[id]} عميل`, titleEn: `${result[id]} customers given to ${who.name}`, bodyAr: `بواسطة ${byWhom(req)}`, bodyEn: `By ${byWhom(req)}`, link: '/customers' }, { skip: [id], management: Object.keys(result).length === 1 });
+            if (i === 0 && Object.keys(result).length > 1) await tell(req, {}, { type: 'customer_moved', titleAr: `اتوزع ${total} عميل على ${Object.keys(result).length} موظفين`, titleEn: `${total} customers shared among ${Object.keys(result).length} employees`, bodyAr: `بواسطة ${byWhom(req)}`, bodyEn: `By ${byWhom(req)}`, link: '/customers' });
+        }
     }
     res.json({ assigned: result });
 };

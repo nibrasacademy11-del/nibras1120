@@ -193,6 +193,10 @@ app.get(['/r/:code', '/r/:code/:where'], (req, res, next) => require('./lib/refe
 // the link of an advertisement
 app.get('/a/:code', (req, res, next) => connectDB().then(() => adSource.landing(req, res)).catch(next));
 
+// The phone app (29 Dec 2026): a short address to share, and the Android file itself
+app.get(['/app', '/app/'], (req, res) => res.redirect(302, `/pages/${/^en\b/i.test(req.get('accept-language') || '') ? 'en' : 'ar'}/app.html`));
+app.get('/download/nibras.apk', require('./lib/appFile').send);
+
 app.get('/llms.txt', async (req, res) => {
     let courses = [];
     try {
@@ -284,7 +288,7 @@ app.get('/robots.txt', (req, res) => {
 });
 
 // Public pages plus every visible program, in both languages
-const SITEMAP_PAGES = ['about', 'programs', 'pro_courses', 'diploma', 'masters', 'phd', 'corporate', 'application', 'contact', 'verify', 'privacy', 'terms', 'refund', 'delete-account', 'accessibility'];
+const SITEMAP_PAGES = ['about', 'programs', 'pro_courses', 'diploma', 'masters', 'phd', 'corporate', 'application', 'contact', 'verify', 'privacy', 'terms', 'refund', 'app', 'delete-account', 'accessibility'];
 app.get('/sitemap.xml', async (req, res) => {
     const Course = require('./models/Course');
     // each page with its other language next to it (hreflang), programs with their last change

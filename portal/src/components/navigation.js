@@ -12,7 +12,7 @@ const T = (to, key, sub) => (sub ? { to, key, sub } : { to, key });
 const HOME = { to: '/', key: 'nv_home', icon: '⌂', end: true, tabs: [T('/', 'nv_dashboard'), T('/reports', 'reportsNav')] };
 // (23 Dec 2026) what customers send from the website is here, not in the website settings; the
 // advertisements are the owner's and the general manager's only
-const CUSTOMERS = { to: '/customers', key: 'customers', icon: '◉', tabs: [T('/customers', 'customers'), T('/web-orders', 'wo_title'), T('/ads', 'ad_title'), T('/requests', 'nv_dataRequests'), T('/issued-documents', 'doc_title')], also: ['/customer-accounts', '/profile-requests', '/access-requests', '/lookup', '/leads', '/duplicates'] };
+const CUSTOMERS = { to: '/customers', key: 'customers', icon: '◉', tabs: [T('/customers', 'customers'), T('/web-orders', 'wo_title'), T('/ads', 'ad_title'), T('/send-alert', 'bc_title'), T('/requests', 'nv_dataRequests'), T('/issued-documents', 'doc_title')], also: ['/customer-accounts', '/profile-requests', '/access-requests', '/lookup', '/leads', '/duplicates'] };
 const FOLLOW_UP = { to: '/tasks', key: 'nv_followUp', icon: '✓', tabs: [T('/tasks', 'tasks'), T('/complaints', 'complaintsNav')] };
 // everything of a program (its modules, lectures and groups) is added inside the program itself
 const LEARNING = { to: '/programs', key: 'nv_learning', icon: '▤', tabs: [T('/programs', 'nv_programsAll'), T('/enrollments', 'enrollmentsNav'), T('/certificates', 'certificatesNav')], also: ['/groups', '/group-certificates'] };
@@ -56,7 +56,7 @@ export const MENUS = {
   // Customer service (8 Dec 2026): every customer file, certificates, payment statements and price quotes
   customer_service: [
     { to: '/', key: 'navMyDay', icon: '⌂', end: true },
-    { ...CUSTOMERS, tabs: CUSTOMERS.tabs.filter((x) => x.to !== '/ads') },
+    { ...CUSTOMERS, tabs: CUSTOMERS.tabs.filter((x) => !['/ads', '/send-alert'].includes(x.to)) },
     { to: '/certificates', key: 'certificatesNav', icon: '✪', tabs: [T('/certificates', 'certificatesNav'), T('/enrollments', 'enrollmentsNav')], also: ['/group-certificates'] },
     FOLLOW_UP,
     { to: '/attendance', key: 'navMyAttendance', icon: '◷', tabs: [T('/attendance', 'navMyAttendance'), T('/leaves', 'navMyLeaves')] },

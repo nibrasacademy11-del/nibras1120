@@ -128,6 +128,8 @@ exports.runJobs = async () => {
     const payments = await require('../finance/reminderJobs').run();
     // Online payments whose notice never arrived, or that are paid later at a shop (Fawry)
     const online = await require('../pay/onlinePayments').checkOpen();
+    // An alert to many people that a restart stopped half way
+    await require('./broadcastController').resume();
     // Accounts whose owners asked to delete them 30 days ago
     const accounts = await require('../core/accountDeletion').runDue();
     return { reminded: due.length, lectures, certificates, payments, online, accounts };

@@ -10,7 +10,7 @@ const { teamOf } = require('../../lib/teams');
 const { nextNumber } = require('../../lib/sequence');
 const { customerAccess } = require('../../lib/customerAccess');
 const { HttpError, assertVersion, paging, parseDate } = require('../../lib/http');
-const { addEvent, notify } = require('./service');
+const { addEvent, byWhom, notify, tell, tellCustomer } = require('./service');
 
 // Complaints (from staff or the customer portal) and satisfaction ratings
 
@@ -90,12 +90,8 @@ exports.create = async (req, res) => {
     });
     await addEvent(req, customer._id, 'complaint', `${c.complaintNo}: ${subject}`);
     await audit.record(req, { action: 'complaint.created', resource: 'complaints', resourceId: c._id, summary: `${c.complaintNo} ${customer.customerNo}` });
-    const message = { type: 'complaint', titleAr: `شكوى جديدة ${c.complaintNo}: ${subject}`, titleEn: `New complaint ${c.complaintNo}: ${subject}`, link: '/complaints' };
-    if (assignee && String(assignee) !== req.user.id) await notify(assignee, message);
-    if (!assignee) {
-        const support = await User.find({ role: { $in: ['assistant', 'customer_support', 'customer_service', 'super_admin'] }, status: 'active' }).select('_id').lean();
-        for (const u of support) await notify(u._id, message);
-    }
+    const message = { type: 'complaint', titleAr: `شكوى جديدة ${c.complaintNo}: ${subject}`, titleEn: `New complaint ${c.complaintNo}: ${subject}`, bodyAr: `${customer.nameAr} · ${customer.customerNo}`, link: '/complaints' };
+    await tell(req, { owner: assignee, team: c.team }, message, { also: [customer.owner], service: true });
     res.status(201).json({ item: await Complaint.findById(c._id).populate(POP) });
 };
 
@@ -128,6 +124,12 @@ exports.update = async (req, res) => {
     if (note || Object.keys(changes).length) c.updates.push({ at: new Date(), by: req.user.id, byName: req.user.name, status: c.status, note, internal: req.body.internal === true });
     await c.save();
     if (changes.status) await addEvent(req, c.customer, 'complaint', `${c.complaintNo}: ${changes.status.from} → ${changes.status.to}`);
+    if (changes.status) {
+        const AR = { open: 'اتفتحت من جديد', in_progress: 'بنتابعها', resolved: 'اتحلت', closed: 'اتقفلت' }[c.status] || c.status;
+        const EN = { open: 'reopened', in_progress: 'in progress', resolved: 'resolved', closed: 'closed' }[c.status] || c.status;
+        await tell(req, { owner: c.assignee, team: c.team }, { type: 'complaint', titleAr: `الشكوى ${c.complaintNo}: ${AR}`, titleEn: `Complaint ${c.complaintNo}: ${EN}`, bodyAr: [byWhom(req), c.resolution].filter(Boolean).join(' · '), link: '/complaints' }, { skip: changes.assignee ? [c.assignee] : [] });
+        await tellCustomer(c.customer, { type: 'complaint_update', titleAr: `شكواك ${c.complaintNo}: ${{ open: 'أُعيد فتحها', in_progress: 'قيد المتابعة', resolved: 'تم حلها', closed: 'أُغلقت' }[c.status] || c.status}`, titleEn: `Your complaint ${c.complaintNo}: ${EN}`, bodyAr: ['resolved', 'closed'].includes(c.status) ? String(c.resolution || '').slice(0, 500) : '', link: '/complaints' });
+    }
     await audit.record(req, { action: 'complaint.updated', resource: 'complaints', resourceId: c._id, summary: c.complaintNo, changes });
     res.json({ item: await Complaint.findById(c._id).populate(POP) });
 };
@@ -169,6 +171,7 @@ exports.rate = async (req, res) => {
             team: enrollment ? enrollment.team : complaint ? complaint.team : customer.team
         });
     }
+    await tell(req, { owner: doc.owner, team: doc.team }, { type: 'rating', titleAr: `تقييم ${score} من 5: ${customer.nameAr || req.user.name}`, titleEn: `Rated ${score} of 5: ${customer.nameAr || req.user.name}`, bodyAr: [{ program: 'عن البرنامج', service: 'عن الخدمة', complaint: 'عن حل الشكوى' }[kind], comment.slice(0, 300)].filter(Boolean).join(' · '), link: `/customers/${customer._id}` });
     await addEvent(req, customer._id, 'satisfaction', `${kind}: ${score}/5${comment ? ` — ${comment.slice(0, 120)}` : ''}`);
     res.json({ item: doc });
 };

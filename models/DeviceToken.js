@@ -6,6 +6,7 @@ const deviceTokenSchema = new mongoose.Schema({
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     token: { type: String, required: true, unique: true, maxlength: 500 },
     platform: { type: String, enum: ['android', 'ios'], default: 'android' },
+    channel: { type: String, enum: ['store', 'site'], default: 'store' },   // where this copy of the app came from
     lang: { type: String, enum: ['ar', 'en'], default: 'ar' },
     off: { type: [String], default: [] },   // kinds of alerts this phone does not want
     quiet: { type: Boolean, default: false },   // no sound after work (6 pm to 9 am, Cairo)

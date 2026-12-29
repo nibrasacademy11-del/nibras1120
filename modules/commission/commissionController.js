@@ -186,8 +186,10 @@ exports.approve = async (req, res) => {
     // Nobody approves their own commission, except the owner and the general manager
     if (!P.isManagement(req.user.role)) filter.beneficiary = filter.beneficiary && String(filter.beneficiary) === req.user.id ? null : (filter.beneficiary || { $ne: oid(req.user.id) });
     if (filter.beneficiary === null) throw new HttpError(403, 'لا يمكنك اعتماد عمولتك. / You cannot approve your own commission.', 'SELF_APPROVAL');
+    const whose = await C.CommissionLine.distinct('beneficiary', filter);
     const r = await C.CommissionLine.updateMany(filter, { $set: { status: 'approved', approvedBy: req.user.id, approvedAt: new Date() } });
     await audit.record(req, { action: 'commission.approved', resource: 'commissions', summary: `${r.modifiedCount} lines approved`, meta: { period: filter.period, beneficiary: filter.beneficiary && String(filter.beneficiary) } });
+    if (r.modifiedCount) for (const id of whose) if (id && String(id) !== req.user.id) await notify(id, { type: 'commission_approved', titleAr: 'اتعتمدت عمولتك', titleEn: 'Your commission was approved', bodyAr: filter.period ? `شهر ${filter.period}` : '', link: '/commissions?tab=mine' });
     res.json({ approved: r.modifiedCount });
 };
 
@@ -220,6 +222,7 @@ exports.addAdjustment = async (req, res) => {
         beneficiary: user._id, team: await teamOf(user._id), role: 'adjustment', kind: 'adjustment',
         commissionable: 0, amount, currency, date, period: M.periodKey(date), note: reason, createdBy: req.user.id
     });
+    if (String(user._id) !== req.user.id) await notify(user._id, { type: 'commission_approved', titleAr: `${amount > 0 ? 'إضافة على' : 'خصم من'} عمولتك: ${Math.abs(amount)} ${currency}`, titleEn: `Commission ${amount > 0 ? 'added' : 'deducted'}: ${Math.abs(amount)} ${currency}`, bodyAr: reason, link: '/commissions?tab=mine' });
     await audit.record(req, { action: 'commission.adjustment', resource: 'commissions', resourceId: line._id, summary: `${user.name}: ${amount} ${currency}`, reason });
     res.status(201).json({ item: line });
 };

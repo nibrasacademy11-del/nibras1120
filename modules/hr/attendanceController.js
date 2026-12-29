@@ -8,7 +8,7 @@ const rules = require('../../lib/attendance');
 const audit = require('../../lib/audit');
 const { teamOf } = require('../../lib/teams');
 const { HttpError, assertVersion, clientIp, clientAgent } = require('../../lib/http');
-const { getSetting, notify } = require('../crm/service');
+const { getSetting, notify, tell } = require('../crm/service');
 
 // Attendance: kiosk QR codes, scans, the day and month views, corrections, leaves,
 // shifts, holidays, stations, and scans synced from the academy's local server
@@ -260,11 +260,7 @@ exports.requestLeave = async (req, res) => {
     const Team = require('../../models/Team');
     const leader = team ? (await Team.findById(team).select('leader').lean())?.leader : null;
     const message = { type: 'leave', titleAr: `طلب ${type === 'permission' ? 'استئذان' : 'إجازة'} من ${req.user.name}`, titleEn: `${type === 'permission' ? 'Permission' : 'Leave'} request from ${req.user.name}`, bodyAr: `${from}${to !== from ? ` → ${to}` : ''}`, bodyEn: `${from}${to !== from ? ` → ${to}` : ''}`, link: '/leaves?box=approvals' };
-    if (leader && String(leader) !== req.user.id) await notify(leader, message);
-    else {
-        const hr = await User.find({ role: { $in: P.MANAGEMENT_ROLES }, status: 'active' }).select('_id').lean();
-        for (const u of hr) if (String(u._id) !== req.user.id) await notify(u._id, message);
-    }
+    await tell(req, { team }, message, { also: [leader] });
     await audit.record(req, { action: 'leave.requested', resource: 'leaves', resourceId: l._id, summary: `${type} ${from}→${to}` });
     res.status(201).json({ item: l });
 };
@@ -296,6 +292,7 @@ exports.cancelLeave = async (req, res) => {
     if (l.status === 'approved' && l.from <= today) throw new HttpError(400, 'لا يمكن إلغاء إجازة بدأت. / A leave that started cannot be cancelled.');
     l.status = 'cancelled';
     await l.save();
+    await tell(req, { team: l.team }, { type: 'leave', titleAr: `${req.user.name} لغى طلبه (${l.from})`, titleEn: `${req.user.name} cancelled a request (${l.from})`, link: '/leaves' });
     res.json({ item: l });
 };
 

@@ -46,6 +46,7 @@ function siteContent(settings) {
         platforms: defaults.platforms,
         // the app's page in each store, once it is published (server settings)
         stores: { ios: process.env.APP_STORE_URL || '', android: process.env.PLAY_STORE_URL || '' },
+        app: require('../lib/appFile').info(),
         masterCompare: settings.masterCompare || { ...defaults.masterCompare, visible: true }
     };
 }

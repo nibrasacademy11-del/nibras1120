@@ -6,13 +6,14 @@ import { Page, Row, T, Toggle, ask, toast } from '@/kit';
 import { allowed, askAgain, syncDevice } from '@/lib/alerts';
 import { useI18n } from '@/lib/i18n';
 import { useRemind } from '@/lib/mine';
+import { FROM_SITE } from '@/lib/sells-nothing';
 import { forgetSaved, useOff } from '@/lib/saved';
 import { useSession } from '@/lib/session';
 import { Lab } from '@/screens/bits';
 import { DeleteAccountRow } from '@/screens/delete-account';
 import { LangSeg, LookSeg, SecurityRows } from '@/screens/security';
 
-const KINDS = { groups: ['group_message'] };
+const KINDS = { groups: ['group_message'], news: ['news', 'offer'] };
 export default function Settings() {
   const { t } = useI18n();
   const { me } = useSession();
@@ -31,6 +32,7 @@ export default function Settings() {
           {may === 'yes' ? null : <Row icon="bell-off" k="bad" t={t('الإشعارات مقفولة على هذا الهاتف', 'Alerts are off on this phone')} s={t('اضغط لتشغيلها', 'Press to turn them on')} onPress={allow} />}
           <Toggle icon="calendar-clock" t={t('تذكير المحاضرات', 'Lecture reminders')} s={t('قبل الموعد بساعة وبعشر دقائق', 'An hour before, and 10 minutes before')} on={remind} onChange={setRemind} />
           <Toggle icon="messages-square" t={t('رسائل المجموعات', 'Group messages')} {...kind('groups')} />
+          <Toggle icon="megaphone" t={FROM_SITE ? t('العروض والأخبار', 'Offers and news') : t('أخبار الأكاديمية', 'Academy news')} {...kind('news')} />
         </>
       ) : null}
       <Lab t={t('المظهر', 'Look')} first={!me} /><LookSeg />

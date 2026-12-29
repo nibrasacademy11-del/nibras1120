@@ -15,7 +15,7 @@ const { teamOf } = require('../../lib/teams');
 const { nextNumber } = require('../../lib/sequence');
 const { customerAccess } = require('../../lib/customerAccess');
 const { HttpError, assertVersion, paging, parseDate } = require('../../lib/http');
-const { addEvent, notify, getSetting } = require('../crm/service');
+const { addEvent, byWhom, notify, getSetting, tell, tellCustomer } = require('../crm/service');
 const groups = require('./groups');
 const progress = require('./progress');
 const CohortMember = require('../../models/CohortMember');
@@ -180,6 +180,7 @@ exports.create = async (req, res) => {
         throw new HttpError(403, 'لا يمكنك إسناد التسجيل لموظف آخر. / You cannot assign the enrollment to someone else.');
     }
     const e = await createEnrollment(req, { customer, program, cohort, owner, enrolledAt: req.body.enrolledAt ? new Date(req.body.enrolledAt) : new Date(), notes: str(req.body.notes, 2000), waiting, certificate: ['delivery', 'pdf'].includes(req.body.certificateDelivery) ? req.body.certificateDelivery : '' });
+    await tell(req, { owner: e.owner, team: e.team }, { type: 'enrolled', titleAr: `تسجيل جديد: ${customer.nameAr}`, titleEn: `New enrollment: ${customer.nameEn || customer.nameAr}`, bodyAr: `${program.titleAr} · ${byWhom(req)}`, bodyEn: `${program.titleEn || program.titleAr} · ${byWhom(req)}`, link: `/enrollments/${e._id}` }, { also: [customer.owner] });
     res.status(201).json({ item: await view(req, await Enrollment.findById(e._id).populate(POP)) });
 };
 
@@ -253,6 +254,7 @@ async function createEnrollment(req, { customer, program, cohort = null, owner =
     await addEvent(req, customer._id, 'enrolled', `${e.enrollmentNo}: ${program.titleAr}${cohort ? ` · ${cohort.nameAr}` : ''} (${modules.length} modules)`);
     await audit.record(req, { action: 'enrollment.created', resource: 'enrollments', resourceId: e._id, summary: `${e.enrollmentNo} ${customer.customerNo} → ${program.titleAr}` });
     if (cohort) await groups.addMember({ cohort, customer, enrollment: e._id, by: req.user.id, via: 'enrollment' });
+    await tellCustomer(customer, { type: 'enrolled', titleAr: `تم تسجيلك في ${program.titleAr}`, titleEn: `You are enrolled in ${program.titleEn || program.titleAr}`, bodyAr: cohort ? cohort.nameAr : waiting ? 'سنبلغك فور فتح المجموعة' : '', bodyEn: cohort ? cohort.nameEn || cohort.nameAr : waiting ? 'We will tell you when a group opens' : '', link: '/my-lectures', dedupeKey: `enrolled:${e._id}` });
     // The customer is told by email: the program, the group and when it starts (PLAN-V2 §6 #5)
     const customerEmails = require('../../lib/customerEmails');
     const to = await customerEmails.emailOf(customer).catch(() => '');
@@ -449,6 +451,8 @@ exports.changeProgram = async (req, res) => {
             titleAr: `اتغيّر تخصص ${customer.nameAr} إلى: ${program.titleAr}`, titleEn: `${customer.nameAr}'s program is now: ${program.titleEn || program.titleAr}`
         });
     }
+    await tell(req, { owner, team: e.team }, { type: 'enrollment_program_changed', titleAr: `اتغيّر تخصص ${customer.nameAr} إلى: ${program.titleAr}`, titleEn: `${customer.nameAr}'s program is now: ${program.titleEn || program.titleAr}`, bodyAr: byWhom(req), link: `/enrollments/${e._id}` }, { skip: [owner] });
+    await tellCustomer(customer._id, { type: 'enrolled', titleAr: `برنامجك الآن: ${program.titleAr}`, titleEn: `Your program is now: ${program.titleEn || program.titleAr}`, link: '/my-lectures' });
     res.json({
         item: await view(req, await Enrollment.findById(e._id).populate(POP)),
         charges: charges.map((ch) => ({ chargeNo: ch.chargeNo, amount: ch.netAmount, currency: ch.currency }))
@@ -564,6 +568,7 @@ exports.transition = async (req, res) => {
         const en = { approve: 'Approved', reject: 'Rejected', team_leader_reject: 'Rejected by the team leader', reopen: 'Reopened' }[action];
         await notify(e.owner._id || e.owner, { type: 'module_decision', titleAr: `${ar}: ${label}`, titleEn: `${en}: ${label}`, bodyAr: note, bodyEn: note, link });
     }
+    if (result.to === 'approved') await tellCustomer(e.customer._id || e.customer, { type: 'module_done', titleAr: `أكملت محور: ${mod.titleAr}`, titleEn: `Module completed: ${mod.titleEn || mod.titleAr}`, bodyAr: e.programTitleAr, bodyEn: e.programTitleEn || e.programTitleAr, link: '/my-lectures', dedupeKey: `module:${e._id}:${mod.module}` });
     if (!wasEligible && c.complete) await addEvent(req, e.customer._id, 'enrollment_completed', `${e.enrollmentNo}: all required modules approved`);
 
     res.json({ item: await view(req, await Enrollment.findById(e._id).populate(POP)) });

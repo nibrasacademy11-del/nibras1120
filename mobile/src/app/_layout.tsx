@@ -9,9 +9,9 @@ import { Cairo_600SemiBold } from '@expo-google-fonts/cairo/600SemiBold';
 import { Cairo_700Bold } from '@expo-google-fonts/cairo/700Bold';
 import { Cairo_800ExtraBold } from '@expo-google-fonts/cairo/800ExtraBold';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Asker, ThemeProvider, Toaster, useTheme } from '@/kit';
@@ -30,7 +30,17 @@ function Gate({ fonts }: { fonts: boolean }) {
   const ready = fonts && !isLoading;
   const staff = !!me?.user?.isStaff, must = !!me?.security?.mustChangePassword;
   useEffect(() => { if (ready) SplashScreen.hideAsync().catch(() => {}); }, [ready]);
-  useEffect(() => (ready && me ? onAlertTap((link) => openLink(link, !!me.user.isStaff)) : undefined), [ready, me]);
+  // A tapped alert that opened the app waits until the first page has sent the person to their home;
+  // opened any earlier, that move would replace it and they would land on the home page.
+  const path = usePathname();
+  const [tapped, setTapped] = useState<{ link: string } | null>(null);
+  const opened = useRef<object | null>(null);
+  useEffect(() => onAlertTap((link) => setTapped({ link })), []);
+  useEffect(() => {
+    if (!tapped || opened.current === tapped || !ready || !me || must || path === '/') return;
+    opened.current = tapped;
+    openLink(tapped.link, staff);
+  }, [tapped, ready, me, must, staff, path]);
   if (!ready) return null;
   // the browser build is told its side by name; the phone takes it from the app's own setting
   const side = Platform.OS === 'web' ? { dir: rtl ? 'rtl' : 'ltr' } : {};

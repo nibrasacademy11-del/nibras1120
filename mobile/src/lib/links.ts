@@ -28,6 +28,8 @@ const STAFF: [RegExp, To][] = [
   [/^\/my-payslips/, '/team/pay'],
   [/^\/my-performance/, '/team/performance'],
   [/^\/my-team/, '/team/people'],
+  [new RegExp(`^/employees/${ID}`), (m) => `/team/employee/${m[1]}`],
+  [/^\/employees/, '/team/people'],
   [/^\/system/, '/team/system'],
 ];
 const CUSTOMER: [RegExp, To][] = [
@@ -37,6 +39,7 @@ const CUSTOMER: [RegExp, To][] = [
   [new RegExp(`^/groups/${ID}`), (m) => `/chat/${m[1]}`],
   [/^\/(my-)?profile/, '/profile'],
   [/^\/complaints/, '/complaint'],
+  [/^\/pages\/(ar|en)\/profile/, '/profile'],
 ];
 
 export function screenOf(link: string, staff: boolean): string | null {

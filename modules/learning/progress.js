@@ -11,7 +11,7 @@ const LectureAttendance = require('../../models/LectureAttendance');
 const ProgramModule = require('../../models/ProgramModule');
 const L = require('../../lib/lectures');
 const workflow = require('../../lib/moduleWorkflow');
-const { addEvent } = require('../crm/service');
+const { addEvent, tellCustomer } = require('../crm/service');
 
 const ACTIVE = [...Enrollment.OPEN_STATUSES, 'completed'];
 const LECTURE_FIELDS = '_id program cohort module status startsAt durationMin titleAr titleEn order';
@@ -70,6 +70,7 @@ async function refreshEnrollment(e, { lectures, entered, finished, now = new Dat
     }
     await e.save();
     for (const mod of completed) {
+        await tellCustomer(e.customer, { type: 'module_done', titleAr: `أكملت محور: ${mod.titleAr}`, titleEn: `Module completed: ${mod.titleEn || mod.titleAr}`, bodyAr: e.programTitleAr || '', bodyEn: e.programTitleEn || '', link: '/my-lectures', dedupeKey: `module:${e._id}:${mod.module}` });
         await addEvent(null, e.customer, 'module', `${mod.titleAr}: completed (module finished, all lectures entered)`, { meta: { enrollment: String(e._id), action: 'auto_complete' } });
     }
     return completed;

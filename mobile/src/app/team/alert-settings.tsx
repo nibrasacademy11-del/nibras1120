@@ -9,11 +9,11 @@ import { Lab } from '@/screens/bits';
 
 // What rings on this phone. Everything still shows in the list of alerts.
 const KINDS = {
-  fresh: ['customer_assigned', 'new_account', 'transferred', 'website_order', 'website_message'],
-  talk: ['complaint', 'group_message', 'group_report', 'profile_request'],
-  money: ['transfer_receipt', 'payment_overdue', 'payment_rejected', 'finance_approval', 'finance_decision', 'commission_paid', 'certificate_unpaid', 'certificate_no_charge'],
-  tasks: ['task_assigned', 'follow_up_due', 'module_review', 'module_decision', 'enrollment_assigned', 'enrollment_program_changed'],
-  team: ['leave', 'attendance', 'access_request', 'access_decision', 'team', 'team.join_request', 'team.member_added', 'team.moved', 'team.manager', 'team.welcome', 'team.join_rejected', 'invitation.accepted', 'invitation.declined', 'invitation.expired', 'invitation.rejected', 'review.submitted', 'payroll.published'],
+  fresh: ['customer_assigned', 'new_customer', 'customer_moved', 'new_account', 'transferred', 'website_order', 'website_message'],
+  talk: ['complaint', 'rating', 'customer_note', 'group_message', 'group_report', 'profile_request'],
+  money: ['transfer_receipt', 'payment_recorded', 'online_payment', 'online_payment_review', 'charge_added', 'expense', 'commission_approved', 'advance', 'payment_overdue', 'payment_rejected', 'finance_approval', 'finance_decision', 'commission_paid', 'certificate_unpaid', 'certificate_no_charge'],
+  tasks: ['task_assigned', 'task_done', 'enrolled', 'certificate_issued', 'follow_up_due', 'module_review', 'module_decision', 'enrollment_assigned', 'enrollment_program_changed'],
+  team: ['leave', 'employee', 'attendance', 'access_request', 'access_decision', 'team', 'team.join_request', 'team.member_added', 'team.moved', 'team.manager', 'team.welcome', 'team.join_rejected', 'invitation.accepted', 'invitation.declined', 'invitation.expired', 'invitation.rejected', 'review.submitted', 'payroll.published'],
 } as const;
 export default function AlertSettings() {
   const { leads, big } = useTeam();
@@ -26,7 +26,7 @@ export default function AlertSettings() {
   return (
     <Page t="إعدادات التنبيهات" home="/team/alerts">
       {may === 'yes' ? null : <Row icon="bell-off" k="bad" t="التنبيهات مقفولة على الموبايل ده" s="اضغط عشان تشغلها" onPress={allow} />}
-      <Toggle icon="user-round-plus" t="عميل جديد" s="من لينكك، أو الموقع، أو اتنقل ليك" {...kind('fresh')} />
+      <Toggle icon="user-round-plus" t="عميل جديد" s="من لينك، أو الموقع، أو اتنقل لموظف" {...kind('fresh')} />
       <Toggle icon="message-circle-warning" t="رسائل وشكاوى العملاء" s="أول ما العميل يكتب" {...kind('talk')} />
       <Toggle icon="receipt-text" t="الفلوس" s="إيصال، دفعة، قسط متأخر" {...kind('money')} />
       <Toggle icon="list-checks" t="المهام والمتابعات" s="مهمة جديدة، وميعاد متابعة" {...kind('tasks')} />

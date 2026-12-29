@@ -74,6 +74,11 @@ exports.rateLecture = async (req, res) => {
         { $set: { score, comment, program: l.program, module: l.module || null } },
         { upsert: true, new: true, setDefaultsOnInsert: true }
     );
+    // a low mark reaches whoever can do something about it; the rest is on the program's page
+    if (r.score <= 3) {
+        const [c, lec] = await Promise.all([require('../../models/Customer').findById(seat.customer).select('nameAr owner team').lean(), Lecture.findById(l._id).select('titleAr').lean()]);
+        await require('../crm/service').tell(null, c, { type: 'rating', titleAr: `تقييم ${r.score} من 5 لمحاضرة: ${lec.titleAr}`, titleEn: `A lecture was rated ${r.score} of 5: ${lec.titleAr}`, bodyAr: [c && c.nameAr, comment].filter(Boolean).join(' · '), link: `/customers/${seat.customer}` });
+    }
     res.json({ rating: { score: r.score, percent: pct(r.score), comment: r.comment, at: r.updatedAt } });
 };
 

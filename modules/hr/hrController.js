@@ -250,6 +250,7 @@ exports.createEmployee = async (req, res) => {
         createdBy: req.user.id
     });
     await audit.record(req, { action: 'employee.created', resource: 'employees', resourceId: emp._id, summary: `Employee ${emp.employeeNo} ${nameAr} (${role})`, meta: { email, role } });
+    await require('../crm/service').tell(req, { team }, { type: 'employee', titleAr: `موظف جديد: ${nameAr}`, titleEn: `New employee: ${emp.nameEn || nameAr}`, bodyAr: [(P.ROLE_LABELS[role] || {}).ar, req.user.name].filter(Boolean).join(' · '), link: '/employees' }, { skip: [user._id] });
     let setup = {};
     if (setupToken) {
         const zones = require('../../lib/zones');
@@ -356,6 +357,7 @@ exports.transferEmployeeData = async (req, res) => {
     const target = await receiver(oid(req.body.transferTo), from);
     const reason = str(req.body.reason, 500) || `Moved from ${emp.nameAr}`;
     const moved = await transferAllFrom(req, { from, to: target._id, reason, summary: `Transferred from ${emp.nameAr} to ${target.name}` });
+    await require('../crm/service').tell(req, { team: emp.team }, { type: 'employee', titleAr: `شغل ${emp.nameAr} اتنقل إلى ${target.name}`, titleEn: `${emp.nameAr}'s work moved to ${target.name}`, bodyAr: `${reason} · ${req.user.name}`, link: '/employees' }, { also: [from], skip: [target._id] });
     await audit.record(req, { action: 'employee.data_transferred', resource: 'employees', resourceId: emp._id, summary: `Employee ${emp.employeeNo} → ${target.name}: ${movedText(moved)}`, reason, meta: { from: String(from), to: String(target._id), ...moved } });
     res.json({ moved });
 };
@@ -424,6 +426,7 @@ exports.deleteEmployee = async (req, res) => {
         $unset: { refCode: 1, resetPasswordToken: 1, resetPasswordExpire: 1, emailVerifyToken: 1, emailVerifyExpire: 1, lastLoginAt: 1 }
     });
     await Employee.deleteOne({ _id: emp._id });
+    await require('../crm/service').tell(req, { team: emp.team }, { type: 'employee', titleAr: `اتحذف الموظف: ${emp.nameAr}`, titleEn: `Employee deleted: ${emp.nameEn || emp.nameAr}`, bodyAr: req.user.name, link: '/employees' }, { skip: [id] });
     await audit.record(req, { action: 'employee.deleted', resource: 'employees', resourceId: emp._id, summary: `Employee ${emp.employeeNo} ${emp.nameAr} (${email}) deleted for good${target ? `; to ${target.name}: ${movedText(moved)}` : ''}`, reason, meta: { user: String(id), to: target ? String(target._id) : null, ...moved } });
     res.json({ moved });
 };
@@ -484,6 +487,7 @@ exports.offboardEmployee = async (req, res) => {
     await Team.updateMany({ leader: user._id }, { $set: { leader: null } });
     await Team.updateMany({ manager: user._id }, { $set: { manager: null } });
 
+    await require('../crm/service').tell(req, { team: emp.team }, { type: 'employee', titleAr: `${emp.nameAr} ساب الشغل`, titleEn: `${emp.nameEn || emp.nameAr} left`, bodyAr: `${reason} · ${req.user.name}`, link: '/employees' }, { skip: [user._id] });
     await audit.record(req, { action: 'employee.left', resource: 'employees', resourceId: emp._id, summary: `Employee ${emp.employeeNo} left; moved ${moved.customers} customers, ${moved.tasks} tasks, ${moved.enrollments} enrollments and ${moved.complaints} complaints`, reason, meta: { transferTo: transferTo && String(transferTo), ...moved } });
     res.json({ message: 'تم.', moved });
 };

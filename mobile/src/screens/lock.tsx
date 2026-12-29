@@ -43,7 +43,7 @@ export function OldVersion() {
   const url = Platform.OS === 'ios' ? stores.ios : stores.android;
   return (
     <Sheet open={!!mine && older(mine, min) && !later} onClose={() => setLater(true)} t={t('نسخة جديدة من التطبيق', 'A new version of the app')} s={t('هذه النسخة قديمة وقد لا تعمل بعض الصفحات فيها.', 'This version is old, and some pages may not work in it.')}>
-      <Btn t={t('نزّل النسخة الجديدة', 'Get the new version')} onPress={() => { Linking.openURL(url || API_URL); }} />
+      <Btn t={t('نزّل النسخة الجديدة', 'Get the new version')} onPress={() => { Linking.openURL(url || `${API_URL}/app`); }} />
     </Sheet>
   );
 }

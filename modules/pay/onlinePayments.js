@@ -25,7 +25,7 @@ const audit = require('../../lib/audit');
 const { teamOf } = require('../../lib/teams');
 const { nextNumber } = require('../../lib/sequence');
 const { HttpError } = require('../../lib/http');
-const { addEvent, notify } = require('../crm/service');
+const { addEvent, bossesOf, notify } = require('../crm/service');
 const L = require('../finance/ledger');
 const commissions = require('../commission/engine');
 
@@ -366,7 +366,7 @@ async function after(req, op, customer, payments, how) {
     await require('../learning/autoCertificates').afterPayment(customer._id);
     if (op.attention) await tellReview(op);
 
-    const people = new Set([...(await managers()), ...[customer.owner, op.createdBy].filter(Boolean).map(String)]);
+    const people = new Set([...(await managers()), ...(await bossesOf({ team: customer.team, management: false })), ...[customer.owner, op.createdBy].filter(Boolean).map(String)]);
     if (!customer.owner) for (const u of await User.find({ role: { $in: ['customer_support', 'customer_service'] }, status: 'active' }).select('_id').lean()) people.add(String(u._id));
     const what = op.items.map((i) => i.title).join('، ').slice(0, 300);
     for (const id of people) {

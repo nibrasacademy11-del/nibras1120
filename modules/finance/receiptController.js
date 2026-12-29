@@ -8,7 +8,7 @@ const P = require('../../lib/permissions');
 const storage = require('../../lib/storage');
 const audit = require('../../lib/audit');
 const { HttpError, paging } = require('../../lib/http');
-const { addEvent, notify } = require('../crm/service');
+const { addEvent, bossesOf, notify, tellCustomer } = require('../crm/service');
 
 // Bank transfer receipts from the website. See models/TransferReceipt.js.
 
@@ -47,18 +47,19 @@ async function save(req, data) {
 
 // The customer's employee hears about it, and so do the owner and the general manager
 async function tell(r) {
-    const c = r.customer ? await Customer.findById(r.customer).select('customerNo nameAr owner').lean() : null;
+    const c = r.customer ? await Customer.findById(r.customer).select('customerNo nameAr owner team').lean() : null;
     if (c) await addEvent({ user: null }, c._id, 'payment', 'Bank transfer receipt received from the website', { section: 'financial' });
     const people = (await User.find({ role: { $in: ['super_admin', 'assistant'] }, status: 'active' }).select('_id').lean()).map((u) => String(u._id));
     const owner = c && c.owner ? String(c.owner) : '';
-    for (const id of new Set([...people, ...(owner ? [owner] : [])])) {
+    const team = c ? await bossesOf({ team: c.team, management: false }) : [];
+    for (const id of new Set([...people, ...team, ...(owner ? [owner] : [])])) {
         await notify(id, {
             type: 'transfer_receipt',
             titleAr: `إيصال تحويل من ${c ? c.nameAr : r.name}`.slice(0, 200),
             titleEn: `Transfer receipt from ${c ? c.nameAr : r.name}`.slice(0, 200),
             bodyAr: [r.about, r.amountText].filter(Boolean).join(' · ').slice(0, 500),
             bodyEn: [r.about, r.amountText].filter(Boolean).join(' · ').slice(0, 500),
-            link: c && id === owner && !people.includes(id) ? `/customers/${c._id}?tab=financial` : '/finance?tab=receipts',
+            link: c && !people.includes(id) ? `/customers/${c._id}?tab=financial` : '/finance?tab=receipts',
             dedupeKey: `receipt:${r._id}:${id}`
         });
     }
@@ -150,6 +151,7 @@ exports.reject = async (req, res) => {
     const found = await load(req);
     const r = await TransferReceipt.findOneAndUpdate({ _id: found._id, status: 'waiting' }, { $set: { status: 'rejected', reason, decidedBy: req.user.id, decidedAt: new Date() } }, { returnDocument: 'after' });
     if (!r) throw new HttpError(409, 'الإيصال ده اتراجع خلاص. / This receipt was already handled.', 'HANDLED');
+    if (r.customer) await tellCustomer(r.customer, { type: 'receipt_rejected', titleAr: 'بخصوص إيصال التحويل', titleEn: 'About your transfer receipt', bodyAr: reason, bodyEn: reason, link: '/my-payments' });
     if (r.customer) await addEvent(req, r.customer, 'payment', `Transfer receipt not accepted: ${reason}`, { section: 'financial' });
     await audit.record(req, { action: 'transfer_receipt.rejected', resource: 'payments', resourceId: r._id, summary: r.name, reason });
     res.json({ ok: true });

@@ -116,6 +116,11 @@ exports.register = async (req, res) => {
         // came through an employee's personal link: the file is theirs
         const viaLink = filed && filed.customer ? await intake.safely(() => require('../lib/referral').apply(req, filed.customer), 'referral') : null;
         // (25 Dec 2026) otherwise the team hears of the new account: the customer's employee, or those who hand customers out
+        if (viaLink) await intake.safely(async () => {
+            const { tell } = require('../modules/crm/service');
+            const c = await require('../models/Customer').findById(filed.customer._id).select('owner team customerNo nameAr nameEn contact.phone').lean();
+            await tell(null, c, { type: 'new_customer', titleAr: `عميل جديد من لينك ${viaLink.name}: ${c.nameAr}`, titleEn: `A new customer from ${viaLink.name}'s link: ${c.nameEn || c.nameAr}`, bodyAr: [c.customerNo, c.contact && c.contact.phone].filter(Boolean).join(' · '), link: `/customers/${c._id}`, dedupeKey: `link:${c._id}` }, { skip: [viaLink._id] });
+        }, 'link alert');
         if (filed && filed.customer && !viaLink) await intake.safely(() => intake.announceAccount(filed.customer), 'account alert');
 
         await sessions.startSession(req, res, user);

@@ -8,7 +8,7 @@ const audit = require('../../lib/audit');
 const design = require('../../lib/certificateDesign');
 const { nextNumber } = require('../../lib/sequence');
 const { HttpError, paging } = require('../../lib/http');
-const { addEvent, notify, getSetting } = require('../crm/service');
+const { addEvent, byWhom, notify, getSetting, tell } = require('../crm/service');
 const User = require('../../models/User');
 const R = require('../../lib/certificateRules');
 const { outstandingFor, hasCharge } = require('../finance/balances');
@@ -378,6 +378,8 @@ exports.issue = async (req, res) => {
         if (err.code === 11000) throw new HttpError(409, 'توجد شهادة سارية بالفعل. / A valid certificate already exists.', 'DUPLICATE');
         throw err;
     }
+    const e = await Enrollment.findById(oid(req.body.enrollment)).select('owner team').lean();
+    await tell(req, e, { type: 'certificate_issued', titleAr: `صدرت الشهادة ${cert.cert_num}`, titleEn: `Certificate ${cert.cert_num} was issued`, bodyAr: byWhom(req), link: `/certificates/${cert._id}` }, { skip: [e && e.owner] });
     res.status(201).json({ item: cert, emailError: cert.$locals.emailError });
 };
 
@@ -402,6 +404,8 @@ exports.issueBulk = async (req, res) => {
             results.push({ ok: false, enrollment: it.enrollment, module: it.module, message: err.message, code: err.code });
         }
     }
+    const made = results.filter((r) => r.ok).length;
+    if (made) await tell(req, {}, { type: 'certificate_issued', titleAr: `صدرت ${made} شهادة`, titleEn: `${made} certificates were issued`, bodyAr: byWhom(req), link: '/certificates' });
     res.json({ results });
 };
 

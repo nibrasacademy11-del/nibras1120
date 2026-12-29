@@ -1709,17 +1709,26 @@ async function initCheckout(isEN) {
     });
 }
 
-// The app in the two stores, in every footer. Nothing shows until the app is published.
+// The app in every footer: Android from the website itself (or Google Play once it is there), and the
+// App Store as coming soon until it is published. Nothing shows while there is no app to download.
 function renderStores(data) {
-    const s = (data && data.stores) || {};
-    const isEN = document.documentElement.lang === 'en';
-    const html = [['ios', 'fab fa-apple', 'App Store'], ['android', 'fab fa-google-play', 'Google Play']]
-        .filter(([k]) => /^https:\/\//i.test(s[k] || ''))
-        .map(([k, icon, name]) => `<a href="${esc(s[k])}" target="_blank" rel="noopener"><i class="${icon}" aria-hidden="true"></i><span><small>${isEN ? 'Get the app on' : 'حمّل التطبيق من'}</small><b dir="ltr">${name}</b></span></a>`).join('');
-    if (!html) return;
-    document.querySelectorAll('.footer-pay').forEach((el) => {
-        if (!el.parentElement.querySelector('.footer-apps')) el.insertAdjacentHTML('afterend', `<div class="footer-apps">${html}</div>`);
+    const s = (data && data.stores) || {}, apk = data && data.app;
+    const isEN = document.documentElement.lang === 'en', L = isEN ? 'en' : 'ar';
+    const store = (k) => (/^https:\/\//i.test(s[k] || '') ? s[k] : '');
+    const pill = (href, icon, small, name, out) => `<a href="${esc(href)}"${out ? ' target="_blank" rel="noopener"' : ''}><i class="${icon}" aria-hidden="true"></i><span><small>${small}</small><b dir="ltr">${name}</b></span></a>`;
+    const from = isEN ? 'Get the app on' : 'حمّل التطبيق من';
+    const android = store('android') ? pill(store('android'), 'fab fa-google-play', from, 'Google Play', true)
+        : apk ? pill(`/pages/${L}/app.html`, 'fab fa-android', isEN ? 'Download for' : 'حمّل التطبيق', 'Android') : '';
+    const ios = store('ios') ? pill(store('ios'), 'fab fa-apple', from, 'App Store', true)
+        : android ? `<span class="app-soon"><i class="fab fa-apple" aria-hidden="true"></i><span><small>${isEN ? 'Coming soon to the' : 'قريباً على'}</small><b dir="ltr">App Store</b></span></span>` : '';
+    if (android || ios) document.querySelectorAll('.footer-pay').forEach((el) => {
+        if (!el.parentElement.querySelector('.footer-apps')) el.insertAdjacentHTML('afterend', `<div class="footer-apps">${android}${ios}</div>`);
     });
+    // the app's own page: the version and size of the file, and a word to those on an iPhone
+    const meta = document.querySelector('[data-apk-meta]');
+    if (meta && apk) meta.textContent = [meta.textContent, apk.version && `${meta.dataset.ver} ${apk.version}`, `${apk.mb} ${meta.dataset.mb}`].filter(Boolean).join(' · ');
+    const note = document.querySelector('[data-iphone]');
+    if (note && /iPhone|iPad|iPod/.test(navigator.userAgent)) note.hidden = false;
 }
 
 // The footer links of every page, as the owner set them (Website → Links): platform icon + address

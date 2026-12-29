@@ -14,7 +14,7 @@ const L = require('../../lib/lectures');
 const zoom = require('../../lib/zoom');
 const { customerAccess, displayName } = require('../../lib/customerAccess');
 const { HttpError, assertVersion } = require('../../lib/http');
-const { addEvent, getSetting } = require('../crm/service');
+const { addEvent, byWhom, getSetting, tell, tellCustomer } = require('../crm/service');
 const groups = require('./groups');
 const progress = require('./progress');
 const { createEnrollment } = require('./enrollmentController');
@@ -200,9 +200,11 @@ exports.addMembers = async (req, res) => {
                 e = await createEnrollment(req, { customer: cu, program, cohort: null, owner: cu.owner || null, notes: `Added with group ${c.nameAr}` });
                 out.enrolled++;
             }
+            const isNew = !!e && +e.createdAt > Date.now() - 60e3;
             if (!e) out.notEnrolled++;
             else if (!e.cohort) await Enrollment.updateOne({ _id: e._id }, { $set: { cohort: c._id } });
             await groups.addMember({ cohort: c, customer: cu, enrollment: e ? e._id : null, by: req.user.id, via: 'bulk' });
+            if (!isNew) await tellCustomer(cu, { type: 'enrolled', titleAr: `انضممت إلى مجموعة ${c.nameAr}`, titleEn: `You joined the group ${c.nameEn || c.nameAr}`, bodyAr: program.titleAr, bodyEn: program.titleEn || program.titleAr, link: '/my-lectures' });
             await addEvent(req, cu._id, 'enrollment_updated', `Added to group ${c.nameAr}`);
             out.added++;
             room--;
@@ -210,6 +212,7 @@ exports.addMembers = async (req, res) => {
             out.failed.push({ customerNo: cu.customerNo, message: err.message });
         }
     }
+    if (out.added) await tell(req, {}, { type: 'enrolled', titleAr: `اتضاف ${out.added} لمجموعة ${c.nameAr}`, titleEn: `${out.added} added to the group ${c.nameEn || c.nameAr}`, bodyAr: byWhom(req), link: `/groups/${c._id}` });
     await audit.record(req, { action: 'cohort.members_added', resource: 'programs', resourceId: c._id, summary: `${c.nameAr}: +${out.added}`, meta: { ...out, failed: out.failed.length } });
     res.json(out);
 };
@@ -289,6 +292,8 @@ async function createLecture(req, { program, cohort = null, topicOwner }) {
     }
     l.order = Number(req.body.order) || (await Lecture.countDocuments({ program, module: l.module, cohort })) + 1;
     await l.save();
+    // A lecture still to come: whoever it is for sees it on their phone (the email goes the day before)
+    if (+l.startsAt > Date.now()) require('./lectureJobs').alertAll(l, 'new').catch((e) => console.error('Lecture alert failed:', e.message));
     await audit.record(req, { action: 'lecture.created', resource: 'programs', resourceId: l._id, summary: `${c.nameAr}: ${l.titleAr} @ ${l.startsAt.toISOString()}` });
     return l;
 }
@@ -390,6 +395,7 @@ exports.updateLecture = async (req, res) => {
     await l.save();
     await audit.record(req, { action: 'lecture.updated', resource: 'programs', resourceId: l._id, summary: l.titleAr, changes: audit.diff(before, l.toObject(), ['titleAr', 'startsAt', 'durationMin', 'module']) });
     // Moved: whoever it is for is told now, not only by the reminder the day before
+    if (l.recordings.some((r) => r.url && !(before.recordings || []).some((x) => x.url === r.url))) require('./lectureJobs').alertAll(l, 'recording').catch((e) => console.error('Lecture alert failed:', e.message));
     const moved = +before.startsAt !== +l.startsAt && Math.max(+before.startsAt, +l.startsAt) > Date.now();
     const told = moved ? await require('./lectureJobs').announce(l, 'moved', { was: before.startsAt }) : 0;
     res.json({ item: staffLecture(l.toObject()), told });
@@ -454,6 +460,7 @@ async function syncLecture(l) {
     l.attendanceSyncedAt = new Date();
     l.zoom.lastError = '';
     await l.save();
+    if (result.recording) await require('./lectureJobs').alertAll(l, 'recording').catch((e) => console.error('Lecture alert failed:', e.message));
     return result;
 }
 exports._syncLecture = syncLecture;

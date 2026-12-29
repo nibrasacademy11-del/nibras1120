@@ -9,7 +9,7 @@ const audit = require('../../lib/audit');
 const P = require('../../lib/permissions');
 const { teamOf } = require('../../lib/teams');
 const { HttpError, assertVersion, paging, parseDate } = require('../../lib/http');
-const { addEvent, contacted, notify } = require('./service');
+const { addEvent, byWhom, contacted, notify, tell } = require('./service');
 const { _loadCustomer: loadCustomer } = require('./customerController');
 
 const oid = (v) => (v && mongoose.Types.ObjectId.isValid(v) ? new mongoose.Types.ObjectId(String(v)) : null);
@@ -31,6 +31,8 @@ exports.addNote = async (req, res) => {
     if (!body) throw new HttpError(400, 'اكتب الملاحظة. / Write the note.');
     const note = await CustomerNote.create({ customer: customer._id, body, author: req.user.id, pinned: req.body.pinned === true });
     await addEvent(req, customer._id, 'note', body.slice(0, 140), { section: 'notes' });
+    // a note from someone else (the leader, the management) reaches the employee the customer is with
+    await tell(req, { owner: customer.owner }, { type: 'customer_note', titleAr: `ملاحظة على ${customer.nameAr}`, titleEn: `A note on ${customer.nameEn || customer.nameAr}`, bodyAr: `${byWhom(req)}: ${body.slice(0, 200)}`, link: `/customers/${customer._id}?tab=notes` }, { bosses: false });
     res.status(201).json({ item: await note.populate('author', 'name') });
 };
 
@@ -266,6 +268,10 @@ exports.updateTask = async (req, res) => {
     }
     await task.save();
     if (task.customer) await refreshNextFollowUp(task.customer);
+    if (task.status !== before.status && task.status !== 'open' && task.createdBy) {
+        const done = task.status === 'done';
+        await tell(req, { owner: task.createdBy }, { type: 'task_done', titleAr: `${done ? 'خلصت مهمة' : 'اتلغت مهمة'}: ${task.title}`, titleEn: `Task ${done ? 'done' : 'cancelled'}: ${task.title}`, bodyAr: [byWhom(req), task.result].filter(Boolean).join(' · '), link: '/tasks' }, { bosses: false });
+    }
     const after = { title: task.title, assignee: String(task.assignee), dueAt: task.dueAt, status: task.status, priority: task.priority };
     const changes = audit.diff(before, after);
     if (changes.assignee || changes.status) {

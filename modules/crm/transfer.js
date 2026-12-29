@@ -18,7 +18,7 @@ function closeAndOpen(customer, toUserId, toTeam, byUserId, reason) {
     customer.team = toTeam;
 }
 
-async function transferCustomer(req, customer, toUserId, reason) {
+async function transferCustomer(req, customer, toUserId, reason, { quiet = false } = {}) {
     const fromUserId = customer.owner;
     const toTeam = await teamOf(toUserId);
     const target = await User.findById(toUserId).select('name');
@@ -37,7 +37,7 @@ async function transferCustomer(req, customer, toUserId, reason) {
         summary: `${customer.customerNo} → ${target ? target.name : toUserId}`, reason,
         changes: { owner: { from: fromUserId ? String(fromUserId) : null, to: String(toUserId) } }
     });
-    await notify(toUserId, {
+    if (!quiet) await notify(toUserId, {
         type: 'customer_assigned',
         titleAr: `تم إسناد العميل ${customer.customerNo} إليك`,
         titleEn: `Customer ${customer.customerNo} was assigned to you`,

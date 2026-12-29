@@ -37,6 +37,7 @@ import PrintSamples from './pages/PrintSamples.jsx';
 import Leads from './pages/Crm360.jsx';
 import WebOrders from './pages/WebOrders.jsx';
 import Ads from './pages/Ads.jsx';
+import SendAlert from './pages/SendAlert.jsx';
 import Targets from './pages/Targets.jsx';
 import MyLectures from './pages/MyLectures.jsx';
 import ProfileRequests from './pages/ProfileRequests.jsx';
@@ -149,6 +150,7 @@ export default function App() {
         <Route path="/customers" element={<Guard permission="customers.view"><Customers /></Guard>} />
         <Route path="/web-orders" element={<Guard permission="customers.view" minScope="all"><WebOrders /></Guard>} />
         <Route path="/ads" element={['super_admin', 'assistant'].includes(me.user.role) ? <Ads /> : <div className="card empty">{t('forbidden')}</div>} />
+        <Route path="/send-alert" element={['super_admin', 'assistant'].includes(me.user.role) ? <SendAlert /> : <div className="card empty">{t('forbidden')}</div>} />
         <Route path="/targets" element={['super_admin', 'assistant'].includes(me.user.role) ? <Targets /> : <div className="card empty">{t('forbidden')}</div>} />
         <Route path="/requests" element={<Guard permission="access_requests.view"><Requests /></Guard>} />
         <Route path="/customer-accounts" element={<Guard permission="customer_accounts.view" minScope="all"><CustomerAccounts /></Guard>} />

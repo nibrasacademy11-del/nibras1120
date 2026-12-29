@@ -80,6 +80,21 @@ async function announce(l, change, { was = null } = {}) {
     }
 }
 
+// On the phone and the website only: a new lecture, or its recording is ready to watch
+async function alertAll(l, what) {
+    const at = when(l.startsAt, await getSetting('attendance.timeZone'));
+    const { userIds } = await contactsOf(l);
+    const rec = what === 'recording';
+    for (const uid of userIds) {
+        await notify(uid, {
+            type: rec ? 'recording_ready' : 'lecture_new',
+            titleAr: `${rec ? 'تسجيل المحاضرة جاهز' : 'محاضرة جديدة'}: ${l.titleAr}`.slice(0, 200), titleEn: `${rec ? 'The recording is ready' : 'New lecture'}: ${l.titleEn || l.titleAr}`.slice(0, 200),
+            bodyAr: rec ? '' : at.ar, bodyEn: rec ? '' : at.en, link: '/my-lectures', dedupeKey: `lecture-${what}:${l._id}:${uid}`
+        });
+    }
+    return userIds.length;
+}
+
 async function remind(l, timeZone, { soon = false } = {}) {
     const { userIds, emails } = await contactsOf(l);
     const at = when(l.startsAt, timeZone);
@@ -153,4 +168,4 @@ async function run() {
     return out;
 }
 
-module.exports = { run, announce, ownerName };
+module.exports = { alertAll, run, announce, ownerName };

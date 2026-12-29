@@ -52,11 +52,11 @@ export const F = {
 
 export type Mode = 'auto' | 'light' | 'dark';
 type Ctx = { c: Colors; isDark: boolean; mode: Mode; setMode: (m: Mode) => void };
-const ThemeCtx = createContext<Ctx>({ c: light, isDark: false, mode: 'auto', setMode: () => {} });
+const ThemeCtx = createContext<Ctx>({ c: light, isDark: false, mode: 'light', setMode: () => {} });
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const system = useColorScheme();
-  const [mode, set] = useState<Mode>(() => readJson<Mode>('theme', 'auto'));
+  const [mode, set] = useState<Mode>(() => readJson<Mode>('theme', 'light'));
   const isDark = mode === 'auto' ? system === 'dark' : mode === 'dark';
   const c = isDark ? dark : light;
   useEffect(() => { SystemUI.setBackgroundColorAsync(c.bg).catch(() => {}); }, [c.bg]);

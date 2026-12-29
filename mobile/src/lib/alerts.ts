@@ -10,7 +10,7 @@ import { Platform } from 'react-native';
 import { api, hasToken, setToken } from './api';
 import { readConfig } from './config';
 import { readJson, writeJson } from './kv';
-import { SILENT, allowedAlerts } from './sells-nothing';
+import { FROM_SITE, SILENT, allowedAlerts } from './sells-nothing';
 import { getItem } from './storage';
 
 const TASK = 'nibras-alerts';
@@ -72,7 +72,7 @@ async function push() {
   const t = await Notifications.getDevicePushTokenAsync();
   const token = String(t.data || '');
   if (!token) return;
-  await api('/api/v2/me/devices', { method: 'POST', body: { token, platform: t.type, lang: readJson('lang', 'ar'), off: offTypes(), quiet: readJson('quiet', false) } });
+  await api('/api/v2/me/devices', { method: 'POST', body: { token, platform: t.type, channel: FROM_SITE ? 'site' : 'store', lang: readJson('lang', 'ar'), off: offTypes(), quiet: readJson('quiet', false) } });
   writeJson('push_token', token);
 }
 

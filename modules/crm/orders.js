@@ -93,8 +93,16 @@ exports.update = async (req, res) => {
 exports.announce = async (inquiryId) => {
     const i = await Inquiry.findById(inquiryId).lean();
     if (!i) return 0;
-    const c = i.customer ? await Customer.findById(i.customer).select('customerNo nameAr owner').lean() : null;
-    if (c && c.owner) return 0;
+    const c = i.customer ? await Customer.findById(i.customer).select('customerNo nameAr owner team').lean() : null;
+    if (c && c.owner) {
+        const k = KIND_TEXT[kindOf(i)], staff = await User.findById(c.owner).select('name').lean();
+        return require('./service').tell(null, c, {
+            type: 'website_order',
+            titleAr: `${k.ar} من الموقع: ${i.name}`, titleEn: `${k.en} from the website: ${i.name}`,
+            bodyAr: [i.phone, i.programOrService, staff && `مع ${staff.name}`].filter(Boolean).join(' · '), bodyEn: [i.phone, i.programOrService, staff && `with ${staff.name}`].filter(Boolean).join(' · '),
+            link: `/customers/${c._id}`, dedupeKey: `order:${i._id}`
+        }, { skip: [c.owner] });
+    }
     const people = await User.find({ role: { $in: ['super_admin', 'assistant', 'customer_support', 'customer_service'] }, status: 'active' }).select('_id').lean();
     const kind = KIND_TEXT[kindOf(i)];
     const about = [i.phone, i.programOrService].filter(Boolean).join(' · ');

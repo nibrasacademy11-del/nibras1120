@@ -10,7 +10,7 @@ const { teamOf } = require('../../lib/teams');
 const { nextNumber } = require('../../lib/sequence');
 const { customerAccess } = require('../../lib/customerAccess');
 const { HttpError, assertVersion, paging, parseDate } = require('../../lib/http');
-const { addEvent, notify, getSetting } = require('../crm/service');
+const { addEvent, byWhom, notify, getSetting, tell, tellCustomer } = require('../crm/service');
 const L = require('./ledger');
 const commissions = require('../commission/engine');
 
@@ -43,6 +43,16 @@ async function amountFor(currency, raw) {
 async function notifyApprovers(message) {
     const users = await User.find({ role: { $in: P.MANAGEMENT_ROLES }, status: 'active' }).select('_id').lean();
     for (const u of users) await notify(u._id, message);
+}
+
+// The customer hears that their payment arrived; everyone who follows them hears it too
+async function tellPayment(req, p, customer, { confirmed, also = [] }) {
+    const ar = confirmed ? 'دفعة جديدة' : 'دفعة مستنية التأكيد', en = confirmed ? 'New payment' : 'Payment waiting for confirmation';
+    await tell(req, customer, {
+        type: 'payment_recorded', titleAr: `${ar}: ${customer.nameAr}، ${p.amount} ${p.currency}`, titleEn: `${en}: ${customer.nameEn || customer.nameAr}, ${p.amount} ${p.currency}`,
+        bodyAr: `${p.receiptNo} · ${byWhom(req)}`, bodyEn: `${p.receiptNo} · ${byWhom(req)}`, link: `/customers/${customer._id}?tab=financial`
+    }, { also });
+    if (confirmed) await tellCustomer(customer, { type: 'payment_received', titleAr: `استلمنا دفعتك: ${p.amount} ${p.currency}`, titleEn: `We received your payment: ${p.amount} ${p.currency}`, bodyAr: `رقم الإيصال ${p.receiptNo}`, bodyEn: `Receipt ${p.receiptNo}`, link: '/my-payments', dedupeKey: `paid:${p._id}` });
 }
 
 async function requestApproval(req, { type, target, customer, summary, amount, currency, reason, quiet = false }) {
@@ -122,6 +132,7 @@ exports.createCharge = async (req, res) => {
     await addEvent(req, customer._id, 'charge', `${charge.chargeNo}: ${charge.description} — ${amount} ${currency}`, { section: 'financial' });
     await audit.record(req, { action: 'charge.created', resource: 'customer_financial', resourceId: charge._id, summary: `${charge.chargeNo} ${customer.customerNo} ${amount} ${currency}` });
 
+    await tell(req, customer, { type: 'charge_added', titleAr: `مستحق جديد على ${customer.nameAr}: ${amount} ${currency}`, titleEn: `New charge for ${customer.nameAr}: ${amount} ${currency}`, bodyAr: `${charge.description} · ${byWhom(req)}`, link: `/customers/${customer._id}?tab=financial` });
     if (discount > 0) {
         const a = await requestDiscount(req, charge, discount, str(req.body.discountReason) || 'Discount on enrollment', discountsNow(req));
         if (discountsNow(req)) await decideNow(req, a);
@@ -287,6 +298,7 @@ exports.createPayment = async (req, res) => {
 
     if (receipt) await receipts.recorded(receipt, payment._id, req.user.id);
     await addEvent(req, customer._id, 'payment', `${payment.receiptNo}: ${amount} ${currency} (${method})${confirmed ? '' : ' — pending confirmation'}`, { section: 'financial' });
+    await tellPayment(req, payment, customer, { confirmed, also: [collectedBy] });
     // Paid in full now: certificates that waited for the payment are issued
     if (confirmed) {
         await emailReceipt(payment);
@@ -449,6 +461,8 @@ exports.confirmPayment = async (req, res) => {
         await commissions.onPaymentConfirmed(p, { session, by: req.user.id });
     });
     await addEvent(req, p.customer, 'payment', `${p.receiptNo} confirmed`, { section: 'financial' });
+    const payer = await Customer.findById(p.customer).select('customerNo nameAr nameEn owner team user').lean();
+    if (payer) await tellPayment(req, p, payer, { confirmed: true, also: [p.recordedBy, p.collectedBy] });
     await emailReceipt(p);
     await require('../learning/autoCertificates').afterPayment(p.customer);
     await audit.record(req, { action: 'payment.confirmed', resource: 'payments', resourceId: p._id, summary: `${p.receiptNo} ${p.amount} ${p.currency}` });
@@ -608,6 +622,10 @@ async function applyDecision(req, a, approve, note) {
 
     if (a.customer) await addEvent(req, a.customer, 'finance_approval', `${a.type} ${a.status}: ${a.summary}${note ? ` — ${note}` : ''}`, { section: 'financial' });
     await audit.record(req, { action: `approval.${a.status}.${a.type}`, resource: 'payments', resourceId: a._id, summary: a.summary, reason: note || a.reason });
+    const about = a.customer ? await Customer.findById(a.customer).select('nameAr owner team user').lean() : {};
+    const WHAT = { discount: 'خصم', refund: 'استرداد', void_payment: 'إلغاء دفعة', void_expense: 'إلغاء مصروف' }[a.type] || '';
+    await tell(req, about, { type: 'finance_decision', titleAr: `${approve ? 'تم' : 'اترفض'} ${WHAT}: ${a.summary}`, titleEn: `${approve ? 'Approved' : 'Rejected'}: ${a.summary}`, bodyAr: [about.nameAr, byWhom(req), note || a.reason].filter(Boolean).join(' · '), link: await subjectOf(a) }, { skip: [a.requestedBy], bosses: approve });
+    if (approve && a.type === 'refund') await tellCustomer(about, { type: 'payment_refunded', titleAr: `أعدنا إليك مبلغ: ${a.amount} ${a.currency}`, titleEn: `We refunded you ${a.amount} ${a.currency}`, link: '/my-payments', dedupeKey: `refunded:${a._id}` });
     if (String(a.requestedBy) !== req.user.id) await notify(a.requestedBy, { type: 'finance_decision', titleAr: `${approve ? 'تمت الموافقة على' : 'تم رفض'}: ${a.summary}`, titleEn: `${approve ? 'Approved' : 'Rejected'}: ${a.summary}`, bodyAr: note, bodyEn: note, link: await subjectOf(a) });
 }
 
@@ -641,6 +659,7 @@ exports.createExpense = async (req, res) => {
         await L.post({ account: account._id, date, direction: 'out', amount, currency: account.currency, rate, source: { kind: 'expense', id: x._id, no: x.expenseNo }, description: `${category}: ${x.description}`.slice(0, 300), by: req.user.id, session });
         return x;
     });
+    await tell(req, {}, { type: 'expense', titleAr: `مصروف جديد: ${amount} ${account.currency}`, titleEn: `New expense: ${amount} ${account.currency}`, bodyAr: [category, e.payee, byWhom(req)].filter(Boolean).join(' · '), link: '/expenses' });
     await audit.record(req, { action: 'expense.recorded', resource: 'expenses', resourceId: e._id, summary: `${e.expenseNo} ${category} ${amount} ${account.currency}` });
     res.status(201).json({ item: e });
 };
