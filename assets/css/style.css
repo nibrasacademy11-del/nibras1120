@@ -686,7 +686,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); widt
 .footer-apps i { font-size: 1.45rem; color: #eac784; }
 .footer-apps span { display: grid; line-height: 1.35; }
 .footer-apps small { font-size: .75rem; opacity: .85; }
-.footer-apps .app-soon { min-height: 48px; padding: 5px 14px; border-radius: 10px; }
+.footer-apps .app-soon { display: flex; gap: 9px; min-height: 48px; padding: 5px 14px; border-radius: 10px; }
 /* The phone app: its card on the home page and its own page (29 Dec 2026) */
 .app-soon { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 18px; border: 1px dashed rgba(234, 199, 132, .5); border-radius: var(--radius-pill); color: #fff; }
 .app-soon i { font-size: 1.45rem; color: var(--gold-bright); }
