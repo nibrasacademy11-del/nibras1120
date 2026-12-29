@@ -3,44 +3,29 @@
 // password when they forgot theirs and cannot use the emailed link. The temporary password is
 // shown once; the customer must choose a new one as soon as they sign in with it.
 
-const crypto = require('crypto');
-const bcrypt = require('bcryptjs');
 const User = require('../../models/User');
 const Customer = require('../../models/Customer');
-const sessions = require('../../lib/sessions');
 const audit = require('../../lib/audit');
 const { HttpError, paging } = require('../../lib/http');
-const { isStaffRole } = require('../../lib/permissions');
+const { isStaffRole, isManagement } = require('../../lib/permissions');
 const { customerAccess } = require('../../lib/customerAccess');
-const fieldCrypto = require('../../lib/fieldCrypto');
+const { temporaryPassword, typedPassword, givenPassword, givePassword, keptPassword } = require('../../lib/accountPassword');
 const { addEvent, approvedSections } = require('./service');
 
 const CUSTOMER_ROLES = ['customer', 'student', 'user'];
 
-// Easy to read aloud on the phone: no 0/O, 1/l/I
-const ALPHABET = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-function temporaryPassword(length = 10) {
-    const bytes = crypto.randomBytes(length);
-    let out = '';
-    for (let i = 0; i < length; i += 1) out += ALPHABET[bytes[i] % ALPHABET.length];
-    return out;
-}
-
-// The temporary password stays readable until the customer chooses their own (1 Dec 2026)
+// The temporary password stays readable until the customer chooses their own (1 Dec 2026). One the
+// management chose is not temporary, and only they read it (modules/core/passwordController.js).
 function shown(u) {
     const { tempPasswordEnc, ...rest } = u;
-    let tempPassword = '';
-    if (u.mustChangePassword && tempPasswordEnc) {
-        try { tempPassword = fieldCrypto.decrypt(tempPasswordEnc) || ''; } catch (e) { tempPassword = ''; }
-    }
-    return { ...rest, tempPassword };
+    return { ...rest, tempPassword: u.mustChangePassword ? keptPassword(u) : '' };
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 exports.list = async (req, res) => {
     const { limit, page, skip } = paging(req.query, { defaultLimit: 50, maxLimit: 100 });
-    const filter = { role: { $in: CUSTOMER_ROLES } };
+    const filter = { role: { $in: CUSTOMER_ROLES }, deletedAt: null };
     const q = String(req.query.q || '').trim().slice(0, 80);
     if (q) {
         const re = require('../../lib/looseMatch').looseRx(q);
@@ -79,15 +64,7 @@ exports.resetPassword = async (req, res) => {
     if (user.status === 'disabled') throw new HttpError(409, 'الحساب موقوف. / The account is disabled.', 'DISABLED');
 
     const password = temporaryPassword();
-    user.password = await bcrypt.hash(password, 10);
-    user.mustChangePassword = true;
-    user.tempPasswordEnc = fieldCrypto.encrypt(password);
-    user.resetPasswordToken = undefined;
-    user.resetPasswordExpire = undefined;
-    // Sign out every device that was signed in with the old password
-    user.tokenVersion = (user.tokenVersion || 0) + 1;
-    await user.save();
-    await sessions.revokeAllSessions(user._id, { reason: 'password_reset_by_staff' });
+    await givePassword(user, password, { mustChange: true, by: req.user.id, reason: 'password_reset_by_staff' });
     await audit.record(req, { action: 'customer_account.password_reset', resource: 'customer_accounts', resourceId: user._id, summary: `Temporary password for ${user.email}` });
     res.json({ password, email: user.email });
 };
@@ -96,7 +73,7 @@ exports.resetPassword = async (req, res) => {
 // opens the file sees it (1 Dec 2026), with the temporary password while the customer has not
 // chosen their own, so the employee can read it to them.
 async function fileFor(req, id) {
-    const c = await Customer.findById(id).select('user owner team nameAr nameEn customerNo contact.email contact.phone status');
+    const c = await Customer.findById(id).select('user owner team nameAr nameEn customerNo contact.email contact.phone status erasedAt');
     if (!c) throw new HttpError(404, 'Not found.');
     let access = customerAccess({ actor: req.user, grants: req.user.grants, customer: c });
     if (!access.inFile) {
@@ -116,6 +93,8 @@ exports.ofCustomer = async (req, res) => {
     res.json({
         account: u && !isStaffRole(u.role) ? shown(u) : null,
         canReset: grants['customer_accounts.manage'] === 'all' || access.canEdit,
+        // choosing the password and reading it again: the owner and the general manager
+        canSetPassword: isManagement(req.user.role),
         canCreate: false
     });
 };
@@ -131,18 +110,14 @@ exports.createForCustomer = async (req, res) => {
     const email = String(req.body.email || (c.contact && c.contact.email) || '').trim().toLowerCase();
     if (!EMAIL_PATTERN.test(email) || email.length > 200) throw new HttpError(400, 'اكتب إيميل صحيح للعميل. / Enter a valid email for the customer.', 'INVALID_EMAIL');
     if (await User.exists({ email })) throw new HttpError(409, 'الإيميل ده عليه حساب تاني. لو هو نفس العميل، اطلب من مسؤول شؤون المتدربين يربطه. / This email already has an account.', 'EMAIL_TAKEN');
-    let password = typeof req.body.password === 'string' ? req.body.password.trim() : '';
-    if (password && (password.length < 8 || password.length > 64)) throw new HttpError(400, 'كلمة المرور من 8 لـ 64 حرف. / The password must be 8 to 64 characters.', 'WEAK_PASSWORD');
-    if (!password) password = temporaryPassword();
+    const password = typedPassword(req.body.password) || temporaryPassword();
 
     const user = await User.create({
         name: String(c.nameAr || email).slice(0, 120),
         email,
         phone: String((c.contact && c.contact.phone) || '').slice(0, 30),
-        password: await bcrypt.hash(password, 10),
         role: 'customer',
-        mustChangePassword: true,
-        tempPasswordEnc: fieldCrypto.encrypt(password)
+        ...(await givenPassword(password, { mustChange: true, by: req.user.id }))
     });
     // the link is set only if nobody linked the file meanwhile
     const linked = await Customer.updateOne({ _id: c._id, user: null }, { $set: { user: user._id, ...(c.contact && c.contact.email ? {} : { 'contact.email': email }) } });
@@ -155,4 +130,3 @@ exports.createForCustomer = async (req, res) => {
     res.status(201).json({ password, email, name: user.name });
 };
 
-exports._temporaryPassword = temporaryPassword;

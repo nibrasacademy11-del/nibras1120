@@ -5,9 +5,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, pickMessage } from '../api.js';
-import { useAuth } from '../auth.jsx';
+import { useAuth, useManagement } from '../auth.jsx';
 import { useI18n } from '../i18n.jsx';
 import { ErrorBox, Loading, Modal, Pager, Pill, useAction, useLoad, useTyped } from '../components/ui.jsx';
+import PasswordDialog from '../components/AccountPassword.jsx';
 
 const ROLES = ['super_admin', 'assistant', 'team_manager', 'team_leader', 'customer_service', 'employee', 'customer'];
 
@@ -120,6 +121,8 @@ export default function SignInAccounts() {
   useTyped(q, (v) => { setPage(1); setSearch(v); });
   const team = kind === 'staff';
   const [edit, setEdit] = useState(null);
+  const [password, setPassword] = useState(null);
+  const manages = useManagement();
   const [done, setDone] = useState(null);
 
   return (
@@ -153,7 +156,14 @@ export default function SignInAccounts() {
                         <td><Pill tone={u.role === 'super_admin' ? 'gold' : team ? 'info' : 'muted'}>{en('role', u.role)}</Pill>{u.status === 'disabled' && <> <Pill tone="muted">{t('inactive')}</Pill></>}</td>
                         <td>{fmtDay(u.createdAt)}</td>
                         <td>{u.lastLoginAt ? fmtDay(u.lastLoginAt) : '—'}</td>
-                        <td>{String(u._id) === String(me.user.id) ? <small className="muted">{t('sa_you')}</small> : (u.role === 'super_admin' && me.user.role !== 'super_admin') ? null : <button type="button" className={`btn btn--small ${team ? 'btn--ghost' : 'btn--primary'}`} onClick={() => { setDone(null); setEdit(u); }}>{t(team ? 'sa_change' : 'sa_makeStaff')}</button>}</td>
+                        <td>
+                          {String(u._id) === String(me.user.id) ? <small className="muted">{t('sa_you')}</small> : (u.role === 'super_admin' && me.user.role !== 'super_admin') ? null : (
+                            <div className="row">
+                              <button type="button" className={`btn btn--small ${team ? 'btn--ghost' : 'btn--primary'}`} onClick={() => { setDone(null); setEdit(u); }}>{t(team ? 'sa_change' : 'sa_makeStaff')}</button>
+                              {manages && u.status !== 'disabled' && <button type="button" className="btn btn--small btn--ghost" onClick={() => setPassword(u)}>{t('pw_title')}</button>}
+                            </div>
+                          )}
+                        </td>
                       </tr>
                     ))}</tbody>
                   </table>
@@ -164,6 +174,7 @@ export default function SignInAccounts() {
           )}
         </Loading>
       </section>
+      {password && <PasswordDialog user={password} onClose={() => setPassword(null)} />}
       {edit && <RoleDialog user={edit} onClose={() => setEdit(null)} onSaved={(role) => { setDone({ name: edit.name, role }); setEdit(null); state.reload(); }} />}
     </>
   );

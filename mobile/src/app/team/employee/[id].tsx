@@ -8,6 +8,7 @@ import { useQuery } from '@/lib/query';
 import { go, idOf, roleName, sums, useRun, useTeam, type Person } from '@/lib/team';
 import { PEOPLE, useTeams } from '@/screens/team/hire';
 import { Ini, Reach } from '@/screens/team/parts';
+import { PasswordSheet } from '@/screens/team/account-sheets';
 import { RoleSheet } from '@/screens/team/role-sheet';
 import { PersonSheet, WhySheet } from '@/screens/team/sheets';
 import type { Employee } from '../(tabs)/people';
@@ -15,10 +16,10 @@ import type { Employee } from '../(tabs)/people';
 type File = { item: Employee; open: { customers: number; tasks: number; enrollments: number; complaints: number; any: boolean }; owed: { commissions: any[]; advances: any[] } };
 export default function EmployeePage() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { me, owner, can } = useTeam();
+  const { me, owner, big, can } = useTeam();
   const q = useQuery<File>(`/api/v2/employees/${id}`, { fresh: 20 });
   const { busy, run } = useRun();
-  const [open, setOpen] = useState<'' | 'role' | 'edit' | 'move' | 'leave' | 'why'>('');
+  const [open, setOpen] = useState<'' | 'role' | 'pass' | 'edit' | 'move' | 'leave' | 'why'>('');
   const [to, setTo] = useState<Person | null>(null);
   const x = q.data?.item, uid = x?.user?._id || '';
   const self = uid === me?.user.id;
@@ -35,6 +36,7 @@ export default function EmployeePage() {
           <Rw g={14} style={{ paddingTop: 4, paddingBottom: 12 }}><Ini n={x?.nameAr} k={x?.status === 'active' ? 'ok' : ''} s={64} /><F1><T v="h2" size={20}>{x?.nameAr}</T><T c="ink2" lh={24}>{[x?.jobTitle, ltr(x?.employeeNo)].filter(Boolean).join(' · ')}</T></F1><Reach phone={x?.phone} bg={false} /></Rw>
           {x?.status !== 'active' ? <Note icon="log-out">ساب الشغل{x?.leftAt ? ` يوم ${date(x?.leftAt)}` : ''}. حسابه مقفول وبياناته محفوظة.</Note> : null}
           <Row icon="shield-check" t="المنصب والصلاحيات" s={roleName(x?.user?.role)} onPress={may ? () => setOpen('role') : undefined} arrow={may} end={top ? <Tag t="للرئيس بس" icon="lock" /> : null} />
+          {may && big && uid ? <Row icon="lock-keyhole" t="كلمة المرور" s="تشوفها أو تغيّرها" onPress={() => setOpen('pass')} /> : null}
           <Row icon="users-round" t="الفريق والبيانات" s={x?.team?.nameAr || 'من غير فريق'} onPress={may || self ? () => setOpen('edit') : undefined} arrow={may || self} />
           <Row icon="mail" t={ltr(x?.user?.email || '')} s={`معانا من ${date(x?.hireDate || '')}`} arrow={false} />
           <Row icon="target" t="الهدف الشهري" onPress={() => go('/team/goals')} />
@@ -47,6 +49,7 @@ export default function EmployeePage() {
             </View>
           ) : null}
           <RoleSheet open={open === 'role'} onClose={() => setOpen('')} who={x?.user ? { id: uid, name: x?.nameAr, role: x?.user.role } : null} />
+          <PasswordSheet who={open === 'pass' ? { id: uid, name: x?.nameAr || '' } : null} onClose={() => setOpen('')} />
           <PersonSheet open={open === 'move'} onClose={() => setOpen('')} t="انقل شغله لمين؟" s={holds} skip={uid} busy={busy} onPick={move} />
           <PersonSheet open={open === 'leave'} onClose={() => setOpen('')} t="مين يستلم شغله؟" s={holds} skip={uid} onPick={(p) => { setTo(p); setOpen('why'); }} />
           <WhySheet open={open === 'why'} onClose={() => { setOpen(''); setTo(null); }} t={`إنهاء خدمة ${x?.nameAr}`} s={to ? `حسابه هيتقفل فوراً، وشغله هيروح لـ${to.name}.` : 'حسابه هيتقفل فوراً، وبياناته تفضل محفوظة.'} yes="إنهاء الخدمة" quick={['استقالة', 'انتهاء العقد']} busy={busy === 'leave'} onYes={async (reason) => { const r = await run('leave', `/api/v2/employees/${id}/offboard`, { body: { reason, transferTo: to?.id }, ok: 'اتقفل حساب الموظف', touch }); if (r) { setOpen(''); router.back(); } return r; }} />

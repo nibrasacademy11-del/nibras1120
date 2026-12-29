@@ -3,17 +3,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, pickMessage } from '../api.js';
+import { useManagement } from '../auth.jsx';
 import { useI18n } from '../i18n.jsx';
 import { Field, Loading, Modal, Pager, Pill, useLoad, useTyped } from '../components/ui.jsx';
-
-function CopyButton({ value, small }) {
-  const { t } = useI18n();
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(value); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { setCopied(false); }
-  };
-  return <button type="button" className={`btn ${small ? 'btn--ghost btn--small' : 'btn--primary'}`} onClick={copy}>{copied ? t('ca_copied') : t('ca_copy')}</button>;
-}
+import PasswordDialog, { CopyButton } from '../components/AccountPassword.jsx';
+import DeleteCustomer from '../components/DeleteCustomer.jsx';
 
 // The temporary password, ready to read or copy to the customer, until they choose their own
 export function TempPassword({ value }) {
@@ -34,6 +28,7 @@ export function AccountCard({ customerId }) {
   const state = useLoad(`/api/v2/customers/${customerId}/account`);
   const [ask, setAsk] = useState(false);
   const [create, setCreate] = useState(null);
+  const [password, setPassword] = useState(null);
   const [done, setDone] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -80,8 +75,13 @@ export function AccountCard({ customerId }) {
                 {u.tempPassword && <div className="info"><small>{t('ca_tempNow')}</small><div><TempPassword value={u.tempPassword} /></div></div>}
               </div>
               {u.tempPassword && <p className="muted"><small>{t('ca_tempNowHint')}</small></p>}
-              {!u.tempPassword && !u.mustChangePassword && <p className="muted"><small>{t('ca_ownPassword')}</small></p>}
-              {u.status !== 'disabled' && d.canReset && <div className="row" style={{ marginTop: 12 }}><button type="button" className="btn btn--ghost btn--small" onClick={() => { setError(''); setAsk(true); }}>{t('ca_reset')}</button></div>}
+              {!u.tempPassword && !u.mustChangePassword && !d.canSetPassword && <p className="muted"><small>{t('ca_ownPassword')}</small></p>}
+              {u.status !== 'disabled' && (d.canReset || d.canSetPassword) && (
+                <div className="row" style={{ marginTop: 12 }}>
+                  {d.canSetPassword && <button type="button" className="btn btn--primary btn--small" onClick={() => setPassword(u)}>{t('pw_title')}</button>}
+                  {d.canReset && <button type="button" className="btn btn--ghost btn--small" onClick={() => { setError(''); setAsk(true); }}>{t('ca_reset')}</button>}
+                </div>
+              )}
               {ask && (
                 <Modal title={t('ca_reset')} onClose={() => setAsk(false)}>
                   <p>{t('ca_confirm').replace('{name}', u.name).replace('{email}', u.email)}</p>
@@ -96,6 +96,7 @@ export function AccountCard({ customerId }) {
           );
         }}
       </Loading>
+      {password && <PasswordDialog user={password} onClose={() => setPassword(null)} onSaved={state.reload} />}
       {create && (
         <Modal title={t('ca_create')} onClose={() => setCreate(null)}>
           <p className="muted">{t('ca_createHint')}</p>
@@ -125,6 +126,9 @@ export function AccountCard({ customerId }) {
 
 export default function CustomerAccounts() {
   const { t, fmtDay, lang } = useI18n();
+  const manages = useManagement();
+  const [password, setPassword] = useState(null);
+  const [removing, setRemoving] = useState(null);
   const [q, setQ] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -134,7 +138,6 @@ export default function CustomerAccounts() {
   const [done, setDone] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [copied, setCopied] = useState(false);
 
   const reset = async () => {
     setBusy(true);
@@ -143,16 +146,12 @@ export default function CustomerAccounts() {
       const r = await api(`/api/v2/customer-accounts/${ask._id}/reset-password`, { method: 'POST' });
       setDone({ ...r, name: ask.name });
       setAsk(null);
-      setCopied(false);
       state.reload();
     } catch (e) {
       setError(pickMessage(e.message, lang));
     } finally {
       setBusy(false);
     }
-  };
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(done.password); setCopied(true); } catch { setCopied(false); }
   };
 
   return (
@@ -192,7 +191,11 @@ export default function CustomerAccounts() {
                         </td>
                         <td>{u.tempPassword ? <TempPassword value={u.tempPassword} /> : '—'}</td>
                         <td>
-                          {u.status !== 'disabled' && <button type="button" className="btn btn--small btn--ghost" onClick={() => { setError(''); setAsk(u); }}>{t('ca_reset')}</button>}
+                          <div className="row">
+                            {u.status !== 'disabled' && manages && <button type="button" className="btn btn--small btn--ghost" onClick={() => setPassword(u)}>{t('pw_title')}</button>}
+                            {u.status !== 'disabled' && <button type="button" className="btn btn--small btn--ghost" onClick={() => { setError(''); setAsk(u); }}>{t('ca_reset')}</button>}
+                            {manages && <button type="button" className="btn btn--small btn--ghost btn--danger-text" onClick={() => setRemoving(u)}>{t('dc_short')}</button>}
+                          </div>
                         </td>
                       </tr>
                     ))}</tbody>
@@ -205,6 +208,8 @@ export default function CustomerAccounts() {
         </Loading>
       </section>
 
+      {password && <PasswordDialog user={password} onClose={() => setPassword(null)} onSaved={state.reload} />}
+      {removing && <DeleteCustomer customer={removing.customer ? { id: removing.customer._id } : null} account={{ id: removing._id, email: removing.email, name: removing.name }} onClose={() => setRemoving(null)} onDone={() => { setRemoving(null); state.reload(); }} />}
       {ask && (
         <Modal title={t('ca_reset')} onClose={() => setAsk(null)}>
           <p>{t('ca_confirm').replace('{name}', ask.name).replace('{email}', ask.email)}</p>
@@ -223,7 +228,7 @@ export default function CustomerAccounts() {
           <p className="muted"><small dir="ltr">{done.email}</small></p>
           <div className="alert alert--warn">{t('ca_doneNote')}</div>
           <div className="row">
-            <button type="button" className="btn btn--primary" onClick={copy}>{copied ? t('ca_copied') : t('ca_copy')}</button>
+            <CopyButton value={done.password} />
             <button type="button" className="btn btn--ghost" onClick={() => setDone(null)}>{t('close')}</button>
           </div>
         </Modal>

@@ -15,7 +15,7 @@ const userSchema = new mongoose.Schema({
     deletedAt: { type: Date, default: null },
     // The customer asked to delete their account (28 Dec 2026): it is erased on dueAt, 30 days later,
     // unless they cancel (modules/core/accountDeletion.js)
-    deletion: { requestedAt: { type: Date, default: null }, dueAt: { type: Date, default: null } },
+    deletion: { requestedAt: { type: Date, default: null }, dueAt: { type: Date, default: null }, by: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null } },   // by: the management, not the customer
     // The academy's primary owner (info@nibras-ac.com). Set only by tools/promote-super-admin.js
     // --primary on the server, never from the portal; nobody can demote, disable or delete it there.
     // The role decides permissions; this flag only adds protection (the email alone proves nothing).
@@ -43,10 +43,13 @@ const userSchema = new mongoose.Schema({
     },
     // Set for accounts created with a temporary password; the portal asks for a new one first
     mustChangePassword: { type: Boolean, default: false },
-    // The temporary password staff gave a customer (1 Dec 2026), encrypted so the staff and customer
-    // service can read it to the customer until they choose their own. Cleared when the password changes;
-    // the customer's own password is never readable by anyone.
+    // The password somebody gave this account (1 Dec 2026), encrypted so it can be read to the person
+    // until they choose their own. A temporary one (mustChangePassword) is shown to the staff of the
+    // customer's file; one the management chose, to the owner and the general manager only (29 Dec 2026).
+    // Cleared when the person changes it; a password they chose themselves is never readable by anyone.
     tempPasswordEnc: { type: String, default: '' },
+    tempPasswordAt: { type: Date, default: null },
+    tempPasswordBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     // A staff member's personal sign-up link (/r/<code>): customers who sign up through it are theirs
     refCode: { type: String, default: undefined, index: { unique: true, sparse: true } },
     // A staff member's own WhatsApp number (digits with the country code, 9 Dec 2026). Visitors who came

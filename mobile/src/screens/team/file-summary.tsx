@@ -8,6 +8,7 @@ import { copy } from '@/lib/share';
 import { SOURCES, sums, total, useRun, useTeam, when, type Customer, type Sum } from '@/lib/team';
 import { timelineSource } from '@/lib/timeline';
 import { H, Line, Two } from './parts';
+import { PasswordSheet } from './account-sheets';
 import { WhySheet } from './sheets';
 
 type Summary = { lastContactAt: string | null; nextFollowUpAt: string | null; programs: { _id: string; titleAr: string; progress: { done: number; target: number } }[]; attendance: { group: string; held: number; attended: number; rate: number }[]; money: { paid: Sum[]; owed: Sum[]; overdue: Sum[]; maxDaysLate: number }; certificates: { issued: number }; tasks: number; complaints: number };
@@ -61,6 +62,8 @@ type Acc = { account: { _id: string; name: string; email: string; status: string
 function Account({ x, open, setOpen }: { x: Customer; open: boolean; setOpen: (o: boolean) => void }) {
   const q = useQuery<Acc>(`/api/v2/customers/${x.id}/account`, { fresh: 60 });
   const { busy, run } = useRun();
+  const { big } = useTeam();
+  const [word, setWord] = useState(false);
   const a = q.data?.account;
   const [email, setEmail] = useState<string | null>(null);
   const [pass, setPass] = useState('');
@@ -74,7 +77,7 @@ function Account({ x, open, setOpen }: { x: Customer; open: boolean; setOpen: (o
     <>
       <Row icon="smartphone" t="حساب العميل على الموقع والتطبيق" s={a ? (a.lastLoginAt ? `آخر دخول ${ago(a.lastLoginAt, 'ar', true)}` : 'الحساب جاهز، ولسه ما دخلش') : 'لسه ما اتعملش'} onPress={a || q.data.canCreate ? () => setOpen(true) : undefined} arrow={!!a || q.data.canCreate} />
       <Sheet open={open} onClose={() => { setOpen(false); setMade(''); }} t="حساب العميل" s="يدخل بنفس الحساب على الموقع والتطبيق."
-        foot={a ? (q.data.canReset ? <Btn k="s" t="كلمة مرور جديدة" onPress={reset} loading={busy === 'acc'} style={{ flex: 1 }} /> : undefined) : <Btn t="اعمل الحساب" onPress={create} loading={busy === 'acc'} disabled={!/^\S+@\S+\.\S+$/.test(mail.trim())} style={{ flex: 1 }} />}>
+        foot={a ? (big ? <Btn k="s" t="كلمة المرور" onPress={() => { setOpen(false); setTimeout(() => setWord(true), 260); }} style={{ flex: 1 }} /> : q.data.canReset ? <Btn k="s" t="كلمة مرور جديدة" onPress={reset} loading={busy === 'acc'} style={{ flex: 1 }} /> : undefined) : <Btn t="اعمل الحساب" onPress={create} loading={busy === 'acc'} disabled={!/^\S+@\S+\.\S+$/.test(mail.trim())} style={{ flex: 1 }} />}>
         {a ? (
           <>
             <Row icon="mail" t={ltr(a.email)} s="الإيميل" arrow={false} end={<Ib n="copy" s={20} label="نسخ" onPress={() => copy(a.email, 'اتنسخ الإيميل')} />} />
@@ -82,6 +85,7 @@ function Account({ x, open, setOpen }: { x: Customer; open: boolean; setOpen: (o
           </>
         ) : <Fields><Field label="الإيميل" need ltr type="email" value={mail} onChange={setEmail} /><Field label="كلمة المرور" hint="سيبها فاضية ونعملها إحنا" ltr value={pass} onChange={setPass} /></Fields>}
       </Sheet>
+      <PasswordSheet who={word && a ? { id: a._id, name: a.name || x.name } : null} onClose={() => setWord(false)} />
     </>
   );
 }

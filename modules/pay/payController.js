@@ -8,6 +8,10 @@ const F = require('../../models/finance');
 const P = require('../../lib/permissions');
 const audit = require('../../lib/audit');
 const fawaterak = require('../../lib/fawaterak');
+const data = require('../../lib/customerData');
+const mail = require('../../lib/mail');
+const customerEmails = require('../../lib/customerEmails');
+const { customerAccess } = require('../../lib/customerAccess');
 const { HttpError, paging } = require('../../lib/http');
 const { addEvent } = require('../crm/service');
 const online = require('./onlinePayments');
@@ -55,13 +59,18 @@ exports.status = async (req, res) => {
     }
     const A = require('../../lib/academy');
     const payments = op.status === 'paid' ? await F.Payment.find({ _id: { $in: op.payments } }).select('receiptNo').lean() : [];
+    // A link sent to a customer says whose it is. Whoever it is forwarded to does not get their contacts
+    const p = op.createdBy ? op.payer : null;
+    const phone = p ? data.toAscii(p.phone).replace(/\D/g, '') : '';
     res.json({
         // paid and still being written down, or being checked: the customer has paid either way
         status: op.status === 'review' ? 'recording' : op.status, unsure,
         purpose: op.purpose, amount: op.amount, currency: op.currency, items: op.items.map((i) => ({ title: i.title, amount: i.amount })),
         paidAt: op.status === 'paid' ? op.paidAt : null,
         receipts: payments.map((p) => ({ no: p.receiptNo, link: `/pages/ar/receipt.html?no=${encodeURIComponent(p.receiptNo)}&k=${A.receiptKey(p.receiptNo)}` })),
-        emailed: !!(op.payer && op.payer.email), url: op.status === 'open' ? op.url : '', test: op.mode === 'test'
+        emailed: !!(op.payer && op.payer.email), url: op.status === 'open' ? op.url : '', test: op.mode === 'test',
+        dueAt: op.dueAt, applePay: online.options().applePay,
+        payer: p ? { name: p.name, phone: phone ? `•••• ${phone.slice(-4)}` : '', email: (p.email || '').replace(/^(.).*(@.+)$/, '$1•••$2') } : null
     });
 };
 
@@ -92,13 +101,14 @@ exports.mine = async (req, res) => {
 
 const isFinanceStaff = (req) => P.scopeFor(req.user.grants, 'payments.update') === 'all';
 
-function view(op) {
+// contact: whoever asks may see the customer's phone and email
+function view(op, contact = true) {
     const c = op.customer && op.customer.customerNo ? op.customer : null;
     return {
         id: op._id, ref: op.ref, purpose: op.purpose, status: op.status, attention: op.resolvedAt ? '' : op.attention, wasAttention: op.attention, note: op.note,
         amount: op.amount, currency: op.currency, items: op.items.map((i) => i.title), test: op.mode === 'test', at: op.createdAt, dueAt: op.dueAt,
-        url: op.status === 'open' ? op.url : '', invoiceId: op.invoiceId, paidAt: op.paidAt, paidWith: op.paidWith, fee: op.fee, feeCurrency: op.feeCurrency || '', taken: op.taken && op.taken.amount && op.taken.currency !== op.currency ? op.taken : null,
-        payer: op.payer ? { name: op.payer.name, phone: op.payer.phone } : null,
+        link: op.status === 'open' ? online.linkOf(op) : '', emailed: op.emailed && op.emailed.at ? { to: contact ? op.emailed.to : '', at: op.emailed.at, times: op.emailed.times } : null, invoiceId: op.invoiceId, paidAt: op.paidAt, paidWith: op.paidWith, fee: op.fee, feeCurrency: op.feeCurrency || '', taken: op.taken && op.taken.amount && op.taken.currency !== op.currency ? op.taken : null,
+        payer: op.payer ? { name: op.payer.name, phone: contact ? op.payer.phone : '', email: contact ? op.payer.email : '' } : null,
         customer: c ? { id: c._id, customerNo: c.customerNo, name: c.nameAr } : null,
         by: op.createdBy && op.createdBy.name ? op.createdBy.name : null,
         payments: (op.payments || []).filter((p) => p && p.receiptNo).map((p) => ({ id: p._id, receiptNo: p.receiptNo })),
@@ -109,20 +119,64 @@ const POP = [{ path: 'customer', select: 'customerNo nameAr' }, { path: 'created
 
 const customerFor = (req, id, o) => require('../finance/moneyController')._shared.customerFor(req, id, o);
 
-// GET /customers/:id/payment-links: what is open or just happened for one customer
-exports.links = async (req, res) => {
-    const customer = await customerFor(req, req.params.id);
-    const items = await OnlinePayment.find({ customer: customer._id, $or: [{ status: { $in: ['open', 'recording', 'review'] } }, { createdAt: { $gte: new Date(Date.now() - 30 * 864e5) } }] })
-        .sort({ createdAt: -1 }).limit(20).populate(POP).lean();
-    res.json({ ...online.options(), items: items.map(view) });
+const seesContact = (req, customer) => customerAccess({ actor: req.user, grants: req.user.grants, customer }).sections.contact;
+
+// Can this person make a link for this customer? Team leaders and above, for the customers they work with
+const mayMake = (req, customer) => {
+    const access = customerAccess({ actor: req.user, grants: req.user.grants, customer });
+    return P.leads(req.user.role) && !customer.erasedAt && access.sections.contact && (access.canEditSection.financial || isFinanceStaff(req));
 };
 
-// POST /payment-links { customer, charge, amount } or { customer, program, amount, currency }
+// GET /customers/:id/payment-links: what is open or just happened for one customer, and what a new link
+// starts from: their name, phone and email, and what they still owe
+exports.links = async (req, res) => {
+    const customer = await Customer.findById((await customerFor(req, req.params.id))._id).select('customerNo nameAr contact country owner team status user erasedAt');
+    const canMake = mayMake(req, customer);
+    const items = await OnlinePayment.find({ customer: customer._id, $or: [{ status: { $in: ['open', 'recording', 'review'] } }, { createdAt: { $gte: new Date(Date.now() - 30 * 864e5) } }] })
+        .sort({ createdAt: -1 }).limit(20).populate(POP).lean();
+    const owed = [];
+    if (canMake) {
+        for (const ch of await F.Charge.find({ customer: customer._id, status: 'active' }).sort({ createdAt: 1 })) {
+            const o = await online.owedOn(ch);
+            if (o.all > 0) owed.push({ id: ch._id, description: ch.description, currency: ch.currency, all: o.all, next: o.next });
+        }
+    }
+    const contact = seesContact(req, customer);
+    res.json({ ...online.options(), canMake, items: items.map((x) => view(x, contact)), ...(canMake ? { owed, payer: await online.payerOf(customer) } : {}) });
+};
+
+// The name, phone and email written on the link: the customer's own, corrected by whoever makes it
+async function payerFrom(body, customer) {
+    const own = await online.payerOf(customer);
+    const b = body && typeof body === 'object' ? body : {};
+    const name = b.name === undefined ? own.name : str(b.name, 120).replace(/\s+/g, ' ');
+    const phone = b.phone === undefined ? own.phone : data.toAscii(str(b.phone, 40));
+    if (name.length < 2) throw new HttpError(400, 'اكتب اسم العميل. / Write the customer’s name.', 'PAYER_NAME');
+    if (phone && !/^\d{8,15}$/.test(phone.replace(/[\s()+-]/g, ''))) throw new HttpError(400, 'رقم الموبايل مش صحيح. اكتبه بكود الدولة. / The mobile number is not valid. Write it with the country code.', 'PAYER_PHONE');
+    const typed = b.email === undefined ? own.email : str(b.email, 160);
+    const email = data.normalizeEmail(typed);
+    if (typed && !email) throw new HttpError(400, 'الإيميل مش صحيح. / The email is not valid.', 'PAYER_EMAIL');
+    return { name, phone, email, country: own.country };
+}
+
+// The academy's own email with the link. Answers whether it went out
+async function emailLink(op) {
+    const r = await customerEmails.paymentLink(op.payer.email, { name: op.payer.name, items: op.items.map((i) => i.title), amount: op.amount, currency: op.currency, link: online.linkOf(op), dueAt: op.dueAt });
+    if (!mail.delivered(r)) return false;
+    await OnlinePayment.updateOne({ _id: op._id }, { $set: { 'emailed.to': op.payer.email, 'emailed.at': new Date() }, $inc: { 'emailed.times': 1 } });
+    return true;
+}
+
+// POST /payment-links { customer, charge, amount } or { customer, program, amount, currency }, with
+// { payer: { name, phone, email }, email: true to send it }
 exports.createLink = async (req, res) => {
     if (!online.options().on) throw new HttpError(503, 'الدفع الإلكتروني لسه مش متفعّل. / Online payment is not active yet.', 'ONLINE_OFF');
     const allowed = await customerFor(req, oid(req.body.customer), { edit: true });
-    const customer = await Customer.findById(allowed._id).select('customerNo nameAr contact country owner status user');
-    const by = { createdBy: req.user.id, collector: isFinanceStaff(req) ? null : req.user.id, lang: langOf(req.body.lang), amount: req.body.amount };
+    const customer = await Customer.findById(allowed._id).select('customerNo nameAr contact country owner team status user erasedAt');
+    if (!mayMake(req, customer)) throw new HttpError(403, 'ليس لديك صلاحية لهذا الإجراء. / You do not have permission for this action.', 'FORBIDDEN');
+    const payer = await payerFrom(req.body.payer, customer);
+    if (req.body.email === true && !payer.email) throw new HttpError(400, 'اكتب إيميل العميل عشان اللينك يتبعت عليه. / Write the customer’s email to send the link.', 'PAYER_EMAIL');
+    const by = { payer, createdBy: req.user.id, collector: isFinanceStaff(req) ? null : req.user.id, lang: langOf(req.body.lang), amount: req.body.amount };
     let op;
     if (req.body.charge) {
         const charge = await F.Charge.findOne({ _id: oid(req.body.charge), customer: customer._id, status: 'active' });
@@ -138,9 +192,26 @@ exports.createLink = async (req, res) => {
         }
         op = await online.startProgram(program, customer, { ...by, currency: String(req.body.currency || 'SAR').toUpperCase() });
     }
-    await addEvent(req, customer._id, 'payment', `Online payment link: ${op.amount} ${op.currency}`, { section: 'financial' });
-    await audit.record(req, { action: 'payment_link.created', resource: 'payments', resourceId: op._id, summary: `${op.ref} ${customer.customerNo} ${op.amount} ${op.currency}` });
-    res.status(201).json({ item: view(await OnlinePayment.findById(op._id).populate(POP).lean()) });
+    // null: it was not asked for. false: asked for, and the email did not go out
+    const emailed = req.body.email === true ? await emailLink(op) : null;
+    await addEvent(req, customer._id, 'payment', `Online payment link: ${op.amount} ${op.currency}${emailed ? `, emailed to ${payer.email}` : ''}`, { section: 'financial' });
+    await audit.record(req, { action: 'payment_link.created', resource: 'payments', resourceId: op._id, summary: `${op.ref} ${customer.customerNo} ${op.amount} ${op.currency}${emailed ? ` · ${payer.email}` : ''}` });
+    res.status(201).json({ item: view(await OnlinePayment.findById(op._id).populate(POP).lean()), emailed });
+};
+
+// POST /online-payments/:id/email { email }: the email with the link again, or to another address
+exports.emailAgain = async (req, res) => {
+    const op = await loadFor(req, { edit: true });
+    const now = await online.settle(op._id).catch(() => op);
+    if (online.TAKEN.includes(now.status)) throw new HttpError(409, 'العميل دفع اللينك ده بالفعل. / The customer has already paid this link.', 'ALREADY_PAID');
+    if (now.status !== 'open' || now.dueAt < new Date()) throw new HttpError(409, 'اللينك ده انتهى. اعمل لينك جديد. / This link has ended. Make a new one.', 'LINK_ENDED');
+    const email = data.normalizeEmail(req.body.email === undefined ? now.payer.email : str(req.body.email, 160));
+    if (!email) throw new HttpError(400, 'الإيميل مش صحيح. / The email is not valid.', 'PAYER_EMAIL');
+    if (email !== now.payer.email) { now.payer.email = email; await OnlinePayment.updateOne({ _id: now._id }, { $set: { 'payer.email': email } }); }
+    if (!await emailLink(now)) throw new HttpError(502, 'الإيميل ما اتبعتش. جرّب تاني، أو انسخ اللينك وابعته. / The email was not sent. Try again, or copy the link.', 'EMAIL_FAILED');
+    if (op.customer) await addEvent(req, op.customer, 'payment', `Online payment link emailed to ${email}: ${op.amount} ${op.currency}`, { section: 'financial' });
+    await audit.record(req, { action: 'payment_link.emailed', resource: 'payments', resourceId: op._id, summary: `${op.ref} ${op.amount} ${op.currency} · ${email}` });
+    res.json({ item: view(await OnlinePayment.findById(op._id).populate(POP).lean()) });
 };
 
 async function loadFor(req, { edit = false } = {}) {
@@ -175,16 +246,22 @@ exports.cancel = async (req, res) => {
 
 const NEEDS = { attention: { $ne: '' }, resolvedAt: null };
 
-// GET /online-payments?state=attention|paid|open|all
+// GET /online-payments?state=attention|paid|open|all. Finance and the management see everything; a team
+// leader sees the customers they work with, without what needs a decision from the management.
 exports.list = async (req, res) => {
     const { limit, page, skip } = paging(req.query, { defaultLimit: 30, maxLimit: 100 });
-    const filter = { attention: NEEDS, paid: { status: 'paid' }, open: { status: { $in: ['open', 'recording'] } }, all: {} }[req.query.state] || {};
+    const filter = { ...({ attention: NEEDS, paid: { status: 'paid' }, open: { status: { $in: ['open', 'recording'] } }, all: {} }[req.query.state] || {}) };
+    const everything = isFinanceStaff(req);
+    if (!everything) {
+        const withLinks = await OnlinePayment.distinct('customer', { customer: { $ne: null } });
+        filter.customer = { $in: await Customer.find({ $and: [{ _id: { $in: withLinks } }, P.scopeFilter(P.scopeFor(req.user.grants, 'customer_financial.view'), req.user)] }).distinct('_id') };
+    }
     const [items, total, attention] = await Promise.all([
         OnlinePayment.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).populate(POP).lean(),
         OnlinePayment.countDocuments(filter),
-        OnlinePayment.countDocuments(NEEDS)
+        everything ? OnlinePayment.countDocuments(NEEDS) : 0
     ]);
-    res.json({ ...online.options(), items: items.map(view), total, page, limit, attention });
+    res.json({ ...online.options(), canMake: P.leads(req.user.role), items: items.map((x) => view(x)), total, page, limit, attention });
 };
 
 // POST /online-payments/:id/resolve { note }: someone looked at it, and says what was done

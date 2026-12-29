@@ -13,7 +13,7 @@ const P = require('../../lib/permissions');
 const workflow = require('../../lib/moduleWorkflow');
 const { teamOf } = require('../../lib/teams');
 const { nextNumber } = require('../../lib/sequence');
-const { customerAccess } = require('../../lib/customerAccess');
+const { customerAccess, assertThere } = require('../../lib/customerAccess');
 const { HttpError, assertVersion, paging, parseDate } = require('../../lib/http');
 const { addEvent, byWhom, notify, getSetting, tell, tellCustomer } = require('../crm/service');
 const groups = require('./groups');
@@ -154,6 +154,7 @@ exports.mine = async (req, res) => {
 exports.create = async (req, res) => {
     const customer = await Customer.findById(oid(req.body.customer));
     if (!customer || customer.status === 'merged') throw new HttpError(404, 'Not found.');
+    assertThere(customer);
     const access = customerAccess({ actor: req.user, grants: req.user.grants, customer });
     if (!access.inFile && req.scope !== 'all') throw new HttpError(403, 'Forbidden.');
     const program = await Course.findById(oid(req.body.program)).select('titleAr titleEn modulesRequired');

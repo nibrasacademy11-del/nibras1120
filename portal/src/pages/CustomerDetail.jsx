@@ -1,17 +1,20 @@
 import { useState } from 'react';
 import { compressForDocuments } from '../compress.js';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
-import { useAuth, useManagement } from '../auth.jsx';
+import { useAuth, useLeads, useManagement } from '../auth.jsx';
 import MoreMenu from '../components/MoreMenu.jsx';
 import { sourceText, timelineText } from '../timelineText.js';
 import { useI18n } from '../i18n.jsx';
 import { EnumSelect, ErrorBox, Field, Loading, Modal, Pill, StaffSelect, fromLocalInput, toLocalInput, useAction, useLoad } from '../components/ui.jsx';
 import CountrySelect from '../components/CountrySelect.jsx';
 import PhoneActions from '../components/PhoneActions.jsx';
-import { DuplicateList, SOURCES } from './Customers.jsx';
+import { SOURCES } from './Customers.jsx';
+import DeleteCustomer from '../components/DeleteCustomer.jsx';
+import { Taken, TakenMark, useDuplicates } from '../components/Duplicates.jsx';
 import { TaskTable, TaskForm } from './Tasks.jsx';
 import { CustomerPrograms, ModuleStatus } from './Enrollments.jsx';
+import { PaymentLinkDialog } from './OnlinePayments.jsx';
 import { CustomerFinance } from './Finance.jsx';
 import { CustomerGroups } from './Groups.jsx';
 import { Summary360, WhatsAppButton } from './Crm360.jsx';
@@ -115,9 +118,11 @@ function EditCustomer({ c, onClose, onSaved }) {
     phone: c.contact?.phone || '', phone2: c.contact?.phone2 || '', whatsapp: c.contact?.whatsapp || '', email: c.contact?.email || '', address: c.contact?.address || '', city: c.contact?.city || '', job: c.contact?.job || '',
     nationality: c.identity?.nationality || '', nationalId: '', passport: '', birthDate: c.identity?.birthDate ? c.identity.birthDate.slice(0, 10) : '', gender: c.identity?.gender || ''
   });
-  const [dups, setDups] = useState(null);
   const { busy, error, run } = useAction();
   const set = (k) => (e) => setF({ ...f, [k]: e.target ? e.target.value : e });
+  const changed = (k) => (f[k] !== (c.contact?.[k] || '') ? f[k] : '');
+  const same = useDuplicates({ phone: changed('phone'), phone2: changed('phone2'), whatsapp: changed('whatsapp'), email: changed('email'), nationalId: f.nationalId, passport: f.passport }, c.id);
+  const blocked = same.matches.some((m) => m.strong || (!same.canConfirm && (m.from.includes('phone') || m.from.includes('email'))));
 
   const submit = (e) => {
     e.preventDefault();
@@ -132,7 +137,7 @@ function EditCustomer({ c, onClose, onSaved }) {
     }
     run(() => api(`/api/v2/customers/${c.id}`, { method: 'PUT', body }))
       .then((d) => onSaved(d.item))
-      .catch((err) => { if (err.code === 'DUPLICATE') setDups(err.body.matches); });
+      .catch(() => { /* shown in the form */ });
   };
 
   return (
@@ -155,10 +160,11 @@ function EditCustomer({ c, onClose, onSaved }) {
         {p.canEditSection.contact && (
           <>
             <h3 className="field--wide">{t('contactData')}</h3>
-            <Field label={t('phone')}><input dir="ltr" data-rule="phone" value={f.phone} onChange={set('phone')} /></Field>
-            <Field label={t('phone2')}><input dir="ltr" data-rule="phone" value={f.phone2} onChange={set('phone2')} /></Field>
-            <Field label={t('whatsapp')}><input dir="ltr" data-rule="phone" value={f.whatsapp} onChange={set('whatsapp')} /></Field>
-            <Field label={t('email')}><input dir="ltr" type="email" data-rule="email" value={f.email} onChange={set('email')} /></Field>
+            <Field label={t('phone')}><input dir="ltr" data-rule="phone" value={f.phone} onChange={set('phone')} /><TakenMark matches={same.matches} field="phone" /></Field>
+            <Field label={t('phone2')}><input dir="ltr" data-rule="phone" value={f.phone2} onChange={set('phone2')} /><TakenMark matches={same.matches} field="phone2" /></Field>
+            <Field label={t('whatsapp')}><input dir="ltr" data-rule="phone" value={f.whatsapp} onChange={set('whatsapp')} /><TakenMark matches={same.matches} field="whatsapp" /></Field>
+            <Field label={t('email')}><input dir="ltr" type="email" data-rule="email" value={f.email} onChange={set('email')} /><TakenMark matches={same.matches} field="email" /></Field>
+            <Taken matches={same.matches.filter((m) => !m.strong)} canConfirm={same.canConfirm} editing />
             <Field label={t('city')}><input value={f.city} onChange={set('city')} /></Field>
             <Field label={t('address')}><input value={f.address} onChange={set('address')} /></Field>
             <Field label={t('custJob')}><input value={f.job} onChange={set('job')} /></Field>
@@ -168,18 +174,18 @@ function EditCustomer({ c, onClose, onSaved }) {
           <>
             <h3 className="field--wide">{t('identityData')}</h3>
             <Field label={t('nationality')}><CountrySelect value={f.nationality} onChange={set('nationality')} /></Field>
-            <Field label={t('nationalId')} hint={c.identity?.nationalId || ''}><input dir="ltr" autoComplete="off" data-rule="nationalId" value={f.nationalId} onChange={set('nationalId')} placeholder="••••" /></Field>
-            <Field label={t('passport')} hint={c.identity?.passport || ''}><input dir="ltr" autoComplete="off" data-rule="passport" value={f.passport} onChange={set('passport')} placeholder="••••" /></Field>
+            <Field label={t('nationalId')} hint={c.identity?.nationalId || ''}><input dir="ltr" autoComplete="off" data-rule="nationalId" value={f.nationalId} onChange={set('nationalId')} placeholder="••••" /><TakenMark matches={same.matches} field="nationalId" /></Field>
+            <Field label={t('passport')} hint={c.identity?.passport || ''}><input dir="ltr" autoComplete="off" data-rule="passport" value={f.passport} onChange={set('passport')} placeholder="••••" /><TakenMark matches={same.matches} field="passport" /></Field>
             <Field label={t('birthDate')}><input type="date" value={f.birthDate} onChange={set('birthDate')} /></Field>
             <Field label={t('gender')}>
               <select value={f.gender} onChange={set('gender')}><option value="">—</option><option value="male">{t('male')}</option><option value="female">{t('female')}</option></select>
             </Field>
           </>
         )}
-        {dups && <div className="field--wide"><div className="alert alert--error">{t('strongDuplicate')}</div><DuplicateList matches={dups} /></div>}
+        <Taken matches={same.matches.filter((m) => m.strong)} />
         <div className="field--wide"><ErrorBox error={error} /></div>
         <div className="row field--wide">
-          <button className="btn btn--primary" disabled={busy}>{busy ? t('saving') : t('save')}</button>
+          <button className="btn btn--primary" disabled={busy || blocked}>{busy ? t('saving') : t('save')}</button>
           <button type="button" className="btn btn--ghost" onClick={onClose}>{t('cancel')}</button>
         </div>
       </form>
@@ -622,6 +628,19 @@ function FollowUp({ c, views }) {
   );
 }
 
+// Deleted for good: the number, and the payments that stay in the accounts
+function Erased({ c }) {
+  const { t, fmtDay } = useI18n();
+  return (
+    <>
+      <Link to="/customers" className="muted">← {t('customers')}</Link>
+      <h1 className="page-title">{c.nameAr} <small className="muted" dir="ltr">{c.customerNo}</small></h1>
+      <div className="alert alert--info">{t('dc_erased').replace('{day}', fmtDay(c.erasedAt))}</div>
+      {c.permissions.sections.financial && <CustomerFinance c={c} />}
+    </>
+  );
+}
+
 // each customer opens fresh: no dialog or tab of the one before stays on the screen
 export default function CustomerDetail() {
   const { id } = useParams();
@@ -632,6 +651,7 @@ function CustomerFile({ id }) {
   const { t, en } = useI18n();
   const { can, me } = useAuth();
   const ownsNumbers = useManagement();
+  const leads = useLeads();
   const state = useLoad(`/api/v2/customers/${id}`, [id]);
   // a link may open the file on one of its tabs (?tab=financial)
   const [params, setParams] = useSearchParams();
@@ -639,11 +659,14 @@ function CustomerFile({ id }) {
   const [dialog, setDialog] = useState(null);
   const [transferTo, setTransferTo] = useState('');
   const [mergeNo, setMergeNo] = useState('');
+  const [linked, setLinked] = useState(0);   // payment links made from the top of the file
+  const navigate = useNavigate();
 
   return (
     <Loading state={state}>
       {({ item: c }) => {
         if (c.access === 'basic') return <BasicCard c={c} />;
+        if (c.erasedAt) return <Erased c={c} />;
         const s = c.permissions.sections;
         const only = (list) => list.filter(([, show]) => show).map(([k]) => k);
         const follow = only([['communications', s.contact], ['notes', s.notes], ['tasks', c.access === 'full' && can('tasks.view')], ['timeline', true]]);
@@ -666,6 +689,7 @@ function CustomerFile({ id }) {
                 <div className="row no-print">
                   <WhatsAppButton c={c} />
                   <EmailButton c={c} />
+                  {leads && s.contact && (c.permissions.canEditSection.financial || can('payments.update', 'all')) && <button type="button" className="btn btn--ghost" onClick={() => setDialog('paylink')}>{t('op_new')}</button>}
                   {(c.permissions.canEdit || c.permissions.canEditSection.contact || c.permissions.canEditSection.identity) && <button type="button" className="btn btn--primary" onClick={() => setDialog('edit')}>{t('edit')}</button>}
                   <MoreMenu label={t('moreActions')}>
                     <DocumentButtons c={c} />
@@ -674,6 +698,7 @@ function CustomerFile({ id }) {
                     {ownsNumbers && <button type="button" className="btn btn--ghost" onClick={() => setDialog('number')}>{t('changeNumber')}</button>}
                     {can('customers.manage', 'all') && <button type="button" className="btn btn--ghost" onClick={() => setDialog('merge')}>{t('merge')}</button>}
                     {c.permissions.canArchive && <button type="button" className="btn btn--ghost" onClick={() => setDialog('archive')}>{c.archived ? t('restore') : t('archive')}</button>}
+                    {ownsNumbers && <button type="button" className="btn btn--ghost btn--danger-text" onClick={() => setDialog('delete')}>{t('dc_title')}</button>}
                   </MoreMenu>
                 </div>
               )}
@@ -688,11 +713,13 @@ function CustomerFile({ id }) {
             {tab === 'overview' && <Overview c={c} onReload={reload} />}
             {tab === 'overview' && c.access === 'full' && <AccountCard customerId={c.id} />}
             {tab === 'programs' && <><CustomerPrograms c={c} /><CustomerGroups c={c} /></>}
-            {tab === 'financial' && <CustomerFinance c={c} />}
+            {tab === 'financial' && <CustomerFinance key={linked} c={c} />}
             {tab === 'followUpTab' && <FollowUp c={c} views={follow} />}
             {tab === 'documents' && <Documents c={c} />}
 
             {dialog === 'edit' && <EditCustomer c={c} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); reload(); }} />}
+            {dialog === 'paylink' && <PaymentLinkDialog customer={{ id: c.id, name: c.nameAr }} onClose={() => { setDialog(null); if (linked) setTab('financial'); }} onSaved={() => setLinked((n) => n + 1)} />}
+            {dialog === 'delete' && <DeleteCustomer customer={c} onClose={() => setDialog(null)} onDone={(what) => { setDialog(null); if (what === 'all') navigate('/customers'); else reload(); }} />}
             {dialog === 'number' && <NumberDialog c={c} onClose={() => setDialog(null)} onDone={() => { setDialog(null); reload(); }} />}
             {dialog === 'transfer' && (
               <ReasonDialog title={t('transfer')} onClose={() => setDialog(null)} onSubmit={(reason) => api(`/api/v2/customers/${c.id}/transfer`, { method: 'POST', body: { to: transferTo, reason } }).then(reload)}>

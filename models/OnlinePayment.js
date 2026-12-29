@@ -40,7 +40,8 @@ const schema = new mongoose.Schema({
     invoiceId: { type: String, default: null },
     invoiceKey: { type: String, default: '' },
     dueAt: { type: Date, required: true },
-    createdBy: { type: ObjectId, ref: 'User', default: null },   // the employee who made the link
+    createdBy: { type: ObjectId, ref: 'User', default: null },   // the team leader (or above) who made the link
+    emailed: { to: { type: String, default: '' }, at: { type: Date, default: null }, times: { type: Number, default: 0 } },   // the academy's email with the link
     collector: { type: ObjectId, ref: 'User', default: null },   // credited when the customer has no employee
     checkedAt: { type: Date, default: null },
     claimedAt: { type: Date, default: null },

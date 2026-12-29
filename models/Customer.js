@@ -77,6 +77,7 @@ const customerSchema = new mongoose.Schema({
     nextFollowUpAt: { type: Date, default: null, index: true },
 
     archived: { type: Boolean, default: false, index: true },
+    erasedAt: { type: Date, default: null },     // deleted for good: only the number and the accounts are left
     mergedInto: { type: ObjectId, ref: 'Customer', default: null },
     legacy: { type: mongoose.Schema.Types.Mixed, default: undefined }    // where a migrated record came from
 }, { timestamps: true, optimisticConcurrency: true });

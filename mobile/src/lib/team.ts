@@ -98,7 +98,7 @@ export const useDay = () => useQuery<Day>('/api/v2/my-day', { every: 90 });
 export type Task = { _id: string; __v: number; title: string; description: string; kind: string; customer: { _id: string; customerNo: string; nameAr: string } | null; assignee: { _id: string; name: string } | null; createdBy: { _id: string; name: string } | null; dueAt: string | null; priority: string; status: string; result: string; completedAt: string | null };
 export type Customer = {
   id: string; customerNo: string; name: string; nameAr?: string; nameEn?: string; owner: { id: string; name: string } | null; team: { id: string; name: string } | null; status: string; access: string; country?: string; source?: string; sourceDetail?: string; segment?: string; lostReason?: string;
-  lastContactAt?: string | null; nextFollowUpAt?: string | null; registeredAt?: string; archived?: boolean; hasPortalAccount?: boolean; __v: number; programs?: any[];
+  lastContactAt?: string | null; nextFollowUpAt?: string | null; registeredAt?: string; archived?: boolean; erasedAt?: string | null; form?: { at: string; program: string } | null; account?: { email: string; createdAt?: string } | null; hasPortalAccount?: boolean; __v: number; programs?: any[];
   permissions: { sections: Record<string, boolean>; canRevealIdentity: boolean; canEdit: boolean; canEditSection: Record<string, boolean>; canAddNote: boolean; canManage: boolean; canArchive: boolean };
   contact?: { phone?: string; phone2?: string; whatsapp?: string; email?: string; address?: string; city?: string; job?: string }; identity?: any; canRequestAccess?: boolean;
 };

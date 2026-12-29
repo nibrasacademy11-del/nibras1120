@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ManagedTeams, RoleDialog } from './SignInAccounts.jsx';
+import PasswordDialog from '../components/AccountPassword.jsx';
 import { AddExisting } from './MyTeam.jsx';
 import { api } from '../api.js';
 import { useAuth, useManagement } from '../auth.jsx';
@@ -253,6 +254,7 @@ export default function Employees() {
                         {e.status === 'active' && can('users.manage', 'all') && e.user && <button type="button" className="btn btn--small btn--ghost" onClick={() => setDialog({ kind: 'role', emp: e })}>{t('sa_change')}</button>}
                         {e.status === 'active' && can('employees.manage', 'all') && <button type="button" className="btn btn--small" onClick={() => setDialog({ kind: 'offboard', emp: e })}>{t('offboard')}</button>}
                         {e.status === 'active' && can('employees.manage', 'all') && <button type="button" className="btn btn--small" onClick={() => setDialog({ kind: 'transfer', emp: e })}>{t('em_transfer')}</button>}
+                        {manages && e.status === 'active' && e.user && e.user._id !== me?.user?.id && (e.user.role !== 'super_admin' || me.user.role === 'super_admin') && <button type="button" className="btn btn--small btn--ghost" onClick={() => setDialog({ kind: 'password', emp: e })}>{t('pw_title')}</button>}
                         {manages && e.user && e.user._id !== me?.user?.id && <button type="button" className="btn btn--small btn--danger" onClick={() => setDialog({ kind: 'delete', emp: e })}>{t('em_delete')}</button>}
                         </div>
                       </td>
@@ -265,6 +267,7 @@ export default function Employees() {
         </Loading>
       </section>
       {dialog?.kind === 'role' && <RoleDialog user={{ _id: dialog.emp.user._id, name: dialog.emp.nameAr, role: dialog.emp.user.role }} onClose={close} onSaved={done} />}
+      {dialog?.kind === 'password' && <PasswordDialog user={{ id: dialog.emp.user._id, name: dialog.emp.nameAr }} onClose={close} />}
       {dialog?.kind === 'edit' && <EmployeeForm emp={dialog.emp} onClose={close} onSaved={done} />}
       {dialog?.kind === 'offboard' && <Offboard emp={dialog.emp} onClose={close} onDone={done} />}
       {dialog?.kind === 'transfer' && <TransferData emp={dialog.emp} onClose={close} />}

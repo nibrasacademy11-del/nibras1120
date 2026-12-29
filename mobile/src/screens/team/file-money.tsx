@@ -6,6 +6,7 @@ import { addDays, curName, date, dayKey, ltr, money, num, todayKey } from '@/lib
 import { useQuery } from '@/lib/query';
 import { METHODS, fileTouch, go, useRun, useTeam, type Customer, type Finance } from '@/lib/team';
 import { Bal, H } from './parts';
+import { LinkCard, usePayLinks } from './pay-link';
 
 export const PAID: Record<string, readonly [string, '' | 'ok' | 'go' | 'bad']> = { pending: ['مستنية التأكيد', 'go'], confirmed: ['اتأكدت', 'ok'], rejected: ['اترفضت', 'bad'], voided: ['ملغية', 'bad'], void: ['ملغية', 'bad'] };
 const LATE: Record<string, readonly [string, SqKind, 'check' | 'clock' | 'x']> = { paid: ['اتدفع', 'ok', 'check'], partial: ['اتدفع جزء', 'go', 'clock'], overdue: ['متأخر', 'bad', 'clock'], due: ['لسه', '', 'clock'], upcoming: ['لسه', '', 'clock'], pending: ['لسه', '', 'clock'] };
@@ -16,6 +17,7 @@ export function FileMoney({ x }: { x: Customer }) {
   const { can } = useTeam();
   const q = useQuery<Finance>(`/api/v2/customers/${x.id}/finance`, { fresh: 15 });
   const rc = useQuery<{ items: any[]; waiting: number }>(can('payments.create') ? `/api/v2/transfer-receipts?state=waiting&customer=${x.id}` : null, { fresh: 15 });
+  const links = usePayLinks(x.id, can('payments.create') && !x.erasedAt);
   const [edit, setEdit] = useState<any>(null);
   const [add, setAdd] = useState(false);
   if (!q.data) return q.error ? <Fail e={q.error} retry={q.reload} /> : <Loading h={260} />;
@@ -29,8 +31,9 @@ export function FileMoney({ x }: { x: Customer }) {
       <Icon n="receipt-text" s={22} c="gk" /><F1><T f="b">إيصال جديد مستني المراجعة</T>{y.amount ? <T size={14} c="ink2">{y.amount}</T> : null}</F1><Icon n="chevron-left" s={19} c="gk" />
     </Tap>
   ));
+  const sent = links.data?.items.length ? <><H t="لينكات الدفع" />{links.data.items.map((o) => <LinkCard key={o.id} o={o} canMake={links.data!.canMake} />)}</> : null;
   if (!f.charges.length && !f.payments.length) return (
-    <View>{slips}<Gap h={12} /><Void icon="credit-card" t="لسه مفيش رسوم" s="سجّل العميل في برنامج، أو ضيف مستحق بنفسك.">
+    <View>{slips}{sent}<Gap h={12} /><Void icon="credit-card" t="لسه مفيش رسوم" s="سجّل العميل في برنامج، أو ضيف مستحق بنفسك.">
       {can('enrollments.create') && x.permissions.canEdit ? <Btn sm t="سجّله في برنامج" onPress={() => go(`/team/enroll/${x.id}`)} /> : null}{mayCharge ? <Btn sm k="s" t="ضيف مستحق" onPress={() => setAdd(true)} /> : null}</Void>
       <ChargeAdd x={x} open={add} onClose={() => setAdd(false)} /></View>
   );
@@ -59,6 +62,7 @@ export function FileMoney({ x }: { x: Customer }) {
         </View>
       ))}
       {mayPay || mayCharge ? <Rw g={10} style={{ marginTop: 16 }}>{mayPay ? <Btn t="سجّل دفعة" icon="plus" onPress={() => go(`/team/pay-in/${x.id}`)} style={{ flex: 1 }} /> : null}{mayCharge ? <Btn k="s" t="ضيف مستحق" onPress={() => setAdd(true)} style={{ flex: 1 }} /> : null}</Rw> : null}
+      {sent}
       {f.payments.length ? <><H t="الدفعات" />{f.payments.map((p) => { const [w, k] = PAID[p.status] || ['', '']; return <Row key={p._id} icon="receipt-text" k={k} t={money(p.amount, p.currency)} s={[METHODS[p.method], date(p.paidAt), ltr(p.receiptNo)].filter(Boolean).join(' · ')} end={<Tag t={w} k={k} />} onPress={() => go(`/team/payment/${p._id}`)} arrow={false} />; })}</> : null}
       <ChargeAdd x={x} open={add} onClose={() => setAdd(false)} />
       {edit ? <ChargeEdit key={edit._id + edit.__v} x={x} ch={edit} onClose={() => setEdit(null)} /> : null}

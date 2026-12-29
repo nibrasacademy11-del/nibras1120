@@ -24,6 +24,7 @@ export default function Finance() {
           <Two items={[{ t: 'محصّل النهارده', n: sums(d.today) }, { t: 'مصروف الشهر', n: sums(d.expensesMonth) }]} />
           <Two items={[{ t: 'متأخرات', n: sums(d.overdue.amounts), s: d.overdue.customers ? count(d.overdue.customers, ['عميل واحد', 'عميلين', 'عملاء', 'عميل']) : 'مفيش متأخرات', hot: d.overdue.customers > 0, onPress: () => go('/team/receivables') }, { t: 'خلال أسبوع', n: sums(d.dueWeek.amounts), s: d.dueWeek.customers ? count(d.dueWeek.customers, ['عميل واحد', 'عميلين', 'عملاء', 'عميل']) : 'مفيش أقساط', onPress: () => go('/team/receivables') }]} />
           {d.pending.payments + d.pending.approvals ? <Row icon="badge-check" k="go" t="مستنية موافقتك" s={[d.pending.payments ? count(d.pending.payments, ['دفعة واحدة', 'دفعتين', 'دفعات', 'دفعة']) : '', d.pending.approvals ? count(d.pending.approvals, ['طلب واحد', 'طلبين', 'طلبات', 'طلب']) : ''].filter(Boolean).join('، ')} onPress={() => go('/team/approvals')} /> : null}
+          <Row icon="receipt-text" t="لينكات الدفع" s="الدفع الإلكتروني من الموقع واللينكات" onPress={() => go('/team/pay-links')} />
           <H t="الخزائن" />
           {l.map((x) => <Row key={x._id} icon={x.type === 'cash' ? 'briefcase' : 'landmark'} t={x.nameAr} s={[KIND[x.type] || '', curName(x.currency)].filter(Boolean).join(' · ')} arrow={false} end={<Amounts l={[{ currency: x.currency, amount: x.balance || 0 }]} />} />)}
           {!l.length ? <T c="ink3">الخزائن بتتضاف من الـ CRM على الكمبيوتر.</T> : null}

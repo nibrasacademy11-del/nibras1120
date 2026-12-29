@@ -5,6 +5,7 @@ const User = require('../../models/User');
 const audit = require('../../lib/audit');
 const { HttpError, paging } = require('../../lib/http');
 const { notify, addEvent } = require('./service');
+const { GONE } = require('../core/accountDeletion');
 
 // What customers send from the website (23 Dec 2026): the registration form, orders from the checkout
 // page, and messages. They used to be the last tab of the website settings and an email; an order of
@@ -45,7 +46,7 @@ function view(i) {
 exports.list = async (req, res) => {
     const q = req.query;
     const { limit, page, skip } = paging(q, { defaultLimit: 30, maxLimit: 100 });
-    const and = [];
+    const and = [{ name: { $ne: GONE } }];   // of customers deleted for good
     if (KINDS[q.kind]) and.push(KINDS[q.kind]);
     if (q.q) {
         const { looseRx, digitsOf } = require('../../lib/looseMatch');
@@ -57,7 +58,7 @@ exports.list = async (req, res) => {
         const free = await Customer.distinct('_id', { owner: null, status: { $ne: 'merged' } });
         and.push({ $or: [{ customer: null }, { customer: { $in: free } }] });
     }
-    const base = and.length ? { $and: and } : {};
+    const base = { $and: and };
     const filter = STATUSES.includes(q.state) ? { ...base, status: q.state } : q.state === 'all' ? base : { ...base, status: { $in: OPEN } };
     const [items, total, waiting] = await Promise.all([
         Inquiry.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit)
@@ -116,6 +117,25 @@ exports.announce = async (inquiryId) => {
         dedupeKey: `order:${i._id}:${u._id}`
     })));
     return people.length;
+};
+
+// Who filled in the registration form or asked for a program on the website, by customer file: the last
+// time they did, and the program (the forms tab of the customers page, 29 Dec 2026). A file that was
+// merged since counts for the file it went into.
+exports.formPeople = async () => {
+    const rows = await Inquiry.aggregate([
+        { $match: { customer: { $ne: null }, $or: [IS_FORM, IS_ORDER] } },
+        { $sort: { createdAt: -1 } },
+        { $group: { _id: '$customer', at: { $first: '$createdAt' }, program: { $first: '$programOrService' }, nameEn: { $first: '$application.nameEn' } } }
+    ]);
+    const merged = new Map((await Customer.find({ _id: { $in: rows.map((r) => r._id) }, mergedInto: { $ne: null } }).select('mergedInto').lean()).map((c) => [String(c._id), String(c.mergedInto)]));
+    const people = new Map();
+    for (const r of rows) {
+        const id = merged.get(String(r._id)) || String(r._id);
+        const had = people.get(id);
+        if (!had || had.at < r.at) people.set(id, { at: r.at, program: r.program || '', kind: r.nameEn ? 'application' : 'order' });
+    }
+    return people;
 };
 
 exports.waitingCount = () => Inquiry.countDocuments({ status: 'New' });

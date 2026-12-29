@@ -9,7 +9,7 @@ import { Lab } from '@/screens/bits';
 
 // What rings on this phone. Everything still shows in the list of alerts.
 const KINDS = {
-  fresh: ['customer_assigned', 'new_customer', 'customer_moved', 'new_account', 'transferred', 'website_order', 'website_message'],
+  fresh: ['customer_assigned', 'new_customer', 'customer_moved', 'customer_deleted', 'new_account', 'transferred', 'website_order', 'website_message'],
   talk: ['complaint', 'rating', 'customer_note', 'group_message', 'group_report', 'profile_request'],
   money: ['transfer_receipt', 'payment_recorded', 'online_payment', 'online_payment_review', 'charge_added', 'expense', 'commission_approved', 'advance', 'payment_overdue', 'payment_rejected', 'finance_approval', 'finance_decision', 'commission_paid', 'certificate_unpaid', 'certificate_no_charge'],
   tasks: ['task_assigned', 'task_done', 'enrolled', 'certificate_issued', 'follow_up_due', 'module_review', 'module_decision', 'enrollment_assigned', 'enrollment_program_changed'],

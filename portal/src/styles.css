@@ -43,6 +43,7 @@ h2 { font-size: 1.15rem; margin: 0 0 12px; }
 .muted { color: var(--muted); }
 .nowrap { white-space: nowrap; }
 .ok { color: var(--ok); }
+.error-text { color: var(--danger); }
 .warn { color: var(--warn); }
 
 .splash { min-height: 100vh; display: grid; place-items: center; color: var(--muted); }

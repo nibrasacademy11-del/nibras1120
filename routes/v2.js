@@ -208,6 +208,17 @@ const ads = require('../modules/crm/adsController');
 // a permission that could be given to someone else
 router.post('/employees/:id/delete', validId(), sensitive, managementOnly, all('employees.manage'), handle(hr.deleteEmployee));
 
+// (29 Dec 2026) any account's password: chosen, and read again, by the owner and the general manager
+const passwords = require('../modules/core/passwordController');
+const customerDeletion = require('../modules/crm/customerDeletion');
+router.get('/password-idea', managementOnly, handle(passwords.idea));
+router.post('/users/:id/password', validId(), sensitive, managementOnly, handle(passwords.set));
+router.post('/users/:id/password/show', validId(), sensitive, managementOnly, handle(passwords.show));
+// deleting a customer for good, or their website account alone (29 Dec 2026)
+router.get('/customers/:id/deletion', validId(), managementOnly, handle(customerDeletion.preview));
+router.post('/customers/:id/delete', validId(), sensitive, managementOnly, handle(customerDeletion.remove));
+router.post('/customer-accounts/:id/delete', validId(), sensitive, managementOnly, handle(customerDeletion.removeAccount));
+
 router.get('/ads', managementOnly, handle(ads.list));
 router.post('/ads', managementOnly, handle(ads.create));
 router.put('/ads/:id', validId(), managementOnly, handle(ads.update));
@@ -386,10 +397,13 @@ router.post('/transfer-receipts/:id/reject', validId(), can('payments.create'), 
 const pay = require('../modules/pay/payController');
 router.post('/my/pay', rateLimit({ windowMs: 60 * 60 * 1000, max: 30, message: tooMany, keyBy: 'user' }), handle(pay.mine));
 router.get('/customers/:id/payment-links', validId(), can('payments.create'), handle(pay.links));
-router.post('/payment-links', can('payments.create'), rateLimit({ windowMs: 60 * 60 * 1000, max: 120, message: tooMany, keyBy: 'user' }), handle(pay.createLink));
-router.get('/online-payments', all('payments.update'), handle(pay.list));
+// Payment links are made, sent and withdrawn by team leaders and everyone above them (29 Dec 2026)
+const leadersOnly = (req, res, next) => (P.leads(req.user.role) ? next() : res.status(403).json({ message: 'لينك الدفع بيعمله قائد الفريق أو الأعلى منه. / Payment links are made by team leaders and above.', code: 'LEADERS_ONLY' }));
+router.post('/payment-links', can('payments.create'), leadersOnly, rateLimit({ windowMs: 60 * 60 * 1000, max: 120, message: tooMany, keyBy: 'user' }), handle(pay.createLink));
+router.get('/online-payments', can('payments.create'), leadersOnly, handle(pay.list));
 router.post('/online-payments/:id/check', validId(), can('payments.create'), handle(pay.check));
-router.post('/online-payments/:id/cancel', validId(), can('payments.create'), handle(pay.cancel));
+router.post('/online-payments/:id/email', validId(), can('payments.create'), leadersOnly, rateLimit({ windowMs: 60 * 60 * 1000, max: 60, message: tooMany, keyBy: 'user' }), handle(pay.emailAgain));
+router.post('/online-payments/:id/cancel', validId(), can('payments.create'), leadersOnly, handle(pay.cancel));
 router.post('/online-payments/:id/resolve', validId(), all('payments.update'), handle(pay.resolve));
 router.get('/payments/:id', validId(), handle(money.getPayment));
 router.post('/payments/:id/confirm', validId(), all('payments.update'), handle(money.confirmPayment));

@@ -308,7 +308,7 @@ export function CustomerFinance({ c }) {
       {(d) => (
         <>
           {can('payments.create') && <CustomerReceipts c={c} onDone={state.reload} />}
-          {canEdit && can('payments.create') && <CustomerPaymentLinks c={c} charges={d.charges} onDone={state.reload} />}
+          {can('payments.create') && !c.erasedAt && <CustomerPaymentLinks c={c} onDone={state.reload} />}
           <section className="card">
             <div className="card-head">
               <h2>{t('byCurrencyTitle')}</h2>

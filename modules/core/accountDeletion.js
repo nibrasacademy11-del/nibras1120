@@ -63,8 +63,14 @@ async function cancel(req, user) {
     return null;
 }
 
+// Their file, and older files that were merged into it (those first)
+async function filesOf(userId) {
+    const files = await Customer.find({ user: userId });
+    return [...(await Customer.find({ mergedInto: { $in: files.map((c) => c._id) } })), ...files];
+}
+
 // Every step can run twice: if one fails, the account is still due and the next hour finishes it. The
-// sign-in account is emptied last.
+// sign-in account is emptied last. (modules/crm/customerDeletion.js: the management deletes a customer.)
 async function eraseCustomer(customer, now) {
     const id = customer._id;
     const { email } = customer.contact;
@@ -83,6 +89,10 @@ async function eraseCustomer(customer, now) {
     const orders = [{ customer: id }];
     if (email) orders.push({ customer: null, email });
     await m('Inquiry').updateMany({ $or: orders }, { $set: { name: GONE, email: '', phone: '-', message: '-', subject: '', country: '', 'application.nameEn': '', 'application.nationality': '', 'application.job': '', 'application.address': '' } });
+    await m('Inquiry').updateMany({ customer: id, status: { $in: ['New', 'In Progress'] } }, { $set: { status: 'Closed' } });
+    // what the staff were told about them, with their name and phone in it
+    const mine = (await m('Inquiry').distinct('_id', { customer: id })).map((i) => `order:${i}:`);
+    await m('Notification').deleteMany({ $or: [{ link: { $regex: `^/customers/${id}` } }, { titleAr: { $regex: `${customer.customerNo.replace(/[^A-Za-z0-9-]/g, '.')}(?![0-9])` } }, ...mine.map((k) => ({ dedupeKey: { $regex: `^${k}` } }))] });
 
     await Promise.all([
         ...['CustomerNote', 'Communication', 'Complaint', 'ProfileRequest', 'ReminderLog', 'AccessRequest'].map((x) => m(x).deleteMany({ customer: id })),
@@ -94,7 +104,8 @@ async function eraseCustomer(customer, now) {
         m('LectureAttendance').updateMany({ customer: id }, { $set: { registrantId: '', personalJoinUrl: '' } }),
         m('CohortMember').updateMany({ customer: id }, { $set: { customerUser: null } }),
         m('CohortMember').updateMany({ customer: id, status: 'active' }, { $set: { status: 'removed', removedAt: now, removeReason: 'Account deleted' } }),
-        m('Enrollment').updateMany({ customer: id }, { $set: { notes: '' } }),
+        m('Enrollment').updateMany({ customer: id }, { $set: { notes: '', customerUser: null } }),
+        m('Enrollment').updateMany({ customer: id, status: { $in: ['active', 'on_hold'] } }, { $set: { status: 'withdrawn', statusReason: GONE } }),
         m('OnlinePayment').updateMany({ customer: id }, { $set: { payer: { name: GONE, email: '', phone: '', country: '' } } }),
         m('IssuedDocument').updateMany({ customer: id }, { $set: { phone: '' } }),
         // the certificate itself stays as issued; an issued one refuses edits through its model
@@ -103,7 +114,7 @@ async function eraseCustomer(customer, now) {
 
     await Customer.collection.updateOne({ _id: id }, {
         $set: {
-            nameAr: GONE, nameEn: GONE_EN, country: '', sourceDetail: '', tags: [], lostReason: '', user: null, nextFollowUpAt: null, archived: true, ...(customer.mergedInto ? {} : { status: 'inactive' }), updatedAt: now,
+            nameAr: GONE, nameEn: GONE_EN, country: '', sourceDetail: '', tags: [], lostReason: '', user: null, nextFollowUpAt: null, archived: true, erasedAt: now, ...(customer.mergedInto ? {} : { status: 'inactive' }), updatedAt: now,
             identity: { nationality: '', nationalIdEnc: '', nationalIdIdx: '', nationalIdLast4: '', passportEnc: '', passportIdx: '', passportLast4: '', birthDate: null, gender: '' },
             contact: { phone: '', phoneNorm: '', phone2: '', whatsapp: '', email: '', address: '', city: '', job: '' }
         },
@@ -126,7 +137,7 @@ async function eraseUser(user, now) {
     await User.updateOne({ _id: id }, {
         $set: {
             name: GONE, email: `deleted-${id}@deleted.invalid`, phone: '', whatsapp: '', status: 'disabled', deletedAt: now, extraGrants: [], enrolledCourses: [], emailVerifiedAt: null,
-            password: await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10), tempPasswordEnc: '', mustChangePassword: false, deletion: { requestedAt: null, dueAt: null },
+            password: await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10), tempPasswordEnc: '', mustChangePassword: false, deletion: { requestedAt: null, dueAt: null, by: null },
             twoFactor: { enabled: false, secretEnc: '', pendingSecretEnc: '', lastStep: -1, recoveryCodes: [] }
         },
         $inc: { tokenVersion: 1 },
@@ -145,13 +156,13 @@ async function runDue(now = new Date()) {
             const goodbye = { name: user.name, email: user.email };
             await User.updateOne({ _id: user._id }, { $set: { status: 'disabled' } });
             await sessions.revokeAllSessions(user._id, { reason: 'account_deleted' });
-            // their file, and older files that were merged into it
-            const files = await Customer.find({ user: user._id });
-            files.unshift(...(await Customer.find({ mergedInto: { $in: files.map((c) => c._id) } })));
+            const files = await filesOf(user._id);
             for (const c of files) await eraseCustomer(c, now);
             await eraseUser(user, now);
-            await audit.record(null, { action: 'account.erased', resource: 'users', resourceId: user._id, summary: `Account erased 30 days after the customer asked${files.length ? ` (${files.map((c) => c.customerNo).join(', ')})` : ''}` });
-            await accountEmails.accountErased(goodbye).catch(() => {});
+            // one the management started, and something interrupted: finished here, and no goodbye email
+            const asked = !user.deletion.by;
+            await audit.record(null, { action: 'account.erased', resource: 'users', resourceId: user._id, summary: `${asked ? 'Account erased 30 days after the customer asked' : 'Finished deleting an account'}${files.length ? ` (${files.map((c) => c.customerNo).join(', ')})` : ''}` });
+            if (asked) await accountEmails.accountErased(goodbye).catch(() => {});
             erased += 1;
         } catch (e) {
             console.error('Erasing an account failed; it is tried again next hour:', String(user._id), e.message);
@@ -160,4 +171,4 @@ async function runDue(now = new Date()) {
     return { due: due.length, erased };
 }
 
-module.exports = { DAYS, GONE, state, request, cancel, runDue };
+module.exports = { DAYS, GONE, state, request, cancel, runDue, eraseCustomer, eraseUser };

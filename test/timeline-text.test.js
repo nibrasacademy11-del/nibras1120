@@ -30,6 +30,7 @@ test('timeline entries written in English read in Arabic; what people wrote stay
         ['Access approved for identity, financial until 2026-12-24 10:00', 'access', 'طلب الاطلاع اتوافق عليه: بيانات الهوية، البيانات المالية لحد 2026-12-24 10:00'],
         ['CP-000001: open → resolved', 'complaint', 'CP-000001: من «مفتوحة» لـ «اتحلت»'],
         ['تعديل RC-1: المبلغ / RC-1 edited: amount', 'payment', 'تعديل RC-1: المبلغ'],
+        ['Website account password changed by منى', 'updated', 'منى غيّر كلمة مرور حسابه على الموقع'],
         ["Signed up through Ahmed's link: the file is with them", 'transferred', 'سجّل من لينك Ahmed، والملف معاه']
     ];
     for (const [from, type, to] of cases) assert.equal(ar(from, type), to);

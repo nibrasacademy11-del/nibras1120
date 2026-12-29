@@ -163,11 +163,12 @@ exports.send = async (req, res) => {
 
 // One alert per group until the person opens it again, never one for each message
 async function tell(c, m) {
-    const members = await CohortMember.find({ cohort: c._id, status: 'active', customerUser: { $ne: null } }).select('customerUser').lean();
+    // the account each one has today: it may have been opened after they joined the group (29 Dec 2026)
+    const members = await require('../../models/Customer').distinct('user', { _id: { $in: await CohortMember.distinct('customer', { cohort: c._id, status: 'active' }) }, user: { $ne: null } });
     const reads = Object.fromEntries((await GroupRead.find({ cohort: c._id }).lean()).map((r) => [String(r.user), r]));
     const hides = new Set((await ChatBlock.find({ blocked: m.author }).select('user').lean()).map((b) => String(b.user)));
     const staff = Object.values(reads).filter((r) => r.readAt).map((r) => String(r.user));   // those who follow the conversation
-    for (const id of new Set([...members.map((x) => String(x.customerUser)), ...staff])) {
+    for (const id of new Set([...members.map(String), ...staff])) {
         const r = reads[id];
         if (id === String(m.author) || hides.has(id) || (r && r.muted)) continue;
         await notify(id, {

@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { useAuth } from './auth.jsx';
+import { useAuth, useLeads } from './auth.jsx';
 import { useI18n } from './i18n.jsx';
 import Layout from './components/Layout.jsx';
 import Login from './pages/Login.jsx';
@@ -23,6 +23,7 @@ import Attendance, { Attend, Kiosk, Leaves, PairDevice } from './pages/Attendanc
 import SystemHealth from './pages/SystemHealth.jsx';
 import Groups, { GroupDetail } from './pages/Groups.jsx';
 import FinanceHub from './pages/FinanceHub.jsx';
+import OnlinePayments from './pages/OnlinePayments.jsx';
 import Website from './pages/Website.jsx';
 import SignInAccounts from './pages/SignInAccounts.jsx';
 import Requests from './pages/Requests.jsx';
@@ -65,6 +66,7 @@ function InFinance({ tab, children }) {
 
 export default function App() {
   const { loading, me, zone, urls, can } = useAuth();
+  const leads = useLeads();
   const { t } = useI18n();
   const location = useLocation();
 
@@ -133,6 +135,7 @@ export default function App() {
         <Route path="/commissions" element={<Guard permission="commissions.view"><Commissions /></Guard>} />
         <Route path="/finance" element={<Guard permission="accounts.view" minScope="all"><FinanceHub /></Guard>} />
         <Route path="/payments" element={<InFinance tab="payments"><Guard permission="payments.view"><Payments /></Guard></InFinance>} />
+        <Route path="/payment-links" element={<InFinance tab="online">{leads ? <OnlinePayments own /> : <Navigate to="/" replace />}</InFinance>} />
         <Route path="/payments/:id" element={<PaymentDetail />} />
         <Route path="/approvals" element={<InFinance tab="approvals"><Guard permission="payments.view"><Approvals /></Guard></InFinance>} />
         <Route path="/accounts" element={<InFinance tab="accounts"><Guard permission="accounts.view" minScope="all"><Accounts /></Guard></InFinance>} />

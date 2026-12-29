@@ -14,7 +14,7 @@ const P = require('../../lib/permissions');
 const { teamOf } = require('../../lib/teams');
 const { nextNumber } = require('../../lib/sequence');
 const { HttpError, assertVersion, paging } = require('../../lib/http');
-const { customerAccess, serializeCustomer, basicCard } = require('../../lib/customerAccess');
+const { customerAccess, assertThere, serializeCustomer, basicCard } = require('../../lib/customerAccess');
 const data = require('../../lib/customerData');
 const { addEvent, approvedSections, byWhom, getSetting, notify, quietFor, tell } = require('./service');
 const { transferCustomer } = require('./transfer');
@@ -59,10 +59,20 @@ async function loadCustomer(req, id, { minLevel = 'basic' } = {}) {
 
 // ---- list ----
 
+// The tabs of the customers page (29 Dec 2026): who registered with a form on the website, and who has
+// an account there. Somebody who did both is in both.
+const FORM_FILES = ['application_form', 'enrollment_request'];
+const TABS = {
+    forms: (forms) => ({ $or: [{ _id: { $in: [...forms.keys()].map(oid) } }, { sourceDetail: { $in: FORM_FILES } }] }),
+    accounts: () => ({ user: { $ne: null } })
+};
+
 exports.list = async (req, res) => {
     const { limit, page, skip } = paging(req.query);
-    const and = [P.scopeFilter(req.scope, req.user)];
+    const and = [P.scopeFilter(req.scope, req.user), { erasedAt: null }];
     const q = req.query;
+    const tab = Object.hasOwn(TABS, String(q.tab)) ? String(q.tab) : '';
+    const forms = tab === 'forms' || q.counts === '1' ? await require('./orders').formPeople() : null;
     if (q.archived !== 'true') and.push({ archived: false });
     if (q.status) and.push({ status: String(q.status) });
     else and.push({ status: { $ne: 'merged' } });
@@ -101,25 +111,38 @@ exports.list = async (req, res) => {
         if (email) or.push({ 'contact.email': email });
         and.push({ $or: or });
     }
+    // how many are in each tab, with the same filters
+    const counts = q.counts === '1' ? Object.fromEntries(await Promise.all([['all', {}], ...Object.keys(TABS).map((k) => [k, TABS[k](forms)])].map(async ([k, f]) => [k, await Customer.countDocuments({ $and: [...and, f] })]))) : undefined;
+    if (tab) and.push(TABS[tab](forms));
     const filter = { $and: and };
     const sort = q.sort === 'name' ? { nameAr: 1 } : q.sort === 'followup' ? { nextFollowUpAt: 1 } : { registeredAt: -1 };
-    const [items, total] = await Promise.all([
-        Customer.find(filter).populate(POPULATE).sort(sort).skip(skip).limit(limit),
-        Customer.countDocuments(filter)
-    ]);
+    let items, total;
+    if (tab === 'forms' && !q.sort) {
+        // the latest form first: a customer from last year may have sent one today
+        const all = await Customer.find(filter).select('registeredAt').lean();
+        const at = (c) => new Date(forms.get(String(c._id))?.at || c.registeredAt).getTime();
+        const ids = all.sort((a, b) => at(b) - at(a)).slice(skip, skip + limit).map((c) => String(c._id));
+        total = all.length;
+        items = (await Customer.find({ _id: { $in: ids } }).populate(POPULATE)).sort((a, b) => ids.indexOf(String(a._id)) - ids.indexOf(String(b._id)));
+    } else {
+        [items, total] = await Promise.all([
+            Customer.find(filter).populate(POPULATE).sort(sort).skip(skip).limit(limit),
+            Customer.countDocuments(filter)
+        ]);
+    }
     const out = items.map((c) => serializeCustomer(c, customerAccess({ actor: req.user, grants: req.user.grants, customer: c })));
+    if (tab === 'forms') items.forEach((c, i) => { out[i].form = forms.get(String(c._id)) || { at: c.registeredAt, program: '', kind: c.sourceDetail === 'application_form' ? 'application' : 'order' }; });
     // the website account of each one, shown in the same list (16 Nov 2026: one place for both)
-    if (P.scopeFor(req.user.grants, 'customer_accounts.view') === 'all') {
-        const User = require('../../models/User');
+    if (tab === 'accounts' || P.scopeFor(req.user.grants, 'customer_accounts.view') === 'all') {
         const ids = items.map((c) => c.user).filter(Boolean);
-        const users = ids.length ? await User.find({ _id: { $in: ids } }).select('status emailVerifiedAt lastLoginAt mustChangePassword').lean() : [];
+        const users = ids.length ? await User.find({ _id: { $in: ids } }).select('email status emailVerifiedAt lastLoginAt mustChangePassword createdAt').lean() : [];
         const byId = new Map(users.map((u) => [String(u._id), u]));
         items.forEach((c, i) => {
             const u = c.user && byId.get(String(c.user));
-            out[i].account = u ? { state: u.status === 'disabled' ? 'disabled' : u.mustChangePassword ? 'temporary' : u.emailVerifiedAt ? 'verified' : 'unverified', lastLoginAt: u.lastLoginAt || null } : null;
+            out[i].account = u ? { email: u.email, since: u.createdAt, state: u.status === 'disabled' ? 'disabled' : u.mustChangePassword ? 'temporary' : u.emailVerifiedAt ? 'verified' : 'unverified', lastLoginAt: u.lastLoginAt || null } : null;
         });
     }
-    res.json({ items: out, total, page, limit });
+    res.json({ items: out, total, page, limit, counts });
 };
 
 // ---- one file ----
@@ -188,18 +211,35 @@ function readInput(body) {
 
 const hasAny = (obj) => Object.values(obj).some((v) => v !== undefined);
 
+// Files that hold the same number, email or identity number. A website account counts too, through
+// its file: the email someone signs in with may differ from the one written in the file.
 async function findDuplicates(keys, excludeId) {
     const query = data.duplicateQuery(keys, excludeId);
     if (!query) return [];
+    const by = keys.map((k) => (k.kind === 'email' ? { email: k.value } : k.kind === 'phone' ? { phone: data.phoneRx(k.value) } : null)).filter(Boolean);
+    const accounts = new Map((by.length ? await User.find({ $or: by, role: { $in: ['customer', 'student', 'user'] }, deletedAt: null }).select('email phone').limit(20).lean() : []).map((u) => [String(u._id), u]));
+    if (accounts.size) query.$or.push({ user: { $in: [...accounts.values()].map((u) => u._id) } });
     const candidates = await Customer.find(query).populate(POPULATE).limit(20).lean();
-    return data.explainMatches(keys, candidates);
+    return data.explainMatches(keys, candidates.map((c) => ({ ...c, account: accounts.get(String(c.user)) })));
+}
+
+// The same number or email may belong to two people (brothers, a mother and her son): from a team
+// leader up decide that; an employee is told it exists and whose it is (29 Dec 2026)
+const mayRepeat = (req) => P.roleLevel(req.user.role) !== 'employee';
+
+// "This number is already registered": the first one found, and who they are with
+function takenMessage(card) {
+    const phone = card.matched.includes('phone'), email = card.matched.includes('email');
+    const [ar, en] = phone && email ? ['الرقم والإيميل دول موجودين قبل كده', 'This number and email are already registered'] : email ? ['الإيميل ده موجود قبل كده', 'This email is already registered'] : ['الرقم ده موجود قبل كده', 'This number is already registered'];
+    const who = card.owner && card.owner.name;
+    return `${ar}: ${card.name} (${card.customerNo})${who ? `، مع ${who}` : '، ولسه من غير موظف'}. / ${en}: ${card.name} (${card.customerNo})${who ? `, with ${who}` : ', with no employee yet'}.`;
 }
 
 async function duplicateCards(req, matches) {
     const namePolicy = await getSetting('customers.lookupNamePolicy');
     return matches.map((m) => {
         const access = customerAccess({ actor: req.user, grants: req.user.grants, customer: m.candidate });
-        return { ...basicCard(m.candidate, access, { namePolicy }), matched: m.matched, strong: m.strong };
+        return { ...basicCard(m.candidate, access, { namePolicy }), matched: m.matched, from: m.from, strong: m.strong };
     });
 }
 
@@ -242,6 +282,7 @@ exports.numberFree = async (req, res) => {
 exports.changeNumber = async (req, res) => {
     const customer = await Customer.findById(req.params.id);
     if (!customer || customer.status === 'merged') throw new HttpError(404, 'Not found.');
+    assertThere(customer);
     if (req.body.confirm !== true) throw new HttpError(400, 'لازم تأكيد تغيير الرقم. / The change must be confirmed.', 'CONFIRM_REQUIRED');
     const no = await freeCustomerNo(req, req.body.customerNo, customer._id);
     const before = customer.customerNo;
@@ -266,8 +307,9 @@ exports.create = async (req, res) => {
     if (matches.some((m) => m.strong)) {
         return res.status(409).json({ message: 'يوجد عميل مسجل بنفس رقم الهوية أو الجواز. / A customer with this identity number already exists.', code: 'DUPLICATE', matches: await duplicateCards(req, matches) });
     }
-    if (matches.length && req.body.confirmNotDuplicate !== true) {
-        return res.status(409).json({ message: 'يوجد عملاء ببيانات مشابهة. راجعهم قبل الإنشاء. / Similar customers exist. Review them first.', code: 'POSSIBLE_DUPLICATE', matches: await duplicateCards(req, matches) });
+    if (matches.length && !(req.body.confirmNotDuplicate === true && mayRepeat(req))) {
+        const cards = await duplicateCards(req, matches);
+        return res.status(409).json({ message: takenMessage(cards[0]), code: 'POSSIBLE_DUPLICATE', matches: cards, canConfirm: mayRepeat(req) });
     }
 
     const ownerId = oid(req.body.owner) || (P.isStaffRole(req.user.role) ? oid(req.user.id) : null);
@@ -336,13 +378,24 @@ exports.update = async (req, res) => {
         throw new HttpError(403, 'الاسم مكتوب على شهادات صادرة: يعدّله رئيس مجلس الإدارة أو المدير التنفيذي، أو يطلبه العميل من صفحته. / The name is on issued certificates: the chairman changes it, or the customer asks from their profile.', 'NAME_LOCKED');
     }
 
+    // only what changes now is compared: a number the file already had is not this person's doing
+    const was = customer.contact || {};
+    const newPhone = (k) => (input.contact[k] !== undefined && data.normalizePhone(input.contact[k]) !== data.normalizePhone(was[k]) ? input.contact[k] : undefined);
     const keys = data.duplicateKeys({
-        phone: input.contact.phone, phone2: input.contact.phone2, email: input.contact.email,
+        phone: newPhone('phone'), phone2: newPhone('phone2'), whatsapp: newPhone('whatsapp'),
+        email: input.contact.email !== undefined && input.contact.email !== data.normalizeEmail(was.email) ? input.contact.email : undefined,
         nationalId: input.identity.nationalId, passport: input.identity.passport
     });
     const matches = await findDuplicates(keys, customer._id);
     if (matches.some((m) => m.strong)) {
         return res.status(409).json({ message: 'رقم الهوية أو الجواز مسجل لعميل آخر. / This identity number belongs to another customer.', code: 'DUPLICATE', matches: await duplicateCards(req, matches) });
+    }
+    // an employee does not move a file onto a number or email that is someone else's; a second number
+    // or WhatsApp may be shared at home, so those only show who else has them
+    const taken = matches.filter((m) => m.from.includes('phone') || m.from.includes('email'));
+    if (taken.length && !mayRepeat(req)) {
+        const cards = await duplicateCards(req, taken);
+        return res.status(409).json({ message: takenMessage(cards[0]), code: 'POSSIBLE_DUPLICATE', matches: cards, canConfirm: false });
     }
 
     const before = customer.toObject();
@@ -427,7 +480,7 @@ exports.lookup = async (req, res) => {
     or.push({ 'identity.nationalIdIdx': fieldCrypto.blindIndex(q, 'national_id') });
     or.push({ 'identity.passportIdx': fieldCrypto.blindIndex(q, 'passport') });
     for (const k of data.duplicateKeys({ phone: q, email: q.includes('@') ? q : '' })) if (k.kind !== 'national_id' && k.kind !== 'passport') or.push({ [k.field]: k.value });
-    const found = await Customer.find({ $or: or, status: { $ne: 'merged' } }).populate(POPULATE).limit(5);
+    const found = await Customer.find({ $or: or, status: { $ne: 'merged' }, erasedAt: null }).populate(POPULATE).limit(5);
     const namePolicy = await getSetting('customers.lookupNamePolicy');
     const items = [];
     for (const c of found) {
@@ -453,7 +506,7 @@ exports.search = async (req, res) => {
     const q = String(req.query.q || '').trim().slice(0, 80);
     if (q.length < 2) return res.json({ items: [] });
     const fuzzy = require('../../lib/fuzzySearch');
-    const pool = await Customer.find({ status: { $ne: 'merged' } })
+    const pool = await Customer.find({ status: { $ne: 'merged' }, erasedAt: null })
         .select('customerNo previousNumbers nameAr nameEn contact.phone contact.phoneNorm contact.phone2 contact.whatsapp contact.email')
         .lean();
     const ranked = fuzzy.rank(q, pool, { limit: 30 });
@@ -485,11 +538,13 @@ exports.search = async (req, res) => {
 
 // ---- duplicates and merge ----
 
+// While a number or an email is being typed: is it somebody's already?
 exports.checkDuplicates = async (req, res) => {
     const b = req.body || {};
-    const keys = data.duplicateKeys({ phone: b.phone, phone2: b.phone2, email: b.email, nationalId: b.nationalId, passport: b.passport });
-    const matches = await findDuplicates(keys, oid(b.excludeId));
-    res.json({ matches: await duplicateCards(req, matches) });
+    const keys = data.duplicateKeys({ phone: b.phone, phone2: b.phone2, whatsapp: b.whatsapp, email: b.email, nationalId: b.nationalId, passport: b.passport });
+    const matches = await duplicateCards(req, await findDuplicates(keys, oid(b.excludeId)));
+    if (matches.length) await audit.record(req, { action: 'customer.duplicate_found', resource: 'customers', summary: `Already registered: ${matches.map((m) => m.customerNo).join(', ')}`, meta: { results: matches.map((m) => m.customerNo) } });
+    res.json({ matches, canConfirm: mayRepeat(req) });
 };
 
 // Groups of files that share a phone, email or identity number
@@ -531,6 +586,7 @@ exports.merge = async (req, res) => {
     const source = await Customer.findById(oid(req.body.sourceId));
     if (!target || !source) throw new HttpError(404, 'Not found.');
     if (String(target._id) === String(source._id)) throw new HttpError(400, 'اختر ملفين مختلفين. / Choose two different files.');
+    for (const c of [target, source]) assertThere(c);
     if (target.status === 'merged' || source.status === 'merged') throw new HttpError(400, 'أحد الملفين مدمج بالفعل. / One of the files was already merged.');
     const reason = str(req.body.reason, 500);
     if (!reason) throw new HttpError(400, 'سبب الدمج مطلوب. / A reason is required.', 'REASON_REQUIRED');
@@ -567,6 +623,7 @@ exports.merge = async (req, res) => {
         tasks: (await Task.updateMany({ customer: source._id }, move)).modifiedCount,
         documents: (await CustomerDocument.updateMany({ customer: source._id }, move)).modifiedCount,
         receipts: (await require('../../models/TransferReceipt').updateMany({ customer: source._id }, move)).modifiedCount,
+        requests: (await require('../../models/Inquiry').updateMany({ customer: source._id }, move)).modifiedCount,
         accessRequests: (await AccessRequest.updateMany({ customer: source._id }, move)).modifiedCount,
         events: (await CustomerEvent.updateMany({ customer: source._id }, { $set: { customer: target._id, movedFrom: source._id } })).modifiedCount
     };

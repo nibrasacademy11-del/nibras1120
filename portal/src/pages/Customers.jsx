@@ -6,34 +6,12 @@ import { useAuth } from '../auth.jsx';
 import { useI18n } from '../i18n.jsx';
 import { EnumSelect, ErrorBox, Field, Loading, Modal, Pager, Pill, StaffSelect, useAction, useLoad, useStaff, useTyped } from '../components/ui.jsx';
 import CountrySelect from '../components/CountrySelect.jsx';
+import { Taken, TakenMark, useDuplicates } from '../components/Duplicates.jsx';
 import { ProfileRequestsBanner } from './ProfileRequests.jsx';
 import { rulesOk } from '../rules.js';
 
 const STATUSES = ['lead', 'interested', 'customer', 'lost', 'inactive'];
 export const SOURCES = ['website', 'facebook', 'instagram', 'tiktok', 'snapchat', 'google', 'whatsapp', 'phone', 'referral', 'walk_in', 'corporate', 'event', 'other'];
-
-export function DuplicateList({ matches }) {
-  const { t, en } = useI18n();
-  return (
-    <div className="table-wrap">
-      <table className="table">
-        <thead><tr><th>{t('customerNo')}</th><th>{t('name')}</th><th>{t('owner')}</th><th>{t('status')}</th><th>{t('matchedBy')}</th><th /></tr></thead>
-        <tbody>
-          {matches.map((m) => (
-            <tr key={m.id}>
-              <td dir="ltr">{m.customerNo}</td>
-              <td>{m.name}</td>
-              <td>{m.owner ? m.owner.name : t('unassigned')}</td>
-              <td><Pill value={m.status}>{en('status', m.status)}</Pill></td>
-              <td>{m.matched.map((k) => t(k === 'national_id' ? 'nationalId' : k)).join('، ')}</td>
-              <td><Link to={`/customers/${m.id}`}>{t('open_file')}</Link></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
 
 // While the owner types a number: is it free? (asked half a second after typing stops)
 export function NumberCheck({ value, except }) {
@@ -58,14 +36,15 @@ export function CustomerForm({ onClose, onCreated }) {
   const { can, me } = useAuth();
   const typesNumber = ['super_admin', 'assistant'].includes(me?.user?.role);
   const [f, setF] = useState({ customerNo: '', nameAr: '', nameEn: '', phone: '', email: '', whatsapp: '', country: '', city: '', source: 'phone', sourceDetail: '', status: 'lead', nationality: '', nationalId: '', passport: '', owner: '' });
-  const [dups, setDups] = useState(null);
-  const { busy, error, setError, run } = useAction();
+  const { busy, error, run } = useAction();
   const set = (k) => (e) => setF({ ...f, [k]: e.target ? e.target.value : e });
   const canAssign = can('customers.manage', 'team');
   const canIdentity = can('customer_identity.create');
+  const same = useDuplicates({ phone: f.phone, whatsapp: f.whatsapp, email: f.email, nationalId: f.nationalId, passport: f.passport });
+  const strong = same.matches.some((m) => m.strong);
+  const blocked = same.matches.length > 0 && (strong || !same.canConfirm);
 
   async function submit(confirm) {
-    setDups(null);
     try {
       const body = {
         nameAr: f.nameAr, nameEn: f.nameEn, country: f.country, source: f.source, sourceDetail: f.sourceDetail, status: f.status,
@@ -77,23 +56,19 @@ export function CustomerForm({ onClose, onCreated }) {
       };
       const d = await run(() => api('/api/v2/customers', { method: 'POST', body }));
       onCreated(d.item);
-    } catch (e) {
-      if (e.code === 'DUPLICATE' || e.code === 'POSSIBLE_DUPLICATE') {
-        setError('');
-        setDups({ strong: e.code === 'DUPLICATE', matches: e.body.matches });
-      }
-    }
+    } catch { /* shown in the form */ }
   }
 
   return (
     <Modal title={t('newCustomer')} onClose={onClose} wide>
-      <form className="form-grid" onSubmit={(e) => { e.preventDefault(); if (rulesOk(e.currentTarget)) submit(false); }}>
+      <form className="form-grid" onSubmit={(e) => { e.preventDefault(); if (rulesOk(e.currentTarget)) submit(same.matches.length > 0); }}>
         {typesNumber && <Field label={t('customerNo')} hint={t('customerNoHint')}><input dir="ltr" data-rule="customerNo" value={f.customerNo} onChange={set('customerNo')} placeholder={t('customerNoAuto')} /><NumberCheck value={f.customerNo} /></Field>}
         <Field label={`${t('nameAr')} *`}><input required data-rule="nameAr" value={f.nameAr} onChange={set('nameAr')} /></Field>
         <Field label={t('nameEn')}><input dir="ltr" data-rule="nameEn" value={f.nameEn} onChange={set('nameEn')} /></Field>
-        <Field label={t('phone')}><input dir="ltr" inputMode="tel" data-rule="phone" value={f.phone} onChange={set('phone')} /></Field>
-        <Field label={t('email')}><input dir="ltr" type="email" data-rule="email" value={f.email} onChange={set('email')} /></Field>
-        <Field label={t('whatsapp')}><input dir="ltr" data-rule="phone" value={f.whatsapp} onChange={set('whatsapp')} /></Field>
+        <Field label={t('phone')}><input dir="ltr" inputMode="tel" data-rule="phone" value={f.phone} onChange={set('phone')} /><TakenMark matches={same.matches} field="phone" /></Field>
+        <Field label={t('email')}><input dir="ltr" type="email" data-rule="email" value={f.email} onChange={set('email')} /><TakenMark matches={same.matches} field="email" /></Field>
+        <Field label={t('whatsapp')}><input dir="ltr" data-rule="phone" value={f.whatsapp} onChange={set('whatsapp')} /><TakenMark matches={same.matches} field="whatsapp" /></Field>
+        <Taken {...same} />
         <Field label={t('country')}><CountrySelect value={f.country} onChange={set('country')} /></Field>
         <Field label={t('city')}><input value={f.city} onChange={set('city')} /></Field>
         <Field label={t('source')}><EnumSelect group="source" options={SOURCES} value={f.source} onChange={set('source')} /></Field>
@@ -102,22 +77,15 @@ export function CustomerForm({ onClose, onCreated }) {
         {canIdentity && (
           <>
             <Field label={t('nationality')}><CountrySelect value={f.nationality} onChange={set('nationality')} /></Field>
-            <Field label={t('nationalId')}><input dir="ltr" autoComplete="off" data-rule="nationalId" value={f.nationalId} onChange={set('nationalId')} /></Field>
-            <Field label={t('passport')}><input dir="ltr" autoComplete="off" data-rule="passport" value={f.passport} onChange={set('passport')} /></Field>
+            <Field label={t('nationalId')}><input dir="ltr" autoComplete="off" data-rule="nationalId" value={f.nationalId} onChange={set('nationalId')} /><TakenMark matches={same.matches} field="nationalId" /></Field>
+            <Field label={t('passport')}><input dir="ltr" autoComplete="off" data-rule="passport" value={f.passport} onChange={set('passport')} /><TakenMark matches={same.matches} field="passport" /></Field>
           </>
         )}
         {canAssign && <Field label={t('owner')}><StaffSelect value={f.owner} onChange={set('owner')} allowEmpty teamIds={can('customers.manage', 'all') ? undefined : me.user.teamIds || []} meId={me.user.id} /></Field>}
 
-        {dups && (
-          <div className="field--wide">
-            <div className={`alert ${dups.strong ? 'alert--error' : 'alert--warn'}`}>{dups.strong ? t('strongDuplicate') : `${t('possibleDuplicates')}. ${t('duplicateHint')}`}</div>
-            <DuplicateList matches={dups.matches} />
-          </div>
-        )}
         <div className="field--wide"><ErrorBox error={error} /></div>
         <div className="row field--wide">
-          <button className="btn btn--primary" disabled={busy}>{busy ? t('saving') : t('save')}</button>
-          {dups && !dups.strong && <button type="button" className="btn btn--ghost" disabled={busy} onClick={() => submit(true)}>{t('createAnyway')}</button>}
+          <button className="btn btn--primary" disabled={busy || blocked}>{busy ? t('saving') : same.matches.length && !blocked ? t('createAnyway') : t('save')}</button>
           <button type="button" className="btn btn--ghost" onClick={onClose}>{t('cancel')}</button>
         </div>
         <p className="muted field--wide">{en('section', 'contact')}: {t('phone')} / {t('email')} — {t('required')}</p>
@@ -228,8 +196,10 @@ export default function Customers() {
   const [creating, setCreating] = useState(false);
   const [selected, setSelected] = useState([]);
   const page = parseInt(params.get('page') || '1', 10);
+  const tab = ['forms', 'accounts'].includes(params.get('tab')) ? params.get('tab') : '';
   const query = new URLSearchParams(params);
   query.set('limit', '50');
+  query.set('counts', '1');
   const state = useLoad(`/api/v2/customers?${query}`);
   const canAssign = can('customers.manage', 'team');
   const canSelect = canAssign || can('tasks.create');
@@ -257,6 +227,13 @@ export default function Customers() {
       <ProfileRequestsBanner />
       {searchesAll && <SmartSearch />}
 
+      <div className="tabs" role="tablist">
+        {[['', 'cu_tabAll', 'all'], ['forms', 'cu_tabForms', 'forms'], ['accounts', 'cu_tabAccounts', 'accounts']].map(([k, label, n]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={`tab${tab === k ? ' active' : ''}`} onClick={() => setParam('tab', k)}>{t(label)}{state.data?.counts && <span className="tab__n">{state.data.counts[n]}</span>}</button>
+        ))}
+      </div>
+      {tab && <p className="muted">{t(tab === 'forms' ? 'cu_formsHint' : 'cu_accountsHint')}</p>}
+
       <form className="card filters" onSubmit={(e) => { e.preventDefault(); setParam('q', q.trim()); }}>
         <Field label={t('search')}><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('searchHint')} /></Field>
         <Field label={t('status')}><EnumSelect group="status" options={STATUSES} value={params.get('status')} onChange={(v) => setParam('status', v)} allowEmpty emptyLabel={t('all')} /></Field>
@@ -278,14 +255,19 @@ export default function Customers() {
 
       <section className="card">
         <Loading state={state}>
-          {(d) => { const showAccounts = d.items.some((c) => c.account !== undefined); return (!d.items.length ? <p className="muted">{t('noResults')}</p> : (
+          {(d) => { const showAccounts = d.items.some((c) => c.account !== undefined); const plain = !tab; return (!d.items.length ? <p className="muted">{t('noResults')}</p> : (
             <>
               <div className="table-wrap table-wrap--cards cu-cards">
                 <table className="table table--hover">
                   <thead>
                     <tr>
                       {canSelect && <th />}
-                      <th>{t('customerNo')}</th><th>{t('name')}</th><th>{t('phone')}</th><th>{t('status')}</th><th>{t('owner')}</th><th>{t('source')}</th><th>{t('registeredAt')}</th><th>{t('nextFollowUp')}</th>{showAccounts && <th>{t('ca_col')}</th>}
+                      <th>{t('customerNo')}</th><th>{t('name')}</th><th>{t('phone')}</th>
+                      {tab === 'forms' && <><th>{t('cu_formProgram')}</th><th>{t('cu_formAt')}</th></>}
+                      {tab === 'accounts' && <><th>{t('cu_accountEmail')}</th><th>{t('cu_accountSince')}</th></>}
+                      <th>{t('status')}</th><th>{t('owner')}</th>
+                      {plain && <><th>{t('source')}</th><th>{t('registeredAt')}</th><th>{t('nextFollowUp')}</th></>}
+                      {showAccounts && <th>{t('ca_col')}</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -295,11 +277,17 @@ export default function Customers() {
                         <td data-label={t('customerNo')} className="nowrap"><bdi dir="ltr">{c.customerNo}</bdi></td>
                         <td className="cell-name"><strong>{c.nameAr || c.name}</strong>{c.tags && c.tags.length > 0 && <div className="tags">{c.tags.map((x) => <span key={x} className="tag">{x}</span>)}</div>}</td>
                         <td data-label={t('phone')} className="nowrap"><bdi dir="ltr">{c.contact ? c.contact.phone : '—'}</bdi></td>
+                        {tab === 'forms' && c.form && <><td data-label={t('cu_formProgram')}>{c.form.program || '—'}</td><td data-label={t('cu_formAt')} className="nowrap">{fmtDay(c.form.at)}</td></>}
+                        {tab === 'accounts' && c.account !== undefined && <><td data-label={t('cu_accountEmail')}><bdi dir="ltr" className="email-cell">{c.account?.email || '—'}</bdi></td><td data-label={t('cu_accountSince')} className="nowrap">{c.account ? fmtDay(c.account.since) : '—'}</td></>}
                         <td className="cell-status"><Pill value={c.status}>{en('status', c.status)}</Pill></td>
                         <td data-label={t('owner')}>{c.owner ? c.owner.name : <span className="muted">{t('unassigned')}</span>}</td>
-                        <td data-label={t('source')} className="cell-extra">{en('source', c.source)}</td>
-                        <td data-label={t('registeredAt')} className="nowrap">{fmtDay(c.registeredAt)}</td>
-                        <td data-label={t('nextFollowUp')} className={`nowrap${c.nextFollowUpAt ? '' : ' cell-extra'}`}>{c.nextFollowUpAt ? fmtDay(c.nextFollowUpAt) : '—'}</td>
+                        {plain && (
+                          <>
+                            <td data-label={t('source')} className="cell-extra">{en('source', c.source)}</td>
+                            <td data-label={t('registeredAt')} className="nowrap">{fmtDay(c.registeredAt)}</td>
+                            <td data-label={t('nextFollowUp')} className={`nowrap${c.nextFollowUpAt ? '' : ' cell-extra'}`}>{c.nextFollowUpAt ? fmtDay(c.nextFollowUpAt) : '—'}</td>
+                          </>
+                        )}
                         {showAccounts && <td data-label={t('ca_col')} className="nowrap cell-extra">{!c.account ? <span className="muted">{t('ca_none_short')}</span> : <Pill tone={{ verified: 'ok', temporary: 'warn', unverified: 'muted', disabled: 'muted' }[c.account.state]}>{t({ verified: 'ca_verified', temporary: 'ca_temporary', unverified: 'ca_notVerified', disabled: 'inactive' }[c.account.state])}</Pill>}</td>}
                       </tr>
                     ))}

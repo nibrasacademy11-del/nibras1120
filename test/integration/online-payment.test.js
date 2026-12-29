@@ -88,7 +88,7 @@ test('online payment', { skip }, async (t) => {
 
     let visitor;
     try {
-        const [owner, gm, emp, buyer] = [await mk('super_admin'), await mk('assistant'), await mk('employee'), await mk('user')];
+        const [owner, gm, emp, buyer, boss] = [await mk('super_admin'), await mk('assistant'), await mk('employee'), await mk('user'), await mk('team_leader')];
         await Employee.create({ user: emp._id, employeeNo: `E-${n}`, nameAr: emp.name, commissionRate: 5 });
         visitor = await client(null);
         const [o, e, b] = [await client(owner), await client(emp), await client(buyer)];
@@ -238,34 +238,38 @@ test('online payment', { skip }, async (t) => {
             assert.equal((await b('POST', '/api/v2/my/pay', { charge: mine._id })).data.code, 'NOTHING_OWED');
         });
 
-        await t.test('an employee sends a link: for an amount owed, or for a program at the agreed price', async () => {
-            const [c, theirs] = [await file({ owner: emp._id }), await file()];
+        await t.test('a team leader sends a link: for an amount owed, or for a program at the agreed price', async () => {
+            const team = await m('Team').create({ code: `OP-${n}`, nameAr: 'فريق', leader: boss._id });
+            const [c, theirs] = [await file({ owner: emp._id, team: team._id }), await file()];
             const charge = await F.Charge.create({ chargeNo: `CH-op3-${n}`, customer: c._id, description: 'ماجستير', currency: 'SAR', listAmount: 5000, netAmount: 5000, owner: emp._id, installments: [{ no: 1, dueDate: new Date(), amount: 5000 }] });
-            assert.equal((await e('POST', '/api/v2/payment-links', { customer: theirs._id, charge: charge._id, amount: 5 })).status, 404);
-            assert.equal((await e('POST', '/api/v2/payment-links', { customer: c._id, charge: charge._id, amount: 5001 })).data.code, 'TOO_MUCH');
-            assert.equal((await e('POST', '/api/v2/payment-links', { customer: c._id, charge: charge._id, amount: 0 })).status, 400);
+            const l = await client(boss);
+            assert.equal((await e('POST', '/api/v2/payment-links', { customer: c._id, charge: charge._id, amount: 5 })).data.code, 'LEADERS_ONLY');
+            assert.equal((await l('POST', '/api/v2/payment-links', { customer: theirs._id, charge: charge._id, amount: 5 })).status, 404);
+            assert.equal((await l('POST', '/api/v2/payment-links', { customer: c._id, charge: charge._id, amount: 5001 })).data.code, 'TOO_MUCH');
+            assert.equal((await l('POST', '/api/v2/payment-links', { customer: c._id, charge: charge._id, amount: 0 })).status, 400);
             assert.equal((await b('POST', '/api/v2/payment-links', { customer: c._id, charge: charge._id, amount: 5 })).status, 403);
-            const link = (await e('POST', '/api/v2/payment-links', { customer: c._id, charge: charge._id, amount: 1250 })).data.item;
-            assert.match(link.url, /fawaterk/);
+            const link = (await l('POST', '/api/v2/payment-links', { customer: c._id, charge: charge._id, amount: 1250 })).data.item;
+            assert.match(link.link, /^https:\/\/site\.test\/pay\/[a-f0-9]{40}$/);
             assert.equal((await e('GET', `/api/v2/customers/${c._id}/payment-links`)).data.items.length, 1);
 
             const prog = await course({ price: 3000 });
-            const deal = (await e('POST', '/api/v2/payment-links', { customer: c._id, program: prog._id, amount: 2200, currency: 'SAR' })).data.item;
+            const deal = (await l('POST', '/api/v2/payment-links', { customer: c._id, program: prog._id, amount: 2200, currency: 'SAR' })).data.item;
             pay(deal.invoiceId);
             assert.equal((await e('POST', `/api/v2/online-payments/${deal.id}/check`)).data.item.status, 'paid');
             const enr = await Enrollment.findOne({ customer: c._id, program: prog._id }).lean();
             const made = await F.Charge.findOne({ enrollment: enr._id }).lean();
             assert.deepEqual([made.netAmount, made.currency], [2200, 'SAR']);
             // in the program with an amount now: a new link goes on that amount
-            assert.equal((await e('POST', '/api/v2/payment-links', { customer: c._id, program: prog._id, amount: 100, currency: 'SAR' })).data.code, 'HAS_CHARGE');
+            assert.equal((await l('POST', '/api/v2/payment-links', { customer: c._id, program: prog._id, amount: 100, currency: 'SAR' })).data.code, 'HAS_CHARGE');
 
             // cancelled, then paid on the page the customer still had open: the money is recorded all the same
-            assert.equal((await e('POST', `/api/v2/online-payments/${link.id}/cancel`)).status, 200);
+            assert.equal((await e('POST', `/api/v2/online-payments/${link.id}/cancel`)).status, 403);
+            assert.equal((await l('POST', `/api/v2/online-payments/${link.id}/cancel`)).status, 200);
             pay(link.invoiceId);
             await online.checkOpen();
             assert.equal((await OnlinePayment.findById(link.id)).status, 'paid');
             assert.equal((await F.Payment.findOne({ charge: charge._id })).amount, 1250);
-            assert.equal((await e('POST', `/api/v2/online-payments/${link.id}/cancel`)).data.code, 'ALREADY_PAID');
+            assert.equal((await l('POST', `/api/v2/online-payments/${link.id}/cancel`)).data.code, 'ALREADY_PAID');
         });
 
         await t.test('paid twice, more than owed, or on a cancelled amount: recorded, and management is told', async () => {

@@ -165,7 +165,7 @@ input[type="number"], input[type="date"], input[type="month"], input[type="time"
 p.muted.op-facts { display: block; }
 .op-alert { margin: 0; padding: 10px 12px; border: 1px solid var(--warn-border); border-radius: 10px; background: var(--warn-bg, transparent); }
 
-.chips + .wo-grid, .chips + .notice { margin-top: 14px; }
+.chips + .wo-grid, .chips + .notice, .chips + .card { margin-top: 14px; }
 
 /* the conversation of a training group (28 Dec 2026) */
 .gchat { display: grid; gap: 12px; }
@@ -176,3 +176,8 @@ p.muted.op-facts { display: block; }
 .gchat__list > li.is-reported { border-color: #b3261e; }
 .gchat__stop { margin-inline-start: 16px; }
 .gchat__stopped { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; }
+
+/* A payment link: whose it is */
+.op-who { margin: 0; padding: 14px 16px 12px; border: 1px solid var(--border); border-radius: 12px; min-width: 0; }
+.op-who legend { padding-inline: 6px; font-weight: 700; }
+.op-who > small { display: block; margin-top: 10px; }

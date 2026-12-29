@@ -134,6 +134,25 @@ test('duplicate keys and explanations', () => {
     assert.deepEqual(m[1].matched, ['phone']);
 });
 
+test('a number is found in any of the three, with or without its country code', () => {
+    const found = (typed, contact, account) => data.explainMatches(data.duplicateKeys(typed), [{ contact, identity: {}, account }])[0];
+    // written as the second number or as WhatsApp, with spaces
+    assert.deepEqual(found({ phone: '+966 50 123 4567' }, { phoneNorm: '', phone2: '0501234567' }).from, ['phone']);
+    assert.deepEqual(found({ whatsapp: '0501234567' }, { phoneNorm: '501234567' }).from, ['whatsapp']);
+    // Kuwait, Qatar, Bahrain, Oman: 8 digits, typed without the code
+    assert.ok(found({ phone: '33123456' }, { phoneNorm: '433123456' }));
+    assert.ok(found({ phone: '+97433123456' }, { phoneNorm: '33123456' }));
+    assert.equal(found({ phone: '0533123456' }, { phoneNorm: '433123456' }), undefined, 'two 9-digit numbers are two numbers');
+    // the same number typed twice is one match that names both fields
+    assert.deepEqual(found({ phone: '0501234567', whatsapp: '+966501234567' }, { phoneNorm: '501234567' }).from, ['phone', 'whatsapp']);
+    // the email they sign in with, when the file has another
+    assert.deepEqual(found({ email: 'New@Mail.com' }, { email: 'old@mail.com' }, { email: 'new@mail.com' }).from, ['email']);
+    // the search in the database agrees
+    const rx = data.phoneRx('501234567');
+    for (const v of ['+966 50-123-4567', '0501234567', '00966501234567']) assert.ok(rx.test(v), v);
+    assert.equal(rx.test('05012345678'), false);
+});
+
 test('merge fills only empty fields and reports conflicts', () => {
     const target = { status: 'lead', tags: ['a'], registeredAt: new Date('2026-05-01'), country: 'Egypt', contact: { phone: '0111', email: '' }, identity: { nationalIdEnc: '' } };
     const source = { status: 'customer', tags: ['b', 'a'], registeredAt: new Date('2025-01-01'), country: 'KSA', contact: { phone: '0122', email: 'x@y.com' }, identity: { nationalIdEnc: 'v1.zz', nationalIdIdx: 'h', nationalIdLast4: '1234' } };

@@ -1608,3 +1608,41 @@ input[aria-invalid="true"] { border-color: #b42318 !important; box-shadow: 0 0 0
   .table-wrap--cards .cell-actions { grid-column: 1 / -1; }
   .table-wrap--cards .cell-actions:empty { display: none; }
 }
+
+/* The password window (29 Dec 2026) */
+.pw-now { display: grid; gap: 8px; padding: 14px 16px; margin-bottom: 18px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg); }
+.pw-now__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pw-now__dots { letter-spacing: .3em; color: var(--muted); }
+.pw-now__own { margin: 0; line-height: 1.75; }
+.pw-input { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pw-input input { flex: 1 1 200px; min-width: 0; }
+
+/* "Already registered", shown while a number or an email is typed (29 Dec 2026) */
+.taken { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid #e6c9a0; border-radius: 14px; background: #fdf6ea; }
+.taken__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.taken__row > div { display: grid; gap: 2px; min-width: 0; }
+.taken__row strong { color: var(--primary); }
+.taken p { margin: 0; line-height: 1.7; color: var(--ink-soft, var(--muted)); }
+
+/* The number beside a tab's name */
+.tab__n { min-width: 24px; padding: 1px 8px; border-radius: 999px; background: #eef0f4; color: var(--muted); font-size: .78rem; font-weight: 700; text-align: center; }
+.tab.active .tab__n { background: #fff; color: var(--primary); }
+.email-cell { overflow-wrap: anywhere; }
+
+/* Choosing one of two, with a line about each */
+.pick-cards { display: grid; gap: 10px; }
+.pick-card { display: flex; gap: 12px; align-items: flex-start; padding: 13px 15px; border: 1.5px solid var(--border); border-radius: 12px; cursor: pointer; }
+.pick-card input { margin-top: 4px; accent-color: var(--primary); }
+.pick-card.on { border-color: var(--primary); background: var(--primary-light); }
+.pick-card strong, .pick-card small { display: block; }
+.pick-card small { color: var(--muted); margin-top: 2px; }
+.pick-card:focus-within { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* Deleting a customer: what goes beside what stays */
+.dc-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.dc-box { padding: 13px 15px; border-radius: 12px; background: #f4f6f9; }
+.dc-box--go { background: #fdf1f1; }
+.dc-box h3 { margin: 0 0 6px; font-size: .95rem; }
+.dc-box ul { margin: 0; padding-inline-start: 18px; }
+.dc-box li { margin: 3px 0; overflow-wrap: anywhere; }
+.btn--danger-text { color: var(--danger); }

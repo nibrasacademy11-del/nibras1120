@@ -65,7 +65,7 @@ export const MENUS = {
   // A team leader: their own work and their team
   team_leader: [
     { to: '/', key: 'navMyDay', icon: '⌂', end: true },
-    { to: '/customers', key: 'navMyCustomers', icon: '◉', tabs: [T('/customers', 'navMyCustomers'), T('/lookup', 'nv_lookup'), T('/access-requests', 'nv_access')] },
+    { to: '/customers', key: 'navMyCustomers', icon: '◉', tabs: [T('/customers', 'navMyCustomers'), T('/payment-links', 'op_links'), T('/lookup', 'nv_lookup'), T('/access-requests', 'nv_access')] },
     { to: '/my-team', key: 'mt_title', icon: '⚑', tabs: [T('/my-team', 'mt_title'), T('/performance', 'reviewsNav')] },
     { to: '/tasks', key: 'tasks', icon: '✓' },
     { to: '/attendance', key: 'navMyAttendance', icon: '◷', tabs: [T('/attendance', 'navMyAttendance'), T('/leaves', 'navMyLeaves')] },
@@ -74,7 +74,7 @@ export const MENUS = {
   // The teams manager (24 Dec 2026): the leader's menu, over all their teams
   team_manager: [
     { to: '/', key: 'navMyDay', icon: '⌂', end: true },
-    { to: '/customers', key: 'navMyCustomers', icon: '◉', tabs: [T('/customers', 'navMyCustomers'), T('/lookup', 'nv_lookup'), T('/access-requests', 'nv_access')] },
+    { to: '/customers', key: 'navMyCustomers', icon: '◉', tabs: [T('/customers', 'navMyCustomers'), T('/payment-links', 'op_links'), T('/lookup', 'nv_lookup'), T('/access-requests', 'nv_access')] },
     { to: '/my-team', key: 'mt_teams', icon: '⚑', tabs: [T('/my-team', 'mt_teams'), T('/performance', 'reviewsNav')] },
     { to: '/tasks', key: 'tasks', icon: '✓' },
     { to: '/attendance', key: 'navMyAttendance', icon: '◷', tabs: [T('/attendance', 'navMyAttendance'), T('/leaves', 'navMyLeaves')] },

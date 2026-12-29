@@ -103,7 +103,7 @@ app.use((req, res, next) => {
     const p = req.path;
     if (p === '/' || p === '/index.html') return res.redirect(302, zone === 'cms' ? '/portal/website' : '/portal/');
     // The public site lives on www; the forgot/reset-password pages stay, so staff reset on staff.*
-    const publicPage = (/^\/(pages|en|programs|r|a|articles)\//.test(p) || p === '/articles') && !/(forgot|reset)-password\.html$/.test(p) && p !== '/pages/404.html';
+    const publicPage = (/^\/(pages|en|programs|r|a|articles|pay)\//.test(p) || p === '/articles') && !/(forgot|reset)-password\.html$/.test(p) && p !== '/pages/404.html';
     if (publicPage || p === '/sitemap.xml' || p === '/llms.txt') return res.redirect(301, zones.urls(req).site + req.originalUrl);
     next();
 });
@@ -192,6 +192,12 @@ app.get('/api/ref/contact', (req, res, next) => require('./modules/crm/staffCont
 app.get(['/r/:code', '/r/:code/:where'], (req, res, next) => require('./lib/referral').landing(req, res).catch(next));
 // the link of an advertisement
 app.get('/a/:code', (req, res, next) => connectDB().then(() => adSource.landing(req, res)).catch(next));
+
+// A payment link the team sent to a customer (29 Dec 2026): opens the payment page on that link
+app.get(['/pay/:key', '/en/pay/:key'], (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.redirect(302, `/pages/${req.path.startsWith('/en/') ? 'en' : 'ar'}/payment.html?p=${/^[a-f0-9]{40}$/.test(req.params.key) ? req.params.key : ''}`);
+});
 
 // The phone app (29 Dec 2026): a short address to share, and the Android file itself
 app.get(['/app', '/app/'], (req, res) => res.redirect(302, `/pages/${/^en\b/i.test(req.get('accept-language') || '') ? 'en' : 'ar'}/app.html`));

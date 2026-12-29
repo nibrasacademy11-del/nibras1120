@@ -139,7 +139,7 @@ exports.previewMembers = async (req, res) => {
         for (const line of lines) {
             const or = line.lookups.map(L.lookupQuery).filter(Boolean);
             if (!or.length) { notFound.push(line.raw); continue; }
-            const matches = await Customer.find({ $or: or, status: { $ne: 'merged' } }).select('customerNo nameAr owner team contact.email contact.phoneNorm identity.nationalIdIdx identity.passportIdx').limit(5).lean();
+            const matches = await Customer.find({ $or: or, status: { $ne: 'merged' }, erasedAt: null }).select('customerNo nameAr owner team contact.email contact.phoneNorm identity.nationalIdIdx identity.passportIdx').limit(5).lean();
             if (!matches.length) notFound.push(line.raw);
             else if (matches.length > 1) ambiguous.push({ line: line.raw, matches: matches.map((m) => ({ _id: m._id, customerNo: m.customerNo, nameAr: m.nameAr })) });
             else {
@@ -187,7 +187,7 @@ exports.addMembers = async (req, res) => {
     const enroll = req.body.enroll === true;
     if (enroll && P.scopeFor(req.user.grants, 'enrollments.create') !== 'all') throw new HttpError(403, 'Forbidden.');
     const program = await Course.findById(c.program).select('titleAr titleEn modulesRequired');
-    const customers = await Customer.find({ _id: { $in: ids }, status: { $ne: 'merged' } });
+    const customers = await Customer.find({ _id: { $in: ids }, status: { $ne: 'merged' }, erasedAt: null });
     let room = c.capacity > 0 ? c.capacity - (await groups.activeCount(c._id)) : Infinity;
     const out = { added: 0, already: 0, enrolled: 0, notEnrolled: 0, full: 0, failed: [] };
     for (const cu of customers) {

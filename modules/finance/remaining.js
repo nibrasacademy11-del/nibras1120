@@ -8,8 +8,10 @@ const L = require('./ledger');
 // What is still owed on one enrollment's charges, and dropping it when the customer withdraws
 // (23 Dec 2026): the amount owed comes down to what was paid, so the installments and reminders stop.
 
-async function remainingOn(enrollmentId) {
-    const charges = await F.Charge.find({ enrollment: enrollmentId, status: 'active' });
+const remainingOn = (enrollmentId) => owing({ enrollment: enrollmentId });
+
+async function owing(filter) {
+    const charges = await F.Charge.find({ ...filter, status: 'active' });
     const totals = await L.chargeTotals(charges.map((c) => c._id));
     const out = [];
     for (const charge of charges) {
@@ -59,4 +61,4 @@ async function dropRemaining(req, rows, reason) {
     }
 }
 
-module.exports = { remainingOn, assertCanDrop, dropRemaining, text };
+module.exports = { remainingOn, owing, assertCanDrop, dropRemaining, text };

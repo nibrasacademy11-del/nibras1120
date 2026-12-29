@@ -57,5 +57,8 @@ export function AuthProvider({ children }) {
 
 export const useAuth = () => useContext(AuthContext);
 
+// Team leaders and everyone above them: they make payment links
+export const useLeads = () => ['owner', 'manager'].includes(useAuth().me?.user?.level);
+
 // The owner and the general manager: they edit everything in a customer's file. The server checks it again.
 export const useManagement = () => ['super_admin', 'assistant'].includes(useAuth().me?.user?.role);

@@ -11,7 +11,7 @@ import { useSignOut } from '@/screens/security';
 
 export type Referral = { code: string; url: string; formUrl: string; total: number; month: number; recent: { _id: string; customerNo: string; nameAr: string; status: string; createdAt: string; stillMine: boolean }[] };
 export default function Me() {
-  const { me, role, can } = useTeam();
+  const { me, role, leads, can } = useTeam();
   const back = useTabBack('me');
   const emp = useQuery<{ item: any }>('/api/v2/me/employee', { fresh: 300 });
   const ref = useQuery<Referral>('/api/v2/me/referral', { fresh: 120 });
@@ -37,6 +37,7 @@ export default function Me() {
           {can('reviews.view') ? <Row icon="star" t="تقييمي" onPress={() => go('/team/performance')} /> : null}
           <Row icon="target" t="هدف الشهر" onPress={() => go('/team/goal')} />
           <Row icon="list-checks" t="المهام" onPress={() => go('/team/tasks')} />
+          {leads ? <Row icon="receipt-text" t="لينكات الدفع" s="اللي مستني الدفع، واللي اتدفع" onPress={() => go('/team/pay-links')} /> : null}
           <Row icon="lock" t="طلبات التصريح" onPress={() => go('/team/access')} />
           <Row icon="bell" t="إعدادات التنبيهات" onPress={() => go('/team/alert-settings')} />
           <Row icon="settings" t="الإعدادات والأمان" onPress={() => go('/team/settings')} />

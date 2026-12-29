@@ -1,12 +1,16 @@
-// The page the customer comes back to after paying online (28 Dec 2026). What the address says (r=ok,
-// no or wait) only chooses the words while we wait: "paid" is shown only when the server, which asks
-// the gateway itself, says so.
+// The page a payment link opens (what is being paid, and the button), and the one the customer comes back
+// to after paying online (28 Dec 2026). What the address says (r=ok, no or wait; nothing on a link) only
+// chooses the words while we wait: "paid" is shown only when the server, which asks the gateway itself,
+// says so.
 (function () {
     const box = document.getElementById('payResult');
     if (!box) return;
     const isEN = document.documentElement.lang === 'en';
     const L = isEN ? 'en' : 'ar';
     const T = isEN ? {
+        askTitle: 'Your payment link', askText: 'Check the details, then press “Pay now” to enter your card on the secure payment page.',
+        payNow: 'Pay now', name: 'Name', phone: 'Mobile', email: 'Email', until: 'Valid until',
+        safe: 'You pay through Fawaterak. Your card details never reach the academy.', wrong: 'Something is not right? Contact us',
         paidTitle: 'Payment complete', paidText: 'We have received your payment. Thank you for choosing Nibras.',
         amount: 'Amount', receipt: 'Receipt', openReceipt: 'Open the receipt',
         emailed: 'We are sending the receipt to your email.',
@@ -22,6 +26,9 @@
         help: 'Contact customer service', mine: 'My page', programs: 'Browse the programs', app: 'Back to the app',
         test: 'Test mode: no real money is taken.', wa: 'Hello, I need help with an online payment.'
     } : {
+        askTitle: 'رابط الدفع الخاص بك', askText: 'راجع التفاصيل، ثم اضغط «ادفع الآن» لإدخال بيانات بطاقتك على صفحة الدفع الآمنة.',
+        payNow: 'ادفع الآن', name: 'الاسم', phone: 'الجوال', email: 'البريد الإلكتروني', until: 'صالح حتى',
+        safe: 'يتم الدفع عبر فواتيرك، ولا تصل بيانات بطاقتك إلى الأكاديمية.', wrong: 'التفاصيل غير صحيحة؟ تواصل معنا',
         paidTitle: 'تم الدفع بنجاح', paidText: 'استلمنا دفعتك. شكراً لاختيارك نبراس.',
         amount: 'المبلغ', receipt: 'الإيصال', openReceipt: 'عرض الإيصال',
         emailed: 'نرسل الإيصال إلى بريدك الإلكتروني.',
@@ -54,9 +61,10 @@
         box.innerHTML = `<i class="fas ${icon} pay-result__icon" aria-hidden="true"></i><h2 tabindex="-1">${esc(title)}</h2><p>${esc(text)}</p>${body}
             ${main ? `<div class="pay-result__main">${main}</div>` : ''}${more.length ? `<p class="pay-result__more">${more.join('')}</p>` : ''}`;
     }
-    const facts = (d) => `<dl class="pay-result__facts">
+    const facts = (d, rows = []) => `<dl class="pay-result__facts">
         ${d.items.map((i) => `<div><dt>${esc(i.title)}</dt><dd>${esc(formatPrice(i.amount, d.currency))}</dd></div>`).join('')}
         ${d.items.length > 1 ? `<div class="is-total"><dt>${T.amount}</dt><dd>${esc(formatPrice(d.amount, d.currency))}</dd></div>` : ''}
+        ${rows.map(([k, v, ltr]) => `<div><dt>${k}</dt><dd>${ltr ? `<bdi dir="ltr">${esc(v)}</bdi>` : esc(v)}</dd></div>`).join('')}
         ${(d.receipts || []).map((r) => `<div><dt>${T.receipt} <bdi dir="ltr">${esc(r.no)}</bdi></dt><dd><a href="${esc(r.link)}">${T.openReceipt}</a></dd></div>`).join('')}
     </dl>${d.test ? `<p class="pay-result__test">${T.test}</p>` : ''}`;
 
@@ -65,6 +73,16 @@
         if (b) b.addEventListener('click', () => { tries = 0; b.disabled = true; look(true); });
     }
     const againButton = () => `<button type="button" class="btn-primary" data-again>${T.again}</button>`;
+
+    // Opened from a link we sent: whose it is, for what, how much, and the button to the gateway
+    function ask(d) {
+        const p = d.payer || {};
+        const day = new Date(d.dueAt).toLocaleDateString(isEN ? 'en-GB' : 'ar-EG-u-nu-latn', { dateStyle: 'long' });
+        const rows = [[T.name, p.name], [T.phone, p.phone, true], [T.email, p.email, true], [T.until, day]].filter((r) => r[1]);
+        const cards = `<span class="pay-logos" aria-hidden="true"><i class="fab fa-cc-visa"></i><i class="fab fa-cc-mastercard"></i>${d.applePay ? '<i class="fab fa-cc-apple-pay"></i>' : ''}<img src="/assets/img/payments/fawaterak.webp" alt="" width="90" height="24" /></span>`;
+        show('ask', 'fa-lock', T.askTitle, T.askText, facts(d, rows), `${link(d.url, `${T.payNow} · ${formatPrice(d.amount, d.currency)}`)}<div class="pay-result__safe">${cards}<small>${T.safe}</small></div>`,
+            [plain(whatsappLink(T.wa), T.wrong, true)]);
+    }
 
     // Asked every few seconds for about a minute, then only when the customer asks
     let tries = 0;
@@ -85,6 +103,7 @@
             return box.querySelector('h2').focus();
         }
         if (d.status === 'expired' || d.status === 'cancelled') return show('bad', 'fa-hourglass-end', T.oldTitle, T.oldText, facts(d), back(), [help()]);
+        if (!hint && d.status === 'open') return ask(d);
         // Not paid yet. Straight after a failure or a Fawry code nobody is kept waiting
         const soon = d.status === 'recording' || (hint !== 'no' && hint !== 'wait');
         if (soon && tries < GAPS.length) {

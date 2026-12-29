@@ -190,8 +190,8 @@ exports.bundle = async (req, res) => {
 
 // The customer a hand-written certificate is linked to (it then shows in their profile)
 async function customerToLink(id) {
-    const c = oid(id) ? await Customer.findById(id).select('customerNo nameAr user owner team status') : null;
-    if (!c || c.status === 'merged') throw new HttpError(400, 'اختر العميل من القائمة. / Pick the customer from the list.', 'CUSTOMER_REQUIRED');
+    const c = oid(id) ? await Customer.findById(id).select('customerNo nameAr user owner team status erasedAt') : null;
+    if (!c || c.erasedAt || c.status === 'merged') throw new HttpError(400, 'اختر العميل من القائمة. / Pick the customer from the list.', 'CUSTOMER_REQUIRED');
     return c;
 }
 const linkFields = (c) => ({ customer: c ? c._id : null, userId: c ? c.user || null : null, owner: c ? c.owner || null : null, team: c ? c.team || null : null });

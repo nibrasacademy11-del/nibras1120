@@ -37,6 +37,8 @@ const PROVIDERS = { fawaterak: { nameAr: 'فواتيرك', nameEn: 'Fawaterak', 
 
 const systemReq = () => ({ ip: '', get: () => '', user: { id: null, name: 'الدفع الإلكتروني', role: 'system', grants: {}, teamIds: [] } });
 const site = () => (process.env.SITE_URL || 'https://www.nibras-ac.com').replace(/\/$/, '');
+// What a customer is sent: an address of the academy, which shows what is being paid and opens the gateway
+const linkOf = (op) => `${site()}${op.lang === 'en' ? '/en' : ''}/pay/${op.key}`;
 
 // Is online payment on, and is it only a trial?
 function options() {
@@ -71,9 +73,11 @@ async function start({ purpose, inquiry = null, customer = null, charge = null, 
     if (!(amount > 0)) throw new HttpError(400, 'المبلغ غير صالح. / Invalid amount.', 'BAD_AMOUNT');
 
     // The same thing asked for again gets the invoice that is already open, so nobody holds two
-    // invoices for one amount
+    // invoices for one amount. A link the team sends needs two days left and the same name, phone and
+    // email: otherwise a new one takes its place.
     const same = await OnlinePayment.findOne({ purpose, ...targetOf({ purpose, inquiry, customer, charge, items }), mode: c.mode, status: 'open', amount, currency, url: { $ne: '' }, dueAt: { $gt: new Date(Date.now() + 36e5) } }).sort({ createdAt: -1 });
-    if (same) return same;
+    const fits = same && (!createdBy || (same.createdBy && same.dueAt > Date.now() + 2 * DAY && ['name', 'email', 'phone'].every((k) => (same.payer[k] || '') === (payer[k] || ''))));
+    if (fits) return same;
 
     const op = new OnlinePayment({
         ref: `NB-${crypto.randomBytes(8).toString('hex').toUpperCase()}`,
@@ -94,6 +98,7 @@ async function start({ purpose, inquiry = null, customer = null, charge = null, 
     }
     Object.assign(op, invoice);
     await op.save();
+    if (same) await OnlinePayment.updateOne({ _id: same._id, status: 'open' }, { $set: { status: 'cancelled' } });
     return op;
 }
 
@@ -125,10 +130,11 @@ async function owedOn(charge) {
     return { all: Math.max(b.remaining, 0), next: next ? Math.min(next.remaining, b.remaining) : Math.max(b.remaining, 0), dec };
 }
 
-const payerOf = (c) => ({ name: c.nameAr, email: c.contact?.email || '', phone: c.contact?.phone || '', country: c.country || '' });
+// Who the invoice is for: the customer's file, with their website account's email when the file has none
+const payerOf = async (c) => ({ name: c.nameAr, email: await require('../../lib/customerEmails').emailOf(c), phone: c.contact?.phone || c.contact?.whatsapp || '', country: c.country || '' });
 
 // An amount the customer owes: the next installment, all of it, or an amount an employee chose
-async function startCharge(charge, customer, { amount, what = 'next', lang = 'ar', createdBy = null, collector = null, days = 7 } = {}) {
+async function startCharge(charge, customer, { amount, what = 'next', lang = 'ar', createdBy = null, collector = null, days = 7, payer = null } = {}) {
     await justPaid({ purpose: 'charge', charge: charge._id });
     const owed = await owedOn(charge);
     if (!(owed.all > 0)) throw new HttpError(409, 'هذا المبلغ مدفوع بالكامل. / This amount is already paid in full.', 'NOTHING_OWED');
@@ -137,12 +143,12 @@ async function startCharge(charge, customer, { amount, what = 'next', lang = 'ar
     if (value > owed.all) throw new HttpError(400, `المتبقي ${owed.all} ${charge.currency} فقط. / Only ${owed.all} ${charge.currency} is left.`, 'TOO_MUCH');
     return start({
         purpose: 'charge', charge: charge._id, customer: customer._id, lang, createdBy, collector, days,
-        items: [{ title: charge.description, amount: value }], payer: payerOf(customer), amount: value, currency: charge.currency
+        items: [{ title: charge.description, amount: value }], payer: payer || await payerOf(customer), amount: value, currency: charge.currency
     });
 }
 
 // A program at the amount agreed with the customer: paying enrolls them
-async function startProgram(program, customer, { amount, currency, lang = 'ar', createdBy = null, collector = null, days = 7 }) {
+async function startProgram(program, customer, { amount, currency, lang = 'ar', createdBy = null, collector = null, days = 7, payer = null }) {
     const taken = await justPaid({ purpose: 'program', customer: customer._id, 'items.0.course': program._id });
     if (taken) throw new HttpError(409, 'العميل دفع لينك البرنامج ده بالفعل. / The customer has already paid this program’s link.', 'ALREADY_PAID');
     const dec = await L.decimals(currency);
@@ -150,7 +156,7 @@ async function startProgram(program, customer, { amount, currency, lang = 'ar', 
     if (!M.isValidAmount(value, dec)) throw new HttpError(400, 'المبلغ غير صالح. / Invalid amount.', 'BAD_AMOUNT');
     return start({
         purpose: 'program', customer: customer._id, lang, createdBy, collector, days,
-        items: [{ course: program._id, title: program.titleAr, amount: value }], payer: payerOf(customer), amount: value, currency
+        items: [{ course: program._id, title: program.titleAr, amount: value }], payer: payer || await payerOf(customer), amount: value, currency
     });
 }
 
@@ -203,6 +209,16 @@ async function settle(id) {
         if (r) await tellReview(r);
         return r || OnlinePayment.findById(op._id);
     }
+}
+
+// The links still open for these are withdrawn. Answers one the customer paid a moment ago, if there is one
+async function withdrawOpen(filter) {
+    for (const x of await OnlinePayment.find({ $and: [filter, { status: { $in: ['open', 'recording'] } }] })) {
+        const now = await settle(x._id).catch(() => x);
+        if (TAKEN.includes(now.status)) return now;
+    }
+    await OnlinePayment.updateMany({ $and: [filter, { status: { $in: ['open', 'expired'] } }] }, { $set: { status: 'cancelled' } });
+    return null;
 }
 
 async function gatewayAccount(provider, currency) {
@@ -361,7 +377,7 @@ async function after(req, op, customer, payments, how) {
     for (const p of payments) {
         await addEvent(req, customer._id, 'payment', `${p.receiptNo}: ${p.amount} ${p.currency} paid online — ${how}`, { section: 'financial' });
         await audit.record(req, { action: 'payment.recorded_online', resource: 'payments', resourceId: p._id, summary: `${p.receiptNo} ${customer.customerNo} ${p.amount} ${p.currency} · ${op.ref} · ${how} #${op.invoiceId}` });
-        await money._emailReceipt(p);
+        await money._emailReceipt(p, op.payer && op.payer.email);
     }
     await require('../learning/autoCertificates').afterPayment(customer._id);
     if (op.attention) await tellReview(op);
@@ -402,4 +418,4 @@ async function checkOpen({ limit = 150 } = {}) {
     return { checked: list.length, paid };
 }
 
-module.exports = { TAKEN, options, start, startOrder, startCharge, startProgram, owedOn, settle, checkOpen, mismatch, managers, ATTENTION };
+module.exports = { TAKEN, options, linkOf, payerOf, start, startOrder, startCharge, startProgram, owedOn, settle, withdrawOpen, checkOpen, mismatch, managers, ATTENTION };

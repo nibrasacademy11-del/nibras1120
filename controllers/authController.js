@@ -60,6 +60,8 @@ function tellPasswordChanged(req, user, lang) {
     return accountEmails.passwordChanged(user, pageUrl(req, user, 'forgot-password.html', lang)).catch(() => {});
 }
 exports._tellPasswordChanged = tellPasswordChanged;
+// "The academy changed your password": the management gave the account a new one (29 Dec 2026)
+exports._tellPasswordSet = (req, user, { mustChange }) => accountEmails.passwordSet(user, pageUrl(req, user, 'forgot-password.html', 'ar'), { mustChange }).catch(() => {});
 exports._sendVerification = sendVerification;
 
 const LOCKED_MESSAGE = 'تم إيقاف الدخول مؤقتاً بسبب محاولات خاطئة متكررة. حاول بعد 15 دقيقة. / Sign-in is paused after repeated failed attempts. Try again in 15 minutes.';

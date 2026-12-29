@@ -8,7 +8,7 @@ const P = require('../../lib/permissions');
 const audit = require('../../lib/audit');
 const { teamOf } = require('../../lib/teams');
 const { nextNumber } = require('../../lib/sequence');
-const { customerAccess } = require('../../lib/customerAccess');
+const { customerAccess, assertThere } = require('../../lib/customerAccess');
 const { HttpError, assertVersion, paging, parseDate } = require('../../lib/http');
 const { addEvent, byWhom, notify, getSetting, tell, tellCustomer } = require('../crm/service');
 const L = require('./ledger');
@@ -25,8 +25,9 @@ const isFinanceStaff = (req) => P.scopeFor(req.user.grants, 'payments.update') =
 const canApprove = (req) => P.scopeFor(req.user.grants, 'payments.approve') === 'all';
 
 async function customerFor(req, id, { edit = false } = {}) {
-    const customer = await Customer.findById(id).select('customerNo nameAr owner team status user country');
+    const customer = await Customer.findById(id).select('customerNo nameAr owner team status user country erasedAt');
     if (!customer || customer.status === 'merged') throw new HttpError(404, 'Not found.');
+    if (edit) assertThere(customer);
     const access = customerAccess({ actor: req.user, grants: req.user.grants, customer });
     const ok = edit ? access.canEditSection.financial || isFinanceStaff(req) : access.sections.financial;
     if (!ok) throw new HttpError(404, 'Not found.');
@@ -404,12 +405,13 @@ exports.verifyReceipt = async (req, res) => {
 
 // The receipt by email once a payment is confirmed: its number, its verification link and what
 // the customer still owes (PLAN-V2 §6 #6). Never fails the payment.
-async function emailReceipt(payment) {
+// elseTo: the email they paid with, for a customer whose file has none
+async function emailReceipt(payment, elseTo = '') {
     try {
         const customerEmails = require('../../lib/customerEmails');
         const A = require('../../lib/academy');
         const customer = await Customer.findById(payment.customer._id || payment.customer).select('nameAr contact.email user').lean();
-        const to = await customerEmails.emailOf(customer);
+        const to = await customerEmails.emailOf(customer) || elseTo;
         if (!to) return null;
         const rows = await require('./hubController')._unpaidRows({ customer: customer._id });
         const owed = {};

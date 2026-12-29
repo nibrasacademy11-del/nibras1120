@@ -12,7 +12,7 @@ const P = require('../../lib/permissions');
 const M = require('../../lib/money');
 const audit = require('../../lib/audit');
 const { nextNumber } = require('../../lib/sequence');
-const { customerAccess, partialName } = require('../../lib/customerAccess');
+const { customerAccess, partialName, assertThere } = require('../../lib/customerAccess');
 const { HttpError, paging } = require('../../lib/http');
 const { addEvent, getSetting, notify } = require('./service');
 
@@ -29,10 +29,11 @@ function sumBy(rows, amount = (r) => r.amount) {
 }
 
 async function loadCustomer(req, id, sections = ['contact']) {
-    const customer = await Customer.findById(id).select('customerNo nameAr nameEn owner team contact status');
+    const customer = await Customer.findById(id).select('customerNo nameAr nameEn owner team contact status erasedAt');
     if (!customer) throw new HttpError(404, 'Not found.');
     const access = customerAccess({ actor: req.user, grants: req.user.grants, customer: customer.toObject() });
     if (!access.inFile || sections.some((s) => !access.sections[s])) throw new HttpError(403, 'Forbidden.');
+    assertThere(customer);
     return customer;
 }
 

@@ -49,8 +49,8 @@ const POP = [
 ];
 
 exports.create = async (req, res) => {
-    const customer = await Customer.findById(req.params.id).select('customerNo nameAr owner team status');
-    if (!customer || customer.status === 'merged') throw new HttpError(404, 'Not found.');
+    const customer = await Customer.findById(req.params.id).select('customerNo nameAr owner team status erasedAt');
+    if (!customer || customer.erasedAt || customer.status === 'merged') throw new HttpError(404, 'Not found.');
     const access = customerAccess({ actor: req.user, grants: req.user.grants, customer });
     if (!access.canLookup) throw new HttpError(404, 'Not found.');
     if (access.inFile) throw new HttpError(400, 'لديك صلاحية على هذا الملف بالفعل. / You already have access to this file.');

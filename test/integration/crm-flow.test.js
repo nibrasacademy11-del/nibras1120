@@ -194,7 +194,7 @@ test('CRM flow', { skip }, async (t) => {
             const rev = await admin('POST', `/api/v2/customers/${cust.id}/reveal-identity`, {});
             assert.equal(rev.data.nationalId, `2980101${num}999`);
 
-            const dup = await emp2('POST', '/api/v2/customers', { nameAr: 'عميل تجريبي مكرر', contact: { phone: '0100' + num.slice(-3) + '1234', whatsapp: '01001234567' }, confirmNotDuplicate: true, tags: ['vip'] });
+            const dup = await admin('POST', '/api/v2/customers', { nameAr: 'عميل تجريبي مكرر', contact: { phone: '0100' + num.slice(-3) + '1234', whatsapp: '01001234567' }, confirmNotDuplicate: true, tags: ['vip'] });
             assert.equal(dup.status, 201);
             created.customers.push(dup.data.item.id);
             const groups = await admin('GET', '/api/v2/customers/duplicates');

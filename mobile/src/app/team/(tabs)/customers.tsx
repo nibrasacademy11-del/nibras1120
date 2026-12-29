@@ -2,9 +2,9 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { Body, Btn, Chip, Empty, Fail, Gap, Hs, Ib, Icon, Loading, Rw, T, Tabs, Tap, surf, useTheme } from '@/kit';
+import { Body, Btn, Chip, Empty, Fail, Gap, Hs, Ib, Icon, Loading, Rw, Seg, T, Tabs, Tap, surf, useTheme } from '@/kit';
 import { api } from '@/lib/api';
-import { ago, ltr, num } from '@/lib/format';
+import { ago, date, ltr, num } from '@/lib/format';
 import { useQuery } from '@/lib/query';
 import { LISTS, STATUS, go, openFileOf, useTeam, type Customer } from '@/lib/team';
 import { Fab } from '@/screens/team/jobs';
@@ -12,7 +12,8 @@ import { CustomerRow, TabHead } from '@/screens/team/parts';
 import { PersonSheet } from '@/screens/team/sheets';
 import { useTabBack } from '@/screens/team/tabs';
 
-type Page = { items: Customer[]; total: number };
+type Page = { items: Customer[]; total: number; counts?: { all: number; forms: number; accounts: number } };
+type From = '' | 'forms' | 'accounts';
 const LIMIT = 30;
 export default function Customers() {
   const { role, big } = useTeam();
@@ -20,15 +21,17 @@ export default function Customers() {
   const back = useTabBack('customers');
   const [board, setBoard] = useState(false);
   const [st, setSt] = useState('');
+  const [from, setFrom] = useState<From>('');
   const [picked, setList] = useState<string | null>(null);
   const [own, setOwn] = useState<{ id: string; name: string } | null | undefined>(undefined);
   const [who, setWho] = useState(false);
   const list = picked ?? (p.list || '');
   const owner = own === undefined ? (p.owner ? { id: p.owner, name: p.ownerName || '' } : null) : own;
   const mine = role === 'employee';
-  const path = `/api/v2/customers?limit=${LIMIT}${st ? `&status=${st}` : ''}${list === 'unassigned' ? '&unassigned=1' : list ? `&list=${list}` : ''}${owner ? `&owner=${owner.id}` : ''}`;
+  const path = `/api/v2/customers?limit=${LIMIT}${from ? `&tab=${from}` : ''}${st ? `&status=${st}` : ''}${list === 'unassigned' ? '&unassigned=1' : list ? `&list=${list}` : ''}${owner ? `&owner=${owner.id}` : ''}`;
   const q = useQuery<Page>(board ? null : path, { fresh: 30 });
   const counts = useQuery<{ columns: Record<string, { total: number; items: Card[] }> }>('/api/v2/customers/board', { fresh: 60 });
+  const tally = useQuery<Page>('/api/v2/customers?limit=1&counts=1', { fresh: 60 }).data?.counts;
   // further pages, kept with the filter they belong to
   const [more, setMore] = useState<{ path: string; items: Customer[]; busy: boolean }>({ path: '', items: [], busy: false });
   const extra = more.path === path ? more.items : [];
@@ -39,7 +42,7 @@ export default function Customers() {
   };
   const col = counts.data?.columns || {};
   const all = Object.values(col).reduce((n, x) => n + x.total, 0);
-  const plain = !list && !owner;
+  const plain = !list && !owner && !from;
   return (
     <View style={{ flex: 1 }}>
       <Body bottom={96} refresh={board ? counts : q}>
@@ -50,7 +53,8 @@ export default function Customers() {
         <FindBar />
         {board ? (counts.data ? <Board col={col} /> : counts.error ? <Fail e={counts.error} retry={counts.reload} /> : <Loading h={300} />) : (
           <>
-            <Gap h={8} />
+            <Seg at={from} onPick={setFrom} style={{ marginTop: 14, marginHorizontal: 20 }} items={[{ k: '', t: 'الكل', n: tally?.all }, { k: 'forms', t: 'بالاستمارة', n: tally?.forms }, { k: 'accounts', t: 'عندهم حساب', n: tally?.accounts }]} />
+            <Gap h={6} />
             <Tabs at={st} onPick={setSt} items={[{ k: '', t: 'الكل', n: plain ? all : undefined }, ...['lead', 'interested', 'customer', 'lost'].map((k) => ({ k, t: STATUS[k][0], n: plain ? col[k]?.total : undefined }))]} />
             <Hs g={8} style={{ paddingTop: 14, paddingBottom: 8 }}>
               {mine ? null : <Chip icon="users-round" t={owner ? owner.name : 'الموظف'} on={!!owner} onPress={() => (owner ? setOwn(null) : setWho(true))} />}
@@ -61,7 +65,7 @@ export default function Customers() {
               {!q.data ? (q.error ? <Fail e={q.error} retry={q.reload} /> : <Loading h={300} />) : items.length ? (
                 <>
                   {!plain ? <T size={14} c="ink3" style={{ marginBottom: 2 }}>{num(q.data.total)} في القايمة</T> : null}
-                  {items.map((x) => <CustomerRow key={x.id} x={x} s={[x.programs?.[0]?.title || ltr(x.customerNo), !mine ? x.owner?.name || 'من غير موظف' : ''].filter(Boolean).join(' · ')} />)}
+                  {items.map((x) => <CustomerRow key={x.id} x={x} s={[from === 'forms' && x.form ? `${date(x.form.at)}${x.form.program ? ` · ${x.form.program}` : ''}` : from === 'accounts' && x.account ? ltr(x.account.email) : x.programs?.[0]?.title || ltr(x.customerNo), !mine ? x.owner?.name || 'من غير موظف' : ''].filter(Boolean).join(' · ')} />)}
                   {items.length < q.data.total ? <Btn k="s" t="اعرض أكتر" loading={more.busy && more.path === path} onPress={next} style={{ marginTop: 12 }} /> : null}
                 </>
               ) : <Empty icon="contact" t="مفيش عملاء هنا" s={plain && !st ? 'أول عميل تضيفه أو يسجّل من لينكك هيظهر هنا.' : 'جرّب اختيار تاني من فوق.'} top={30} />}

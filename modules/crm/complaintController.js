@@ -63,8 +63,8 @@ exports.create = async (req, res) => {
         if (!customer) throw new HttpError(400, 'لا يوجد ملف عميل مرتبط بحسابك. / No customer file is linked to your account.');
         channel = 'portal';
     } else {
-        customer = await Customer.findById(oid(req.body.customer)).select('owner team customerNo nameAr');
-        if (!customer) throw new HttpError(400, 'اختر العميل. / Choose the customer.');
+        customer = await Customer.findById(oid(req.body.customer)).select('owner team customerNo nameAr erasedAt');
+        if (!customer || customer.erasedAt) throw new HttpError(400, 'اختر العميل. / Choose the customer.');
         const access = customerAccess({ actor: req.user, grants: req.user.grants, customer });
         if (!access.inFile && req.scope !== 'all') throw new HttpError(403, 'Forbidden.');
     }
