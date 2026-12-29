@@ -121,7 +121,8 @@ async function eraseUser(user, now) {
     await GroupMessage.updateMany({ author: id }, { $set: { authorName: 'عضو سابق', text: '', file: null, poll: null, votes: [], deletedAt: now } });
     await GroupMessage.updateMany({ $or: [{ likes: id }, { 'votes.user': id }] }, { $pull: { likes: id, votes: { user: id } } });
     await m('Certificate').collection.updateMany({ userId: id }, { $set: { userId: null } });
-    await Promise.all(['DeviceToken', 'GroupRead', 'Notification', 'LoginAttempt', 'ProfileRequest', 'Session'].map((x) => m(x).deleteMany({ user: id })));
+    await Promise.all(['DeviceToken', 'GroupRead', 'Notification', 'LoginAttempt', 'ProfileRequest', 'Session', 'ChatBlock'].map((x) => m(x).deleteMany({ user: id })));
+    await m('ChatBlock').deleteMany({ blocked: id });
     await User.updateOne({ _id: id }, {
         $set: {
             name: GONE, email: `deleted-${id}@deleted.invalid`, phone: '', whatsapp: '', status: 'disabled', deletedAt: now, extraGrants: [], enrolledCourses: [], emailVerifiedAt: null,

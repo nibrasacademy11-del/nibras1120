@@ -10,7 +10,7 @@ import {
 import { curName, ltr, num } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { Glyph, Icon, type IconName } from './brand';
-import { F, useTheme, type ColorKey } from './theme';
+import { F, GOLDB, WINEB, surf, useTheme, type ColorKey } from './theme';
 
 export const WEB = Platform.OS === 'web';
 // Text starts at the reading side by itself on a phone; the web build has to be told
@@ -97,8 +97,8 @@ export function Btn({ t, k = 'p', sm, icon, glyph, after, onPress, loading, disa
 }) {
   const { c } = useTheme();
   const [bg, fg] = ({
-    p: [c.br, '#fff'], s: [c.fld, c.ink], g: [c.gb, '#2c030a'], l: ['transparent', c.ink], t: ['transparent', c.brt],
-    w: ['rgba(255,255,255,.14)', '#fff'], wh: ['#fff', '#5a020e'], r: [c.bads, c.bad], ink: [c.ik, '#fff'],
+    p: [c.br, '#fff'], s: [c.fld, c.ink], g: [c.gb, '#3a0712'], l: ['transparent', c.ink], t: ['transparent', c.brt],
+    w: ['rgba(255,255,255,.14)', '#fff'], wh: ['#fff', '#7c1027'], r: [c.bads, c.bad], ink: [c.ik, '#fff'],
   } as const)[k];
   const fc = color ? (c[color as ColorKey] ?? color) : fg;
   const off = disabled || loading;
@@ -106,7 +106,7 @@ export function Btn({ t, k = 'p', sm, icon, glyph, after, onPress, loading, disa
     <Tap
       onPress={onPress} disabled={off} accessibilityLabel={label || t} accessibilityState={{ disabled: !!off, busy: !!loading }}
       style={[{
-        minHeight: sm || k === 't' ? 44 : 54, borderRadius: sm ? 13 : 16, paddingHorizontal: sm ? 16 : 20, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, backgroundColor: bg,
+        minHeight: sm || k === 't' ? 44 : 54, borderRadius: sm ? 13 : 16, paddingHorizontal: sm ? 16 : 20, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, backgroundColor: bg, ...(k === 'p' ? WINEB : k === 'g' ? GOLDB : null),
         borderWidth: k === 'l' ? 1.5 : 0, borderColor: c.fld2, opacity: disabled ? 0.42 : 1,
       }, style]}
     >
@@ -122,7 +122,7 @@ export function Badge({ n, style }: { n: number; style?: StyleProp<ViewStyle> })
   if (!n) return null;
   return (
     <View style={[{ minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 6, backgroundColor: c.gold, alignItems: 'center', justifyContent: 'center' }, style]}>
-      <T f="d" size={12} lh={17} c="#2c030a">{n > 99 ? '99+' : n}</T>
+      <T f="d" size={12} lh={17} c="#3a0712">{n > 99 ? '99+' : n}</T>
     </View>
   );
 }
@@ -134,7 +134,7 @@ export function Ib({ n, glyph, onPress, kind, on, badge, label, s = 22, c, box =
   const col = c ? (k[c as ColorKey] ?? c) : kind === 'o' ? (on ? k.gb : '#fff') : kind === 'w' ? (on ? k.gb : '#fff') : on ? k.brt : k.ink;
   return (
     <Tap onPress={onPress} accessibilityLabel={label} accessibilityState={on === undefined ? undefined : { selected: on }} hitSlop={2}
-      style={[{ width: box, height: box, borderRadius: box > 50 ? 16 : 14, alignItems: 'center', justifyContent: 'center', backgroundColor: kind === 'f' ? k.fld : kind === 'o' ? 'rgba(28,8,12,.42)' : kind === 'w' ? 'rgba(255,255,255,.14)' : 'transparent' }, style]}>
+      style={[{ width: box, height: box, borderRadius: box > 50 ? 16 : 14, alignItems: 'center', justifyContent: 'center', ...(kind === 'f' ? surf(k) : null), backgroundColor: kind === 'f' ? k.card : kind === 'o' ? 'rgba(28,8,12,.42)' : kind === 'w' ? 'rgba(255,255,255,.14)' : 'transparent' }, style]}>
       {glyph ? <Glyph k={glyph} s={s} c={col} /> : <Icon n={n as IconName} s={s} c={col} fill={!!on && (n === 'heart' || n === 'star')} />}
       {badge ? <Badge n={badge} style={{ position: 'absolute', top: 3, start: 2 }} /> : null}
     </Tap>
@@ -144,9 +144,9 @@ export function Ib({ n, glyph, onPress, kind, on, badge, label, s = 22, c, box =
 // ---------------------------------------------------------------- chips, tags, tabs
 export function Chip({ t, on, onPress, icon, style, dark, n }: { t: string; on?: boolean; onPress?: () => void; icon?: IconName; style?: StyleProp<ViewStyle>; dark?: boolean; n?: number }) {
   const { c } = useTheme();
-  const fg = dark ? (on ? '#2c030a' : '#fff') : on ? '#fff' : c.ink;
+  const fg = dark ? (on ? '#3a0712' : '#fff') : on ? '#fff' : c.ink;
   return (
-    <Tap onPress={onPress} accessibilityState={{ selected: !!on }} style={[{ minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 16, borderRadius: 13, backgroundColor: dark ? (on ? c.gb : 'rgba(255,255,255,.12)') : on ? c.br : c.fld }, style]}>
+    <Tap onPress={onPress} accessibilityState={{ selected: !!on }} style={[{ minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 16, borderRadius: 13, borderWidth: dark ? 0 : 1, borderColor: on ? c.br : c.line, backgroundColor: dark ? (on ? c.gb : 'rgba(255,255,255,.12)') : on ? c.br : c.card }, style]}>
       {icon ? <Icon n={icon} s={18} c={fg} /> : null}
       <T f="s" size={14.5} c={fg} lines={1}>{t}{n === undefined ? '' : ' ' + num(n)}</T>
     </Tap>
@@ -155,7 +155,7 @@ export function Chip({ t, on, onPress, icon, style, dark, n }: { t: string; on?:
 export type TagKind = '' | 'ok' | 'go' | 'bad' | 'br' | 'gb';
 export function Tag({ t, k = '', icon, style }: { t: string; k?: TagKind; icon?: IconName; style?: StyleProp<ViewStyle> }) {
   const { c } = useTheme();
-  const [bg, fg] = ({ '': [c.fld, c.ink], ok: [c.oks, c.ok], go: [c.gs, c.gk], bad: [c.bads, c.bad], br: [c.br, '#fff'], gb: [c.gb, '#2c030a'] } as const)[k];
+  const [bg, fg] = ({ '': [c.fld, c.ink], ok: [c.oks, c.ok], go: [c.gs, c.gk], bad: [c.bads, c.bad], br: [c.br, '#fff'], gb: [c.gb, '#3a0712'] } as const)[k];
   return (
     <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 26, paddingHorizontal: 9, borderRadius: 8, backgroundColor: bg, alignSelf: 'center' }, style]}>
       {icon ? <Icon n={icon} s={15} c={fg} /> : null}<T f="b" size={13} lh={20} c={fg} lines={1}>{t}</T>
@@ -189,7 +189,7 @@ export function Seg<K extends string | number>({ items, at, onPick, style }: { i
         const on = x.k === at;
         return (
           <Pressable key={String(x.k)} onPress={() => onPick(x.k)} accessibilityRole="tab" accessibilityState={{ selected: on }}
-            style={[{ flex: 1, minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 }, on ? { backgroundColor: isDark ? c.fld2 : c.card, boxShadow: isDark ? undefined : '0 1px 4px rgba(44,3,10,.14)' } : null]}>
+            style={[{ flex: 1, minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 }, on ? { backgroundColor: isDark ? c.fld2 : c.card, boxShadow: isDark ? undefined : '0 2px 8px -2px rgba(110,24,48,.22)' } : null]}>
             <T f="b" size={14.5} c={on ? 'ink' : 'ink2'} center lines={1}>{x.t}{x.n ? ` ${num(x.n)}` : ''}</T>
           </Pressable>
         );
@@ -222,8 +222,8 @@ export function Sq({ n, done, big, light, now = true, size = 13, max = 24, style
 export type SqKind = '' | 'go' | 'ok' | 'bad' | 'br';
 export function Sqi({ n, glyph, k = '', s = 22, box = 44, children }: { n?: IconName; glyph?: string; k?: SqKind; s?: number; box?: number; children?: ReactNode }) {
   const { c } = useTheme();
-  const [bg, fg] = ({ '': [c.fld, c.brt], go: [c.gs, c.gk], ok: [c.oks, c.ok], bad: [c.bads, c.bad], br: [c.br, '#fff'] } as const)[k];
-  return <View style={{ width: box, height: box, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: bg }}>{children ?? (glyph ? <Glyph k={glyph} s={s} c={fg} /> : <Icon n={n as IconName} s={s} c={fg} />)}</View>;
+  const [bg, fg] = ({ '': [c.rs, c.brt], go: [c.gs, c.gk], ok: [c.oks, c.ok], bad: [c.bads, c.bad], br: [c.br, '#fff'] } as const)[k];
+  return <View style={{ width: box, height: box, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: bg, ...(k === 'br' ? WINEB : null) }}>{children ?? (glyph ? <Glyph k={glyph} s={s} c={fg} /> : <Icon n={n as IconName} s={s} c={fg} />)}</View>;
 }
 export function Row({ icon, glyph, k, t, s, onPress, end, arrow = true, lead, badT, lines = 2, slines = 3 }: {
   icon?: IconName; glyph?: string; k?: SqKind; t: ReactNode; s?: ReactNode; onPress?: () => void; end?: ReactNode; arrow?: boolean; lead?: ReactNode; badT?: boolean; lines?: number; slines?: number;
@@ -251,7 +251,7 @@ export function Radio({ on }: { on: boolean }) {
 export function Option({ on, onPress, t, s, end, lead, children, dis }: { on: boolean; onPress: () => void; t: string; s?: string; end?: ReactNode; lead?: ReactNode; children?: ReactNode; dis?: boolean }) {
   const { c } = useTheme();
   return (
-    <View style={{ borderRadius: 18, borderWidth: 2, borderColor: on ? c.brt : 'transparent', backgroundColor: on ? c.bg : c.fld }}>
+    <View style={{ borderRadius: 18, borderWidth: 1.5, borderColor: on ? c.brt : c.line, backgroundColor: c.card }}>
       <Tap onPress={onPress} disabled={dis} accessibilityRole="radio" accessibilityState={{ checked: on, disabled: dis }} scale={0.99} style={{ flexDirection: 'row', alignItems: 'center', gap: 13, minHeight: 70, paddingVertical: 10, paddingHorizontal: 14, opacity: dis ? 0.55 : 1 }}>
         <Radio on={on} />{lead}
         <F1><T f="b" size={15.5} lh={23}>{t}</T>{s ? <T size={13.5} lh={20.5} c="ink3">{s}</T> : null}</F1>
@@ -270,9 +270,11 @@ export function Check({ on, onPress, label, box = 26, children }: { on: boolean;
     </Tap>
   );
 }
-export function Switch({ on, onChange, label, disabled }: { on: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
+// dark: on a coloured block, where the wine track would not be seen
+export function Switch({ on, onChange, label, disabled, dark }: { on: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean; dark?: boolean }) {
   const { c } = useTheme();
-  return <RNSwitch value={on} onValueChange={onChange} disabled={disabled} accessibilityLabel={label} trackColor={{ true: c.br, false: c.fld2 }} thumbColor="#fff" ios_backgroundColor={c.fld2} {...(WEB ? { activeThumbColor: '#fff' } as object : {})} />;
+  const yes = dark ? '#dcb36a' : c.br, no = dark ? 'rgba(255,255,255,.28)' : c.fld2;
+  return <RNSwitch value={on} onValueChange={onChange} disabled={disabled} accessibilityLabel={label} trackColor={{ true: yes, false: no }} thumbColor="#fff" ios_backgroundColor={no} {...(WEB ? { activeThumbColor: '#fff' } as object : {})} />;
 }
 export function Toggle({ icon, t, s, on, onChange, disabled }: { icon: IconName; t: string; s?: string; on: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return <Row icon={icon} t={t} s={s} end={<Switch on={on} onChange={onChange} label={t} disabled={disabled} />} />;

@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, type ReactNode } from 'react';
 import { Animated, Easing, Image, View } from 'react-native';
 import { useAnimatedValue } from '@/kit/anim';
-import { Btn, CoverBig, Edge, F1, Glyph, Icon, OX, PARTNERS, PHOTO, Pic, PriceOf, Rw, Shade, T, Tap, WEB, openProgram, specName, useTheme, type IconName, type PhotoName } from '@/kit';
+import { Btn, CoverBig, Edge, F1, Glyph, Icon, LEVEL, OX, PARTNERS, PHOTO, Pic, Rw, Shade, T, Tap, WEB, WINE, WINE_LOW, openProgram, specName, surf, useTheme, type IconName, type PhotoName } from '@/kit';
 import { mediaUrl } from '@/lib/api';
 import { seePrograms } from '@/lib/browse';
 import { LV, type Program } from '@/lib/catalog';
@@ -19,7 +19,7 @@ export function SpecTile({ k, n, onPress, w }: { k: string; n?: number; onPress?
   const { c } = useTheme();
   return (
     <Tap onPress={onPress || (() => seePrograms({ spec: k }))} accessibilityLabel={specName(k, lang)} style={{ width: w }}>
-      <View style={{ height: 86, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: c.fld }}><Glyph k={k} s={30} c="brt" /></View>
+      <View style={{ height: 86, borderRadius: 18, alignItems: 'center', justifyContent: 'center', ...surf(c) }}><Glyph k={k} s={30} c="brt" /></View>
       <T f="b" size={14} lh={21} center style={{ marginTop: 8 }}>{specName(k, lang)}</T>
       {n ? <T size={13} lh={18} c="ink3" center>{programsOf(n, lang)}</T> : null}
     </Tap>
@@ -41,7 +41,6 @@ export function GridCard({ p }: { p: Program }) {
       <CoverBig p={p} h={132} r={16} />
       <T f="b" size={15} lh={23} lines={2} style={{ marginTop: 9 }}>{p.name}</T>
       <T v="xs" f="s" c="ink3">{LV[p.level].one[lang]}</T>
-      <PriceOf p={p} />
     </Tap>
   );
 }
@@ -87,30 +86,31 @@ export function PartnersStrip() {
 }
 export function PartnerTile({ src, w = 104, h = 78, end = 12 }: { src: number; w?: number | `${number}%`; h?: number; end?: number }) {
   return (
-    <View style={{ width: w, height: h, marginRight: end, borderRadius: 14, borderWidth: 1.5, borderColor: '#ece5da', backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ width: w, height: h, marginRight: end, borderRadius: 14, borderWidth: 1.5, borderColor: '#eee2d8', backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
       <Image source={src} resizeMode="contain" style={{ width: 76, height: 54 }} />
     </View>
   );
 }
 
 // ---------------------------------------------------------------- blocks with a photo above them
-export function PhotoCard({ photo, pos, h = 196, children, onPress, bg = OX }: { photo: PhotoName | { uri: string } | number; pos?: string; h?: number; children: ReactNode; onPress?: () => void; bg?: string }) {
+export function PhotoCard({ photo, pos, h = 196, children, onPress, fill = 'wine' }: { photo: PhotoName | { uri: string } | number; pos?: string; h?: number; children: ReactNode; onPress?: () => void; fill?: 'wine' | 'gold' }) {
+  const paint = fill === 'gold' ? LEVEL.course.fill : WINE, top = fill === 'gold' ? LEVEL.course.top : OX;
   const inner = (
     <>
       <Pic src={typeof photo === 'string' ? PHOTO[photo] : photo} pos={pos} style={{ width: '100%', height: h }} />
-      <View style={{ backgroundColor: bg, padding: 18 }}><Edge c={bg} />{children}</View>
+      <View style={{ ...paint, padding: 18 }}><Edge c={top} a={fill === 'gold' ? '#cf9f52' : undefined} />{children}</View>
     </>
   );
-  const st = { borderRadius: 22, overflow: 'hidden', backgroundColor: bg } as const;
+  const st = { borderRadius: 22, overflow: 'hidden', backgroundColor: fill === 'gold' ? '#f1d49c' : WINE_LOW } as const;
   return onPress ? <Tap onPress={onPress} style={st}>{inner}</Tap> : <View style={st}>{inner}</View>;
 }
 export function PhotoHead({ photo, pos, h = 268, kicker, t, children }: { photo: PhotoName; pos?: string; h?: number; kicker?: string; t: string; children?: ReactNode }) {
   return (
     <View>
       <Pic src={PHOTO[photo]} pos={pos} style={{ width: '100%', height: h }} /><Shade />
-      <View style={{ backgroundColor: OX, paddingTop: 16, paddingHorizontal: 20, paddingBottom: 22 }}>
+      <View style={{ ...WINE, paddingTop: 16, paddingHorizontal: 20, paddingBottom: 22 }}>
         <Edge />
-        {kicker ? <T v="sm" f="b" c="#eac784">{kicker}</T> : null}
+        {kicker ? <T v="sm" f="b" c="#f0d29a">{kicker}</T> : null}
         <T v="h1" c="#fff" accessibilityRole="header">{t}</T>
         {children}
       </View>
@@ -123,7 +123,7 @@ export function WaCard() {
   return (
     <PhotoCard photo="talk" pos="50% 22%">
       <T v="h2" c="#fff">{t('محتار بين أكثر من برنامج؟', 'Torn between programs?')}</T>
-      <T v="sm" c="#ecd9cf" style={{ marginTop: 2, marginBottom: 14 }}>{t('مستشار تعليمي يساعدك حسب خبرتك وهدفك.', 'An adviser helps you choose, by your experience and goal.')}</T>
+      <T v="sm" c="#f3dfd6" style={{ marginTop: 2, marginBottom: 14 }}>{t('مستشار تعليمي يساعدك حسب خبرتك وهدفك.', 'An adviser helps you choose, by your experience and goal.')}</T>
       <Btn k="wh" glyph="wa" t={t('تحدّث معنا على واتساب', 'Talk to us on WhatsApp')} onPress={() => talk()} />
     </PhotoCard>
   );
@@ -132,7 +132,7 @@ export function FactRow({ icon, t, s }: { icon: IconName; t: string; s: string }
   const { c } = useTheme();
   return (
     <Rw g={14} style={{ minHeight: 64, paddingVertical: 9 }}>
-      <View style={{ width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.fld }}><Icon n={icon} s={22} c="brt" /></View>
+      <View style={{ width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.rs }}><Icon n={icon} s={22} c="brt" /></View>
       <F1><T f="b" size={15.5} lh={24}>{t}</T><T size={13.5} lh={21.5} c="ink3">{s}</T></F1>
     </Rw>
   );
@@ -144,6 +144,6 @@ export function Ticks({ items }: { items: string[] }) {
 }
 export function Steps({ items }: { items: (string | [string, string])[] }) {
   const { c } = useTheme();
-  return <>{items.map((x, i) => <Rw key={i} g={16} style={{ minHeight: 62, paddingVertical: 8, borderTopWidth: i ? 1 : 0, borderColor: c.line }}><T f="ds" size={22} lh={32} c="gn" center style={{ width: 30 }}>{i + 1}</T><F1><T f="b" size={16} lh={25}>{typeof x === 'string' ? x : x[0]}</T>{typeof x === 'string' ? null : <T size={13.5} lh={21} c="ink3">{x[1]}</T>}</F1></Rw>)}</>;
+  return <>{items.map((x, i) => <Rw key={i} g={16} style={{ minHeight: 62, paddingVertical: 8, borderTopWidth: i ? 1 : 0, borderColor: c.line }}><T f="ds" size={22} lh={32} c="gk" center style={{ width: 30 }}>{i + 1}</T><F1><T f="b" size={16} lh={25}>{typeof x === 'string' ? x : x[0]}</T>{typeof x === 'string' ? null : <T size={13.5} lh={21} c="ink3">{x[1]}</T>}</F1></Rw>)}</>;
 }
 export const Lab = ({ t, first }: { t: string; first?: boolean }) => <T f="b" size={14} lh={22} c="ink3" accessibilityRole="header" style={{ marginTop: first ? 8 : 26, marginBottom: 2 }}>{t}</T>;

@@ -37,7 +37,7 @@ export function Glyph({ k, s = 24, h, c }: { k: string; s?: number; h?: number; 
 // the book and the person of the emblem, and its rising squares
 export function Mark({ s = 34, onLight }: { s?: number; onLight?: boolean }) {
   const { isDark } = useTheme();
-  const [book, sq, person, low] = onLight && !isDark ? [OX, '#c8973e', '#1c1013', '#1c1013'] : ['#fff', GOLD, '#fff', 'rgba(255,255,255,.62)'];
+  const [book, sq, person, low] = onLight && !isDark ? [OX, '#cf9f52', '#2a1117', '#2a1117'] : ['#fff', GOLD, '#fff', 'rgba(255,255,255,.62)'];
   return (
     <Svg width={s} height={s * 0.72} viewBox="60 90 1130 670">
       <Path fill={book} d="M258 396C430 430 560 590 622 750 480 640 300 570 90 560ZM1000 408 1162 579C960 580 780 630 622 750 690 590 830 440 1000 408Z" />
@@ -106,14 +106,13 @@ const NAV: Record<string, [string, string]> = {
   groups: ['M20.5 5.5v9a2 2 0 0 1-2 2H10l-4.6 3.7v-3.7a2 2 0 0 1-1.9-2v-9a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z', 'M8 8.4h8M8 11.9h5'],
   me: ['M12 11.6a4.1 4.1 0 1 0 0-8.2 4.1 4.1 0 0 0 0 8.2zM4.2 20.6a7.8 7.8 0 0 1 15.6 0z', ''],
 };
-export function NavIcon({ k, on, s = 25 }: { k: string; on: boolean; s?: number }) {
-  const { c } = useTheme();
+// c is the icon's colour, back the colour under it
+export function NavIcon({ k, on, s = 25, c: color, back }: { k: string; on: boolean; s?: number; c: string; back: string }) {
   const [a, b] = NAV[k] || NAV.home;
-  const color = on ? c.brt : c.ink3;
   return (
     <Svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
       <Path d={a} fill={on ? color : 'none'} />
-      {b ? <Path d={b} stroke={on && k !== 'learn' ? c.bg : color} /> : null}
+      {b ? <Path d={b} stroke={on && k !== 'learn' ? back : color} /> : null}
     </Svg>
   );
 }

@@ -124,6 +124,12 @@ router.get('/my/messages/:id/file', validId(), handle(chat.file));
 router.post('/my/messages/:id/like', validId(), chatLimit, handle(chat.like));
 router.post('/my/messages/:id/vote', validId(), chatLimit, handle(chat.vote));
 router.post('/my/messages/:id/report', validId(), chatLimit, handle(chat.report));
+router.post('/my/messages/:id/block', validId(), chatLimit, handle(chat.block));
+router.post('/my/messages/:id/stop', validId(), handle(chat.stop));
+router.post('/my/groups/:id/allow', validId(), handle(chat.allow));
+router.get('/my/blocks', handle(chat.blocks));
+router.delete('/my/blocks/:id', validId(), handle(chat.unblock));
+router.post('/my/chat-rules', handle(chat.agree));
 router.delete('/my/messages/:id', validId(), handle(chat.remove));
 // my personal sign-up link (every staff member)
 router.get('/me/referral', staffOnly, handle(referrals.mine));
@@ -452,7 +458,7 @@ router.get('/my/ratings', handle(complaints.myRatings));
 // ---- reports and analytics ----
 router.get('/reports', handle(reports.list));
 router.get('/reports/:id', handle(reports.run));
-router.get('/reports/:id/xlsx', handle(reports.exportXlsx));
+router.get('/reports/:id/pdf', handle(reports.exportPdf));
 router.post('/reports/printed', handle(reports.printed));
 router.get('/analytics', can('reports.view', 'team'), handle(analytics.overview));
 

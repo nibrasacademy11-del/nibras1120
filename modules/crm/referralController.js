@@ -16,8 +16,6 @@ exports.mine = async (req, res) => {
         url: `${site}/r/${code}`,
         // the employee's own registration form, on the website
         formUrl: `${site}/r/${code}/form`,
-        // a link that opens the sign-up page directly
-        registerUrl: `${site}/r/${code}/register`,
         total,
         month,
         recent: recent.map((c) => ({ ...c, stillMine: String(c.owner || '') === String(req.user.id) }))

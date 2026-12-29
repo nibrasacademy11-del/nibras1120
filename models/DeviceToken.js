@@ -8,6 +8,7 @@ const deviceTokenSchema = new mongoose.Schema({
     platform: { type: String, enum: ['android', 'ios'], default: 'android' },
     lang: { type: String, enum: ['ar', 'en'], default: 'ar' },
     off: { type: [String], default: [] },   // kinds of alerts this phone does not want
+    quiet: { type: Boolean, default: false },   // no sound after work (6 pm to 9 am, Cairo)
     seenAt: { type: Date, default: Date.now }
 }, { timestamps: true });
 

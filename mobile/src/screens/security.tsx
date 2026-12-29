@@ -66,5 +66,5 @@ export function SecurityRows() {
 export function useSignOut() {
   const { t } = useI18n();
   const { signOut } = useSession();
-  return async () => { if (await ask({ t: t('تسجيل الخروج؟', 'Sign out?'), s: t('تبقى المفضلة والسلة محفوظة على هذا الجهاز.', 'Your favourites and cart stay on this phone.'), yes: t('تسجيل الخروج', 'Sign out') })) await signOut(); };
+  return async () => { if (await ask({ t: t('تسجيل الخروج؟', 'Sign out?'), s: t('تبقى المفضلة محفوظة على هذا الجهاز.', 'Your favourites stay on this phone.'), yes: t('تسجيل الخروج', 'Sign out') })) await signOut(); };
 }

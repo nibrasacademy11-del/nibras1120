@@ -2,28 +2,26 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Btn, Chip, Clock, Empty, F1, Fail, Hs, Ib, Icon, Link, Loading, ProgramRow, Rw, Sheet, T, Tabs, Tap, buzz, specName, toast, useTheme } from '@/kit';
-import { SELLS } from '@/lib/shop';
+import { Btn, Chip, Clock, Empty, F1, Fail, Hs, Ib, Icon, Link, Loading, ProgramRow, Rw, Sheet, T, Tabs, Tap, buzz, specName, toast, useTheme, useBarSpace, surf } from '@/kit';
 import { setBrowse, useBrowse, type Sort } from '@/lib/browse';
 import { LEVELS, LV, SPEC, useCatalog } from '@/lib/catalog';
 import { useI18n } from '@/lib/i18n';
 import { readJson, writeJson } from '@/lib/kv';
-import { useCart, useFavs } from '@/lib/saved';
+import { useFavs } from '@/lib/saved';
 import { GridCard, programsOf } from '@/screens/bits';
 
 export default function Programs() {
   const { t, lang } = useI18n();
   const { c } = useTheme();
   const top = useSafeAreaInsets().top;
+  const room = useBarSpace();
   const { all, loading, error, reload, refreshing, refresh } = useCatalog();
   const { level, spec, sort, compare } = useBrowse();
-  const favs = useFavs(), cart = useCart();
+  const favs = useFavs();
   const [grid, setGrid] = useState(() => readJson('grid', false));
   const [sheet, setSheet] = useState(false);
   const cmp = compare !== null, two = grid && !cmp;
   let list = all.filter((p) => (!level || p.level === level) && (!spec || p.key === spec));
-  if (sort === 'up') list = [...list].sort((a, b) => a.price - b.price);
-  if (sort === 'down') list = [...list].sort((a, b) => b.price - a.price);
   if (sort === 'az') list = [...list].sort((a, b) => a.name.localeCompare(b.name, lang));
   const nf = (spec ? 1 : 0) + (sort ? 1 : 0);
   const pick = (id: string) => {
@@ -31,15 +29,14 @@ export default function Programs() {
     if (now.includes(id)) setBrowse({ compare: now.filter((x) => x !== id) });
     else if (now.length < 3) { buzz(); setBrowse({ compare: [...now, id] }); } else toast(t('المقارنة بين ثلاثة برامج فقط', 'You can compare three programs'), true);
   };
-  const SORTS: [Sort, string][] = [['', t('المقترح', 'Suggested')], ...(SELLS ? [['up', t('الأقل رسوماً', 'Lowest fee')], ['down', t('الأعلى رسوماً', 'Highest fee')]] as [Sort, string][] : []), ['az', t('أبجدياً', 'A to Z')]];
+  const SORTS: [Sort, string][] = [['', t('المقترح', 'Suggested')], ['az', t('أبجدياً', 'A to Z')]];
   const head = (
     <View>
       <Rw px={20} style={{ minHeight: 52 }}>
         <F1><T v="h1" accessibilityRole="header">{t('البرامج', 'Programs')}</T></F1>
         <Ib n="heart" s={23} badge={favs.length} label={t('المفضلة', 'Saved')} onPress={() => router.push('/fav' as any)} />
-        {SELLS ? <Ib n="shopping-bag" s={23} badge={cart.length} label={t('السلة', 'Cart')} onPress={() => router.push('/cart' as any)} style={{ marginEnd: -10 }} /> : null}
       </Rw>
-      <Tap onPress={() => router.push('/search' as any)} accessibilityLabel={t('ابحث في البرامج', 'Search the programs')} style={{ flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 52, marginTop: 2, marginHorizontal: 20, paddingHorizontal: 18, borderRadius: 16, backgroundColor: c.fld }}>
+      <Tap onPress={() => router.push('/search' as any)} accessibilityLabel={t('ابحث في البرامج', 'Search the programs')} style={{ flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 52, marginTop: 2, marginHorizontal: 20, paddingHorizontal: 18, borderRadius: 16, ...surf(c) }}>
         <Icon n="search" s={21} c="brt" /><T f="m" size={15.5} c="ink3">{t('برنامج، تخصص، أو محور', 'Program, specialty or topic')}</T>
       </Tap>
       <Tabs style={{ marginTop: 8 }} at={level} onPick={(k) => setBrowse({ level: k })} items={[{ k: '' as const, t: t('الكل', 'All'), n: all.length }, ...LEVELS.map((l) => ({ k: l, t: LV[l].many[lang], n: all.filter((p) => p.level === l).length }))]} />
@@ -62,7 +59,7 @@ export default function Programs() {
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: top + 2 }}>
       <Clock />
       <FlatList
-        key={two ? 'grid' : 'list'} data={list} keyExtractor={(p) => p.id} numColumns={two ? 2 : 1} ListHeaderComponent={head} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 28 }}
+        key={two ? 'grid' : 'list'} data={list} keyExtractor={(p) => p.id} numColumns={two ? 2 : 1} ListHeaderComponent={head} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 28 + room }}
         columnWrapperStyle={two ? { gap: 14, paddingHorizontal: 20 } : undefined} ItemSeparatorComponent={() => <View style={{ height: two ? 22 : 20 }} />} refreshing={refreshing} onRefresh={refresh} initialNumToRender={8} windowSize={9}
         renderItem={({ item: p }) => (two ? <View style={{ flex: 1, maxWidth: '50%' }}><GridCard p={p} /></View> : (
           <View style={{ paddingHorizontal: 20 }}>

@@ -2,7 +2,7 @@ import makeQr from 'qrcode-generator';
 import { useMemo } from 'react';
 import Svg, { Path } from 'react-native-svg';
 
-export function Qr({ text, s = 150, c = '#2c030a' }: { text: string; s?: number; c?: string }) {
+export function Qr({ text, s = 150, c = '#3a0712' }: { text: string; s?: number; c?: string }) {
   const [n, d] = useMemo(() => {
     const q = makeQr(0, 'M');
     q.addData(text); q.make();

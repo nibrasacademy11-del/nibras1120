@@ -44,6 +44,8 @@ function siteContent(settings) {
         serviceCards: mergeByKey(defaults.serviceCards, settings.serviceCards),
         links: settings.links || defaults.links,
         platforms: defaults.platforms,
+        // the app's page in each store, once it is published (server settings)
+        stores: { ios: process.env.APP_STORE_URL || '', android: process.env.PLAY_STORE_URL || '' },
         masterCompare: settings.masterCompare || { ...defaults.masterCompare, visible: true }
     };
 }

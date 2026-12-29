@@ -1,4 +1,4 @@
-// Small things kept on this phone only: the look, saved programs, the cart, a lecture's notes.
+// Small things kept on this phone only: the look, saved programs, a lecture's notes.
 // One JSON file in the app's own folder (localStorage on the web build). Nothing private goes
 // here: the session token stays in the phone's secure store (storage.ts).
 import { File, Paths } from 'expo-file-system';

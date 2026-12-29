@@ -298,7 +298,7 @@ exports.appConfig = async (req, res) => {
         stores: { ios: process.env.APP_STORE_URL || '', android: process.env.PLAY_STORE_URL || '' },
         support: { whatsapp: '201112220796', email: 'info@nibras-ac.com' },
         // the parts an app may show: an older server says nothing here, and the app hides them
-        features: { alerts: true, checkout: true, groups: true, push: require('../lib/push').ready() }
+        features: { alerts: true, checkout: true, groups: true, push: require('../lib/push').ready(), pushIos: require('../lib/push').readyIos() }
     });
 };
 

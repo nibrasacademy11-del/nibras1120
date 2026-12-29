@@ -1,7 +1,7 @@
 // Pieces of the learning side: a lecture's state in words, and the doors shown to visitors
 import { router } from 'expo-router';
 import { View } from 'react-native';
-import { Body, Btn, Clock, Edge, F1, Icon, OX, PHOTO, Pic, Rw, Shade, T, Tap, useTheme, type IconName, type PhotoName } from '@/kit';
+import { Body, Btn, Clock, Edge, F1, Icon, PHOTO, Pic, Rw, Shade, T, Tap, WINE, WINE_LOW, useTheme, type IconName, type PhotoName } from '@/kit';
 import { near } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { stateAt } from '@/lib/lectures';
@@ -16,18 +16,18 @@ export function Gate({ photo, pos, h, t: title, s, points }: { photo: PhotoName;
   const { t } = useI18n();
   const { c } = useTheme();
   return (
-    <View style={{ flex: 1, backgroundColor: points ? c.bg : OX }}>
+    <View style={{ flex: 1, backgroundColor: points ? c.bg : WINE_LOW }}>
       <Clock light />
       <Body>
         <Pic src={PHOTO[photo]} pos={pos} style={{ width: '100%', height: h }} /><Shade />
-        <View style={{ backgroundColor: OX, padding: 20, paddingBottom: 24 }}>
+        <View style={{ ...WINE, padding: 20, paddingBottom: 24 }}>
           <Edge />
           <T v="h1" c="#fff" accessibilityRole="header">{title}</T>
-          <T c="#ecd9cf" style={{ marginTop: 2, marginBottom: 16 }}>{s}</T>
+          <T c="#f3dfd6" style={{ marginTop: 2, marginBottom: 16 }}>{s}</T>
           <Btn k="g" t={t('تسجيل الدخول', 'Sign in')} onPress={() => router.push('/login')} />
           <Btn k="w" t={t('إنشاء حساب', 'Create an account')} onPress={() => router.push('/register')} style={{ marginTop: 10 }} />
         </View>
-        {points ? <View style={{ paddingHorizontal: 20, paddingTop: 14 }}>{points.map(([ic, x]) => <Rw key={x} g={14} style={{ minHeight: 64 }}><View style={{ width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.fld }}><Icon n={ic} s={22} c="brt" /></View><F1><T f="b" size={15.5}>{x}</T></F1></Rw>)}</View> : null}
+        {points ? <View style={{ paddingHorizontal: 20, paddingTop: 14 }}>{points.map(([ic, x]) => <Rw key={x} g={14} style={{ minHeight: 64 }}><View style={{ width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.rs }}><Icon n={ic} s={22} c="brt" /></View><F1><T f="b" size={15.5}>{x}</T></F1></Rw>)}</View> : null}
       </Body>
     </View>
   );

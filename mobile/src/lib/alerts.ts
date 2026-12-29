@@ -10,7 +10,7 @@ import { Platform } from 'react-native';
 import { api, hasToken, setToken } from './api';
 import { readConfig } from './config';
 import { readJson, writeJson } from './kv';
-import { SILENT, allowedAlerts } from './shop';
+import { SILENT, allowedAlerts } from './sells-nothing';
 import { getItem } from './storage';
 
 const TASK = 'nibras-alerts';
@@ -58,19 +58,21 @@ TaskManager.defineTask(TASK, async () => {
 
 async function channels() {
   if (Platform.OS !== 'android') return;
-  const base = { lightColor: '#5a020e', lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE };
+  const base = { lightColor: '#7c1027', lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE };
   await Notifications.setNotificationChannelAsync('work', { ...base, name: 'تنبيهات نبراس', importance: Notifications.AndroidImportance.HIGH, vibrationPattern: [0, 180, 120, 180] });
   await Notifications.setNotificationChannelAsync('times', { ...base, name: 'المواعيد والمحاضرات', importance: Notifications.AndroidImportance.HIGH });
   await Notifications.setNotificationChannelAsync('quiet', { ...base, name: 'من غير صوت', importance: Notifications.AndroidImportance.LOW, sound: null, enableVibrate: false });
 }
 
 async function push() {
-  if (!(await readConfig()).features?.push) return;
+  const f = (await readConfig()).features;
+  // the server sends to this kind of phone; if it stops, the phone goes back to showing them itself
+  if (!(Platform.OS === 'ios' ? f?.pushIos : f?.push)) { if (readJson('push_token', '')) writeJson('push_token', null); return; }
   // Without the academy's Firebase file inside the app this fails, and the other two ways stay on
   const t = await Notifications.getDevicePushTokenAsync();
   const token = String(t.data || '');
   if (!token) return;
-  await api('/api/v2/me/devices', { method: 'POST', body: { token, platform: t.type, lang: readJson('lang', 'ar'), off: offTypes() } });
+  await api('/api/v2/me/devices', { method: 'POST', body: { token, platform: t.type, lang: readJson('lang', 'ar'), off: offTypes(), quiet: readJson('quiet', false) } });
   writeJson('push_token', token);
 }
 

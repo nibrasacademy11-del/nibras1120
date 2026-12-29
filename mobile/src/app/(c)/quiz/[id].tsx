@@ -2,7 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Body, Btn, Cl, Clock, Empty, Fly, Icon, Ib, OX, Option, Page, Q, Rise, Rw, F1, Sq, T, goBack, toast, useTheme } from '@/kit';
+import { Body, Btn, Cl, Clock, Empty, F1, Fly, Ib, Icon, Option, Page, Q, Rise, Rw, Sq, T, WINE, goBack, toast, useTheme } from '@/kit';
 import { api, errorText } from '@/lib/api';
 import { ltr } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
@@ -31,14 +31,14 @@ export default function QuizPage() {
   if (done && !look) {
     const good = done.percent >= 60;
     return (
-      <View style={{ flex: 1, backgroundColor: OX }}>
+      <View style={{ flex: 1, ...WINE }}>
         <Clock light />
         <Body grow px={24} bottom={bottom + 20}>
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 80 }}>
-            <Rise w={190} a="#eac784" b="#fff" />
+            <Rise w={190} a="#f0d29a" b="#fff" />
             <T f="d" size={72} lh={88} c="#fff" center style={{ marginTop: 22 }}>{ltr(`${done.correct}/${done.total}`)}</T>
             <T v="h1" c="#fff" center>{good ? t('أحسنت', 'Well done') : t('راجع المحور وجرّب مرة أخرى', 'Go over the module and try again')}</T>
-            <T c="#ecd9cf" center style={{ marginTop: 4 }}>{t('نتيجتك محفوظة في حسابك، ويمكنك إعادة الاختبار في أي وقت.', 'Your result is kept in your account. You can take the quiz again any time.')}</T>
+            <T c="#f3dfd6" center style={{ marginTop: 4 }}>{t('نتيجتك محفوظة في حسابك، ويمكنك إعادة الاختبار في أي وقت.', 'Your result is kept in your account. You can take the quiz again any time.')}</T>
           </View>
           <Btn k="g" t={t('راجع إجاباتك', 'Go over your answers')} onPress={() => setLook(true)} style={{ marginTop: 30 }} />
           <Btn k="w" t={t('أعد الاختبار', 'Take it again')} onPress={again} style={{ marginTop: 10 }} />
@@ -53,7 +53,7 @@ export default function QuizPage() {
         {done.review.map((r, n) => (
           <View key={n}>
             <T v="h3">{n + 1}. {r.q}</T>
-            {r.options.map((x, k) => { const right = k === r.answer, mine = k === r.picked; return <Rw key={k} g={10} style={{ minHeight: 48, marginTop: 8, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 14, backgroundColor: right ? c.oks : mine ? c.bads : c.fld }}><F1><T f={right || mine ? 'b' : 'm'} c={right ? 'ok' : mine ? 'bad' : 'ink'}>{x}</T></F1>{right ? <Icon n="check" s={19} c="ok" /> : mine ? <Icon n="x" s={19} c="bad" /> : null}</Rw>; })}
+            {r.options.map((x, k) => { const right = k === r.answer, mine = k === r.picked; return <Rw key={k} g={10} style={{ minHeight: 48, marginTop: 8, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 14, borderWidth: 1, borderColor: right ? c.oks : mine ? c.bads : c.line, backgroundColor: right ? c.oks : mine ? c.bads : c.card }}><F1><T f={right || mine ? 'b' : 'm'} c={right ? 'ok' : mine ? 'bad' : 'ink'}>{x}</T></F1>{right ? <Icon n="check" s={19} c="ok" /> : mine ? <Icon n="x" s={19} c="bad" /> : null}</Rw>; })}
           </View>
         ))}
       </Cl>

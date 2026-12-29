@@ -1,4 +1,4 @@
-// What a visitor keeps on this phone: saved programs, the cart, and notes on a lecture.
+// What a visitor keeps on this phone: saved programs and notes on a lecture.
 import { useSyncExternalStore } from 'react';
 import { readJson, writeJson } from './kv';
 
@@ -14,14 +14,6 @@ function cell<T>(key: string, first: T) {
 const favs = cell<string[]>('fav', []);
 export const useFavs = () => favs.use();
 export const toggleFav = (id: string) => { const a = favs.get(), had = a.includes(id); favs.set(had ? a.filter((x) => x !== id) : [id, ...a]); return !had; };
-
-export type CartItem = { id: string; pdf: boolean };
-const cart = cell<CartItem[]>('cart', []);
-export const useCart = () => cart.use();
-export const inCart = (id: string) => cart.get().find((x) => x.id === id);
-export const putInCart = (id: string, pdf = false) => cart.set([...cart.get().filter((x) => x.id !== id), { id, pdf }]);
-export const dropFromCart = (id: string) => cart.set(cart.get().filter((x) => x.id !== id));
-export const emptyCart = () => cart.set([]);
 
 const notes = cell<Record<string, string>>('lecture_notes', {});
 export const useLectureNote = (id: string): [string, (v: string) => void] => {
@@ -40,4 +32,4 @@ export const useRemindCell = (): [boolean, (v: boolean) => void] => [remind.use(
 const off = cell<string[]>('alerts_off', []);
 export const useOff = (): [string[], (v: string[]) => void] => [off.use(), off.set];
 // Everything a visitor kept on this phone, forgotten together
-export function forgetSaved() { favs.set([]); cart.set([]); notes.set({}); found.set([]); }
+export function forgetSaved() { favs.set([]); notes.set({}); found.set([]); }

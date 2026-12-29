@@ -115,6 +115,8 @@ app.use('/api', (req, res, next) => {
 // ---- Articles (5 Dec 2026): the list at /articles, each one at /articles/<name>, filled on the server ----
 app.get(['/articles', '/en/articles'], (req, res) => res.sendFile(path.join(__dirname, 'pages', req.path.startsWith('/en/') ? 'en' : 'ar', 'articles.html')));
 app.get(['/pages/ar/articles.html', '/pages/en/articles.html'], (req, res) => res.redirect(301, req.path.startsWith('/pages/en/') ? '/en/articles' : '/articles'));
+// the empty frame an article is filled into is not a page of its own
+app.get(['/pages/ar/article.html', '/pages/en/article.html'], (req, res) => res.redirect(301, req.path.startsWith('/pages/en/') ? '/en/articles' : '/articles'));
 app.get(['/articles/:slug', '/en/articles/:slug'], async (req, res) => {
     const lang = req.path.startsWith('/en/') ? 'en' : 'ar';
     try {

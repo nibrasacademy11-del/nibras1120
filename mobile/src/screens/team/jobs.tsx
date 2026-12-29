@@ -1,7 +1,7 @@
 // Today's work: the customers to reach, each once, with the reason; and the plus button
 import { useState } from 'react';
 import { View } from 'react-native';
-import { Chip, Empty, Hs, Icon, Row, Sheet, T, Tap, useTheme } from '@/kit';
+import { WINEB, Chip, Empty, Hs, Icon, Row, Sheet, T, Tap, useBarSpace } from '@/kit';
 import { ago, count, ltr, near, time } from '@/lib/format';
 import { SENT, WHY, go, openFileOf, sums, type Job, type Reason } from '@/lib/team';
 import { JobBtn, JobCard, Reach } from './parts';
@@ -47,13 +47,13 @@ export function Jobs({ items }: { items: Job[] }) {
 
 // The plus: what is added most, from the screens where work is done
 export function Fab() {
-  const { c } = useTheme();
+  const room = useBarSpace();
   const [open, set] = useState(false);
   const [task, setTask] = useState(false);
   const to = (p: string) => { set(false); go(p); };
   return (
     <>
-      <Tap onPress={() => set(true)} accessibilityLabel="إضافة" style={{ position: 'absolute', bottom: 18, end: 18, width: 60, height: 60, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: c.br, boxShadow: '0 12px 24px -8px rgba(44,3,10,.55)' }}><Icon n="plus" s={28} c="#fff" /></Tap>
+      <Tap onPress={() => set(true)} accessibilityLabel="إضافة" style={{ position: 'absolute', bottom: 14 + room, end: 18, width: 60, height: 60, borderRadius: 18, alignItems: 'center', justifyContent: 'center', ...WINEB, boxShadow: '0 12px 24px -8px rgba(82,8,24,.55)' }}><Icon n="plus" s={28} c="#fff" /></Tap>
       <Sheet open={open} onClose={() => set(false)} t="ضيف">
         <Row icon="user-round-plus" k="br" t="عميل جديد" s="مكالمة، أو زيارة، أو معرفة" onPress={() => to('/team/new-customer')} />
         <Row icon="phone" t="سجّل مكالمة" s="دوّر على العميل وسجّل من ملفه" onPress={() => to('/team/find')} />

@@ -151,6 +151,9 @@ exports.getAllCourses = async (req, res) => {
             .sort({ featured: -1, createdAt: -1 })
             .skip(skip)
             .limit(lim);
+        // Programs saved before specialtyKey existed: told by their name, as the website's pages do, so the
+        // phone app draws them under their own specialty. Nothing is written, and the admin sees what is saved.
+        if (!isAdmin) for (const c of courses) if (!c.specialtyKey) c.specialtyKey = specialties.keyFor(c.titleAr, c.specialty);
 
         res.json({ courses, total, page: p, totalPages: Math.ceil(total / lim) });
     } catch (error) {

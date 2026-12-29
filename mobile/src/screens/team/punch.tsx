@@ -21,10 +21,10 @@ export function Punch() {
   return (
     <InkBox onPress={() => go(out ? '/team/attendance' : '/team/scan')} label={out ? 'حضوري' : inn ? 'سجّل الانصراف' : 'سجّل الحضور'}>
       <Rw g={12}>
-        <Icon n="clock" s={22} c="#eac784" />
+        <Icon n="clock" s={22} c="#f0d29a" />
         <F1>
           <T f="b" size={15} lh={22} c="#fff">{out ? `انصرافك ${time(out)}` : inn ? `دخولك ${time(inn)}` : 'لسه ما سجّلتش حضورك'}</T>
-          <T size={13.5} lh={20} c="#d9c4b8">{out ? `يومك ${hours(d?.workedMinutes)}` : inn ? `شغّال من ${hours(Math.max(0, (now - new Date(inn).getTime()) / 6e4))}` : 'امسح الرمز على شاشة الأكاديمية'}</T>
+          <T size={13.5} lh={20} c="#dfcdc8">{out ? `يومك ${hours(d?.workedMinutes)}` : inn ? `شغّال من ${hours(Math.max(0, (now - new Date(inn).getTime()) / 6e4))}` : 'امسح الرمز على شاشة الأكاديمية'}</T>
         </F1>
         {out ? null : <Btn sm k="g" t={inn ? 'انصراف' : 'حضور'} onPress={() => go('/team/scan')} />}
       </Rw>

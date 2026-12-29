@@ -1,6 +1,6 @@
 // The person's own page: their link, their attendance, their money, and the settings
 import { View } from 'react-native';
-import { Body, Btn, F1, Icon, Row, Rw, T, Tap } from '@/kit';
+import { Body, Btn, F1, GOLDB, Icon, Row, Rw, T, Tap } from '@/kit';
 import { num } from '@/lib/format';
 import { useQuery } from '@/lib/query';
 import { go, roleName, useRun, useTeam } from '@/lib/team';
@@ -9,7 +9,7 @@ import { Punch } from '@/screens/team/punch';
 import { useTabBack } from '@/screens/team/tabs';
 import { useSignOut } from '@/screens/security';
 
-export type Referral = { code: string; url: string; formUrl: string; registerUrl: string; total: number; month: number; recent: { _id: string; customerNo: string; nameAr: string; status: string; createdAt: string; stillMine: boolean }[] };
+export type Referral = { code: string; url: string; formUrl: string; total: number; month: number; recent: { _id: string; customerNo: string; nameAr: string; status: string; createdAt: string; stillMine: boolean }[] };
 export default function Me() {
   const { me, role, can } = useTeam();
   const back = useTabBack('me');
@@ -27,8 +27,8 @@ export default function Me() {
         <IdCard n={me?.user.name || ''} s={[roleName(role), e?.team?.nameAr].filter(Boolean).join(' · ')} no={e?.employeeNo} />
         {(joins.data?.items || []).map((x) => <JobCard key={x._id} n={x.team?.nameAr || 'فريق جديد'} k="go" s="طلب انضمام لفريق" line={x.note || `${x.invitedBy?.name || 'قائد الفريق'} عايزك تنضم لفريقه.`} style={{ marginTop: 14 }}><JobBtn k="p" t="انضم" loading={busy === x._id} onPress={() => answer(x, true)} /><JobBtn t="مش دلوقتي" onPress={() => answer(x, false)} /></JobCard>)}
         <Punch />
-        <Tap onPress={() => go('/team/link')} scale={0.985} style={{ marginTop: 12, minHeight: 72, padding: 15, borderRadius: 18, backgroundColor: '#eac784' }}>
-          <Rw g={13}><Icon n="user-round-plus" s={26} c="#2c030a" /><F1><T f="b" c="#2c030a">لينكي الخاص</T><T size={13.5} lh={21} c="#5a3a12">{ref.data ? `${num(ref.data.month)} سجّلوا منه الشهر ده، و${num(ref.data.total)} من الأول` : 'أي حد يسجّل منه يتسجّل باسمك'}</T></F1><Icon n="chevron-left" s={21} c="#2c030a" /></Rw>
+        <Tap onPress={() => go('/team/link')} scale={0.985} style={{ marginTop: 12, minHeight: 72, padding: 15, borderRadius: 18, ...GOLDB }}>
+          <Rw g={13}><Icon n="user-round-plus" s={26} c="#3a0712" /><F1><T f="b" c="#3a0712">لينكي الخاص</T><T size={13.5} lh={21} c="#6b4713">{ref.data ? `${num(ref.data.month)} سجّلوا منه الشهر ده، و${num(ref.data.total)} من الأول` : 'أي حد يسجّل منه يتسجّل باسمك'}</T></F1><Icon n="chevron-left" s={21} c="#3a0712" /></Rw>
         </Tap>
         <View style={{ marginTop: 8 }}>
           {can('attendance.view') ? <Row icon="calendar-days" t="حضوري" onPress={() => go('/team/attendance')} /> : null}

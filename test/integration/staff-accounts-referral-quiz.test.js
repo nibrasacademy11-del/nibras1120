@@ -136,7 +136,7 @@ test('staff accounts, referral links, quizzes and ratings', { skip }, async (t) 
             assert.equal(land.status, 302);
             assert.equal(land.location, '/', 'never another address');
             assert.equal(visitor.jar.nibras_ref, ref.data.code);
-            assert.match(ref.data.registerUrl, /\/r\/[a-z0-9]{7}\/register$/);
+            assert.equal(ref.data.registerUrl, undefined); // not offered to the staff any more; links sent before still open
             assert.equal((await client()('GET', `/r/${ref.data.code}/register`, null, { redirect: 'manual' })).location, '/pages/ar/register.html');
             const email = `sr-new-${tag}@test.local`;
             const reg = await visitor('POST', '/api/auth/register', { nameAr: 'عميل اللينك', email, phone: '01099887766', password: 'Visitor-pass-1' });

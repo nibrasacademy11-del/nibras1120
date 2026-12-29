@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useSyncExternalStore } from 'react';
 import type { Level } from './catalog';
 
-export type Sort = '' | 'up' | 'down' | 'az';
+export type Sort = '' | 'az';
 export type Browse = { level: Level | ''; spec: string; sort: Sort; compare: string[] | null };
 let at: Browse = { level: '', spec: '', sort: '', compare: null };
 const ears = new Set<() => void>();

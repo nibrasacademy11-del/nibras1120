@@ -4,7 +4,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Body, Btn, Clock, Edge, Empty, F1, Field, Fly, Ib, Icon, List, Loading, N, Note, OX, PHOTO, Pic, Row, Rw, Shade, Stars, Switch, T, Tabs, Tag, toast, useFly, useTheme } from '@/kit';
+import { Body, Btn, Clock, Edge, Empty, F1, Field, Fly, Ib, Icon, List, Loading, N, Note, PHOTO, Pic, Row, Rw, Shade, Stars, Switch, T, Tabs, Tag, WINE, WINE_LOW, toast, useFly, useTheme } from '@/kit';
 import { api, errorText } from '@/lib/api';
 import { canCalendar, toCalendar } from '@/lib/calendar';
 import { near } from '@/lib/format';
@@ -42,25 +42,25 @@ function Before({ l, now, open }: { l: Session; now: number; open: boolean }) {
   const join = async () => { setBusy(true); try { await joinLecture(l._id); touch('/api/v2/my/lectures'); } catch (e) { toast(errorText(e, lang), true); } setBusy(false); };
   const title = t(l.titleAr, l.titleEn || l.titleAr);
   return (
-    <View style={{ flex: 1, backgroundColor: OX }}>
+    <View style={{ flex: 1, backgroundColor: WINE_LOW }}>
       <Clock light />
       <Body grow bottom={bottom + 18}>
         <Pic src={PHOTO.board} pos="69% 20%" style={{ width: '100%', height: 340 }} /><Shade />
-        <View style={{ flex: 1, backgroundColor: OX, padding: 20 }}>
+        <View style={{ flex: 1, ...WINE, padding: 20 }}>
           <Edge />
-          <T v="sm" f="b" c="#eac784">{l.module ? t(l.module.titleAr, l.module.titleEn || l.module.titleAr) : t('محاضرة مباشرة', 'Live lecture')}</T>
+          <T v="sm" f="b" c="#f0d29a">{l.module ? t(l.module.titleAr, l.module.titleEn || l.module.titleAr) : t('محاضرة مباشرة', 'Live lecture')}</T>
           <T v="h1" c="#fff">{title}</T>
-          <T c="#ecd9cf">{[near(l.startsAt, lang), clock12(l.startsAt, lang), t(`${l.durationMin} دقيقة`, `${l.durationMin} min`)].join(' · ')}</T>
-          <T v="sm" c="#ecd9cf">{[t(l.programAr, l.programEn), l.group?.instructor].filter(Boolean).join(' · ')}</T>
+          <T c="#f3dfd6">{[near(l.startsAt, lang), clock12(l.startsAt, lang), t(`${l.durationMin} دقيقة`, `${l.durationMin} min`)].join(' · ')}</T>
+          <T v="sm" c="#f3dfd6">{[t(l.programAr, l.programEn), l.group?.instructor].filter(Boolean).join(' · ')}</T>
           {open ? <Tag k="gb" icon="radio" t={t('الدخول مفتوح الآن', 'You can join now')} style={{ alignSelf: 'flex-start', marginTop: 16 }} /> : (
-            <Rw g={10} style={{ marginTop: 20 }}>{cells.map(([n, w]) => <View key={w} style={{ flex: 1, alignItems: 'center', paddingTop: 12, paddingBottom: 10, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.1)' }}><N size={30} lh={38} c="#fff">{String(n).padStart(2, '0')}</N><T size={13.5} lh={20} c="#ecd9cf">{w}</T></View>)}</Rw>
+            <Rw g={10} style={{ marginTop: 20 }}>{cells.map(([n, w]) => <View key={w} style={{ flex: 1, alignItems: 'center', paddingTop: 12, paddingBottom: 10, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.1)' }}><N size={30} lh={38} c="#fff">{String(n).padStart(2, '0')}</N><T size={13.5} lh={20} c="#f3dfd6">{w}</T></View>)}</Rw>
           )}
-          {l.passcode ? <Rw g={10} style={{ marginTop: 16, minHeight: 52, paddingStart: 16, paddingEnd: 6, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.1)' }}><F1><T v="sm" c="#ecd9cf">{t('رمز دخول Zoom', 'Zoom passcode')}</T></F1><N size={17} c="#fff">{l.passcode}</N><Ib n="copy" s={19} c="#fff" label={t('نسخ الرمز', 'Copy the passcode')} onPress={() => copy(l.passcode!, t('نُسخ الرمز', 'Passcode copied'))} /></Rw> : null}
+          {l.passcode ? <Rw g={10} style={{ marginTop: 16, minHeight: 52, paddingStart: 16, paddingEnd: 6, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.1)' }}><F1><T v="sm" c="#f3dfd6">{t('رمز دخول Zoom', 'Zoom passcode')}</T></F1><N size={17} c="#fff">{l.passcode}</N><Ib n="copy" s={19} c="#fff" label={t('نسخ الرمز', 'Copy the passcode')} onPress={() => copy(l.passcode!, t('نُسخ الرمز', 'Passcode copied'))} /></Rw> : null}
           <View style={{ flex: 1, minHeight: 18 }} />
-          <T v="sm" c="#ecd9cf" style={{ marginBottom: 12 }}>{open ? t('يفتح في تطبيق Zoom، ويُسجَّل حضورك عند الدخول من هنا.', 'It opens in Zoom, and your attendance is counted when you join from here.') : t('يفتح الدخول قبل الموعد بربع ساعة. إن فاتتك المحاضرة تجد التسجيل هنا.', 'The door opens 15 minutes before. If you miss it, the recording is here.')}</T>
+          <T v="sm" c="#f3dfd6" style={{ marginBottom: 12 }}>{open ? t('يفتح في تطبيق Zoom، ويُسجَّل حضورك عند الدخول من هنا.', 'It opens in Zoom, and your attendance is counted when you join from here.') : t('يفتح الدخول قبل الموعد بربع ساعة. إن فاتتك المحاضرة تجد التسجيل هنا.', 'The door opens 15 minutes before. If you miss it, the recording is here.')}</T>
           <Btn k="g" icon="video" t={open ? t('ادخل عبر Zoom', 'Join on Zoom') : t('يفتح الدخول قبل الموعد بربع ساعة', 'Opens 15 minutes before')} disabled={!open || !l.hasLink} loading={busy} onPress={join} />
           {canCalendar && !open ? <Btn k="w" icon="calendar-check" t={t('أضفها إلى تقويم جهازك', 'Add to your calendar')} onPress={() => toCalendar({ title, notes: t(l.programAr, l.programEn), start: l.startsAt, end: l.endsAt }).catch((e) => toast(errorText(e, lang), true))} style={{ marginTop: 10 }} /> : null}
-          <Rw style={{ justifyContent: 'space-between', marginTop: 12, minHeight: 44 }}><T f="s" c="#fff">{t('ذكّرني قبل الموعد', 'Remind me before')}</T><Switch on={remind} onChange={setRemind} label={t('ذكّرني قبل الموعد', 'Remind me before')} /></Rw>
+          <Rw style={{ justifyContent: 'space-between', marginTop: 12, minHeight: 44 }}><T f="s" c="#fff">{t('ذكّرني قبل الموعد', 'Remind me before')}</T><Switch dark on={remind} onChange={setRemind} label={t('ذكّرني قبل الموعد', 'Remind me before')} /></Rw>
         </View>
       </Body>
       <Fly solid={false} />
@@ -86,11 +86,11 @@ function After({ l, off }: { l: Session; off: boolean }) {
       <Clock light={!solid} />
       <Body onScroll={onScroll}>
         <Pic src={PHOTO.board} pos="64% 30%" style={{ width: '100%', height: 250 }} /><Shade />
-        <View style={{ backgroundColor: OX, padding: 20 }}>
+        <View style={{ ...WINE, padding: 20 }}>
           <Edge />
-          <T v="sm" f="b" c="#eac784">{l.module ? t(l.module.titleAr, l.module.titleEn || l.module.titleAr) : t(l.programAr, l.programEn)}</T>
+          <T v="sm" f="b" c="#f0d29a">{l.module ? t(l.module.titleAr, l.module.titleEn || l.module.titleAr) : t(l.programAr, l.programEn)}</T>
           <T v="h1" size={22} lh={33} c="#fff">{title}</T>
-          <T v="sm" c="#ecd9cf">{[near(l.startsAt, lang), clock12(l.startsAt, lang), l.group?.instructor].filter(Boolean).join(' · ')}</T>
+          <T v="sm" c="#f3dfd6">{[near(l.startsAt, lang), clock12(l.startsAt, lang), l.group?.instructor].filter(Boolean).join(' · ')}</T>
           <Rw g={8} style={{ marginTop: 12 }}>{off ? <Tag k="bad" icon="x" t={t('أُلغيت', 'Cancelled')} /> : <Tag k={seen ? 'ok' : ''} icon={seen ? 'circle-check' : 'info'} t={seen ? t('حضرتها', 'Attended') : t('لم تحضرها', 'Missed')} />}</Rw>
         </View>
         <View style={{ paddingHorizontal: 20, paddingTop: 16 }}>

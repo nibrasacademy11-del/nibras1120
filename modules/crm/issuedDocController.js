@@ -100,7 +100,7 @@ exports.create = async (req, res) => {
     const saved = await IssuedDocument.create(doc);
     if (saved.customer) {
         const file = await Customer.findById(saved.customer).select('user').lean();
-        if (file && file.user) await notify(file.user, { type: 'document_issued', titleAr: kind === 'statement' ? 'إفادتك المالية جاهزة' : 'وصلك عرض سعر من نبراس', titleEn: kind === 'statement' ? 'Your payment statement is ready' : 'You have a price quote from Nibras', bodyAr: `${saved.no}: نزّلها من «مدفوعاتي» في صفحتك على الموقع`, bodyEn: `${saved.no}: download it from "My payments" on the website`, link: '/my-payments', dedupeKey: `doc:${saved._id}` });
+        if (file && file.user) await notify(file.user, { type: kind === 'statement' ? 'document_issued' : 'quote_issued', titleAr: kind === 'statement' ? 'إفادتك المالية جاهزة' : 'وصلك عرض سعر من نبراس', titleEn: kind === 'statement' ? 'Your payment statement is ready' : 'You have a price quote from Nibras', bodyAr: `${saved.no}: نزّلها من «مدفوعاتي» في صفحتك على الموقع`, bodyEn: `${saved.no}: download it from "My payments" on the website`, link: '/my-payments', dedupeKey: `doc:${saved._id}` });
     }
     if (saved.customer) await addEvent(req, saved.customer, 'document', `${kind === 'statement' ? 'Payment statement' : 'Price quote'} ${saved.no} issued`, { section: kind === 'statement' ? 'financial' : 'general' });
     await audit.record(req, { action: `document.${kind}_issued`, resource: 'documents', resourceId: saved._id, summary: `${saved.no} · ${saved.name}` });

@@ -309,7 +309,7 @@ const REPORTS = [
             return {
                 columns: [col('title', 'المهمة', 'Task'), col('kind', 'النوع', 'Type'), col('customer', 'العميل', 'Customer'), col('assignee', 'المسؤول', 'Assignee'), col('dueAt', 'الموعد', 'Due', 'date'), col('status', 'الحالة', 'Status'), col('late', 'متأخرة', 'Late'), col('completedAt', 'أنجزت', 'Completed', 'date')],
                 rows: rows.map((t) => ({ title: t.title, kind: t.kind, customer: t.customer ? `${t.customer.customerNo} ${t.customer.nameAr}` : '', assignee: t.assignee?.name || '', dueAt: day(t.dueAt), status: t.status, late: t.status === 'open' && t.dueAt && new Date(t.dueAt).getTime() < now ? '✓' : '', completedAt: day(t.completedAt) })),
-                totals: { count: rows.length, open: rows.filter((r) => r.status === 'open').length, late: rows.filter((r) => r.late).length }
+                totals: { count: rows.length, open: rows.filter((r) => r.status === 'open').length, late: rows.filter((t) => t.status === 'open' && t.dueAt && new Date(t.dueAt).getTime() < now).length }
             };
         }
     },

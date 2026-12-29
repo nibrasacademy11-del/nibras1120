@@ -13,7 +13,7 @@ export function Hello({ children }: { children?: ReactNode }) {
     <InkHead>
       <Rw g={12}>
         <Tap onPress={() => go('/team/me')} accessibilityLabel="حسابي"><Ini n={me?.user.name} k="gd" /></Tap>
-        <F1><T f="d" size={19} lh={27} c="#fff" lines={1}>أهلاً {firstName(me?.user.name)}</T><T size={13.5} lh={20} c="#d9c4b8" lines={1}>{roleName(role)}</T></F1>
+        <F1><T f="d" size={19} lh={27} c="#fff" lines={1}>أهلاً {firstName(me?.user.name)}</T><T size={13.5} lh={20} c="#dfcdc8" lines={1}>{roleName(role)}</T></F1>
         <Ib n="search" kind="w" label="بحث عن عميل" onPress={() => go('/team/find')} />
         {big ? <Ib n="bell" kind="w" label="التنبيهات" badge={alerts.data?.unread || 0} onPress={() => go('/team/alerts')} /> : null}
       </Rw>

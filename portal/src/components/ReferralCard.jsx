@@ -34,8 +34,6 @@ export default function ReferralCard({ compact = false }) {
             <CopyLink url={d.formUrl} />
             <small className="muted">{t('ref_site')}</small>
             <CopyLink url={d.url} />
-            <small className="muted">{t('ref_register')}</small>
-            <CopyLink url={d.registerUrl} />
             <div className="info-grid" style={{ marginTop: 10 }}>
               <div className="info"><small>{t('ref_total')}</small><div><strong>{d.total}</strong></div></div>
               <div className="info"><small>{t('ref_month')}</small><div><strong>{d.month}</strong></div></div>

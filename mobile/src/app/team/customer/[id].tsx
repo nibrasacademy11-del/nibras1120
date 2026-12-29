@@ -2,7 +2,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { Body, Clock, Cl, F1, Fail, Glyph, Ib, Icon, Loading, Page, Row, Rw, Sheet, T, Tabs, Tag, Tap, ask, goBack, useTheme, type IconName } from '@/kit';
+import { Body, Cl, Clock, F1, Fail, Glyph, INK, Ib, Icon, Loading, Page, Row, Rw, Sheet, T, Tabs, Tag, Tap, ask, goBack, useTheme, type IconName } from '@/kit';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ltr } from '@/lib/format';
 import { useQuery } from '@/lib/query';
@@ -32,7 +32,7 @@ function Act({ icon, t, onPress, off }: { icon: ReactNode; t: string; onPress: (
   return (
     <Tap onPress={onPress} disabled={off} accessibilityLabel={t} style={{ flex: 1, alignItems: 'center', opacity: off ? 0.4 : 1 }}>
       <View style={{ width: '100%', height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: c.ik2 }}>{icon}</View>
-      <T f="s" size={13} lh={21} c="#d9c4b8" center>{t}</T>
+      <T f="s" size={13} lh={21} c="#dfcdc8" center>{t}</T>
     </Tap>
   );
 }
@@ -51,21 +51,21 @@ function File({ x, first, q }: { x: Customer; first: Tab; q: { refreshing: boole
   const status = async (to: string, lostReason = '') => run('stat', `/api/v2/customers/${x.id}`, { method: 'PUT', body: { __v: x.__v, status: to, ...(lostReason ? { lostReason } : {}) }, ok: `الحالة بقت «${STATUS[to][0]}»`, touch: fileTouch(x.id) });
   const tabs: { k: Tab; t: string }[] = [{ k: 'summary', t: 'الملخص' }, ...(P.sections.financial && can('customer_financial.view') ? [{ k: 'money' as Tab, t: 'الفلوس' }] : []), ...(can('enrollments.view') ? [{ k: 'programs' as Tab, t: 'البرامج' }] : []), ...(P.sections.documents ? [{ k: 'docs' as Tab, t: 'المستندات' }] : []), { k: 'log', t: 'السجل' }];
   const at = tabs.some((y) => y.k === tab) ? tab : 'summary';
-  const icon = (n: IconName) => <Icon n={n} s={21} c="#eac784" />;
+  const icon = (n: IconName) => <Icon n={n} s={21} c="#f0d29a" />;
   const canMove = can('customers.manage') && P.canManage && (role !== 'employee');
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <Body refresh={q} bottom={40}>
-        <View style={{ backgroundColor: c.ik, paddingTop: top + 6, paddingHorizontal: 20, paddingBottom: 18 }}>
+        <View style={{ ...INK, paddingTop: top + 6, paddingHorizontal: 20, paddingBottom: 18 }}>
           <Clock light />
           <Rw style={{ marginHorizontal: -10, justifyContent: 'space-between' }}><Ib n="chevron-right" s={26} kind="w" box={44} label="رجوع" onPress={() => goBack('/team/customers')} />{inFile ? <Ib n="ellipsis" s={24} kind="w" label="المزيد" onPress={() => set('more')} /> : <View />}</Rw>
           <Rw g={14} style={{ marginTop: 10 }}>
             <Ini n={x.name} k="gd" s={60} />
-            <F1><T f="d" size={21} lh={31} c="#fff" lines={2} accessibilityRole="header">{x.nameAr || x.name}</T><Rw g={8} style={{ marginTop: 2, flexWrap: 'wrap' }}><T size={14} c="#d9c4b8">{ltr(x.customerNo)}</T><Tag t={st} k={k || undefined} />{x.archived ? <Tag t="في الأرشيف" k="bad" /> : null}</Rw></F1>
+            <F1><T f="d" size={21} lh={31} c="#fff" lines={2} accessibilityRole="header">{x.nameAr || x.name}</T><Rw g={8} style={{ marginTop: 2, flexWrap: 'wrap' }}><T size={14} c="#dfcdc8">{ltr(x.customerNo)}</T><Tag t={st} k={k || undefined} />{x.archived ? <Tag t="في الأرشيف" k="bad" /> : null}</Rw></F1>
           </Rw>
           {inFile ? (
             <Rw g={9} style={{ marginTop: 18 }}>
-              <Act icon={<Glyph k="wa" s={22} c="#eac784" />} t="واتساب" off={!x.contact?.phone} onPress={() => set('wa')} />
+              <Act icon={<Glyph k="wa" s={22} c="#f0d29a" />} t="واتساب" off={!x.contact?.phone} onPress={() => set('wa')} />
               <Act icon={icon('phone')} t="اتصال" off={!x.contact?.phone} onPress={() => call(x.contact?.phone)} />
               <Act icon={icon('mail')} t="إيميل" off={!x.contact?.email} onPress={() => set('mail')} />
               <Act icon={icon('pencil')} t="سجّل" off={!P.canEdit} onPress={() => set('log')} />

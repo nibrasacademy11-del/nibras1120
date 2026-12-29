@@ -3,15 +3,14 @@ import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { SELLS } from '@/lib/shop';
 import { Avatar } from './avatar';
-import { Btn, Body, Clock, Cover, F1, Ib, N, ProgramRow, Row, Rw, Sec, Sq, Sqi, T, Tag, Tap, Toggle, useTheme } from '@/kit';
+import { Body, Btn, Clock, Cover, F1, Ib, N, ProgramRow, Row, Rw, Sec, Sq, Sqi, T, Tag, Tap, Toggle, surf, useTheme } from '@/kit';
 import { setLearn } from '@/lib/browse';
 import { LEVELS, useCatalog } from '@/lib/catalog';
-import { ago, date, dayKey, dayShort, firstName, money, near, parts, todayKey, moment, weekStart } from '@/lib/format';
+import { ago, date, dayKey, dayShort, firstName, near, parts, todayKey, moment, weekStart } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { stateAt } from '@/lib/lectures';
-import { clock12, dues, nextSession, sessionsOf, useMyAlerts, useMyCertificates, useMyEnrollments, useMyFinance, useMyGroups, useMyLectures, useRemind, weekFrom, type Session } from '@/lib/mine';
+import { clock12, nextSession, sessionsOf, useMyAlerts, useMyCertificates, useMyEnrollments, useMyGroups, useMyLectures, useRemind, weekFrom, type Session } from '@/lib/mine';
 import { useNow } from '@/lib/now';
 import { useSession } from '@/lib/session';
 import { PhotoCard } from './bits';
@@ -32,7 +31,7 @@ function NextCard({ l, now }: { l: Session; now: number }) {
     <PhotoCard photo="board" pos="72% 26%" h={172}>
       <Tag k="gb" icon="radio" t={untilText(l, now, t, lang)} style={{ position: 'absolute', top: -38, start: 16 }} />
       <T v="h1" size={22} lh={33} c="#fff" lines={2}>{t(l.titleAr, l.titleEn || l.titleAr)}</T>
-      <T v="sm" c="#ecd9cf" lines={2}>{[t(l.programAr, l.programEn), l.module ? t(l.module.titleAr, l.module.titleEn || l.module.titleAr) : ''].filter(Boolean).join(' · ')}</T>
+      <T v="sm" c="#f3dfd6" lines={2}>{[t(l.programAr, l.programEn), l.module ? t(l.module.titleAr, l.module.titleEn || l.module.titleAr) : ''].filter(Boolean).join(' · ')}</T>
       <T v="sm" f="b" c="#fff" style={{ marginTop: 12, marginBottom: 16 }}>{[near(l.startsAt, lang), clock12(l.startsAt, lang), t(`${l.durationMin} دقيقة`, `${l.durationMin} min`)].join(' · ')}</T>
       <Rw g={10}>
         <Btn k="g" icon="video" t={open ? t('ادخل المحاضرة', 'Join the lecture') : t('تفاصيل المحاضرة', 'Lecture details')} onPress={() => router.push(`/lecture/${l._id}` as any)} style={{ flex: 1 }} />
@@ -51,7 +50,7 @@ export function WeekStrip({ at, busy, onPick, start }: { at: string; busy: Set<s
         const on = k === at, d = moment(k);
         return (
           <Tap key={k} onPress={() => onPick(k)} accessibilityLabel={date(d, lang, { day: true })} accessibilityState={{ selected: on }} style={{ flex: 1, alignItems: 'center', gap: 3, paddingTop: 9, paddingBottom: 10, borderRadius: 14, backgroundColor: on ? c.br : 'transparent' }}>
-            <T f="s" size={12} lh={17.5} c={on ? '#ecd9cf' : 'ink3'} lines={1}>{dayShort(d, lang)}</T>
+            <T f="s" size={12} lh={17.5} c={on ? '#f3dfd6' : 'ink3'} lines={1}>{dayShort(d, lang)}</T>
             <N size={17} c={on ? '#fff' : 'ink'}>{parts(d).d}</N>
             <View style={{ width: 7, height: 7, backgroundColor: busy.has(k) ? c.gold : 'transparent' }} />
           </Tap>
@@ -67,7 +66,7 @@ export function HomeTrainee() {
   const top = useSafeAreaInsets().top;
   const { me } = useSession();
   const now = useNow();
-  const lectures = useMyLectures(), enr = useMyEnrollments(), fin = useMyFinance(), groups = useMyGroups(), alerts = useMyAlerts(), certs = useMyCertificates();
+  const lectures = useMyLectures(), enr = useMyEnrollments(), groups = useMyGroups(), alerts = useMyAlerts(), certs = useMyCertificates();
   const { all, get } = useCatalog();
   const sessions = useMemo(() => sessionsOf(lectures.data), [lectures.data]);
   const next = nextSession(sessions, now);
@@ -76,13 +75,12 @@ export function HomeTrainee() {
   const at = items.find((e) => !e.progress?.complete && !['cancelled', 'withdrawn', 'completed'].includes(e.status)) || items[0];
   const prog = at ? get(at.program) : null;
   const quizzes = (lectures.data?.programs || []).flatMap((p) => p.modules.filter((m) => m.quiz && m.quiz.questions > 0 && m.quiz.best === null && m.entered > 0).map((m) => ({ p, m }))).slice(0, 2);
-  const owed = dues(fin.data).filter((x) => x.at).slice(0, 2);
   const group = groups.data?.items.find((g) => g.unread) || groups.data?.items[0];
   const own = new Set(items.map((e) => e.program));
   const step = prog ? all.find((p) => p.key === prog.key && !own.has(p.id) && LEVELS.indexOf(p.level) > LEVELS.indexOf(prog.level)) || all.find((p) => p.key === prog.key && !own.has(p.id)) : null;
   const h = new Date(now).getHours();
   const total = at?.path?.lectures.total || at?.progress.target || 0, done = at?.path?.lectures.total ? at.path.lectures.entered : at?.progress.done || 0;
-  const refresh = () => { lectures.refresh(); enr.refresh(); fin.refresh(); groups.refresh(); alerts.refresh(); certs.refresh(); };
+  const refresh = () => { lectures.refresh(); enr.refresh(); groups.refresh(); alerts.refresh(); certs.refresh(); };
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <Clock />
@@ -97,7 +95,7 @@ export function HomeTrainee() {
           {next ? <NextCard l={next} now={now} /> : (
             <PhotoCard photo="board" pos="72% 26%" h={150}>
               <T v="h2" c="#fff">{t('لا توجد محاضرة قادمة الآن', 'No lecture is coming up')}</T>
-              <T v="sm" c="#ecd9cf" style={{ marginTop: 2 }}>{t('عند إضافة موعد جديد يظهر هنا، ويصلك تذكير قبله.', 'When a new time is added it shows here, and you are reminded before it.')}</T>
+              <T v="sm" c="#f3dfd6" style={{ marginTop: 2 }}>{t('عند إضافة موعد جديد يظهر هنا، ويصلك تذكير قبله.', 'When a new time is added it shows here, and you are reminded before it.')}</T>
             </PhotoCard>
           )}
         </View>
@@ -107,7 +105,7 @@ export function HomeTrainee() {
           <>
             <Sec t={t('أكمل من حيث توقفت', 'Continue where you stopped')} />
             <View style={{ paddingHorizontal: 20 }}>
-              <Tap onPress={() => router.push(`/course/${at._id}` as any)} style={{ padding: 16, borderRadius: 18, backgroundColor: c.fld }}>
+              <Tap onPress={() => router.push(`/course/${at._id}` as any)} style={{ padding: 16, borderRadius: 18, ...surf(c) }}>
                 <Rw g={14}>
                   <Cover p={prog || { level: 'course', key: 'professional', image: '' }} size={64} />
                   <F1><T v="h3" lines={2}>{prog?.name || t(at.programTitleAr, at.programTitleEn || at.programTitleAr)}</T><T v="sm" c="ink3" lines={1}>{at.cohort ? t(at.cohort.nameAr, at.cohort.nameEn || at.cohort.nameAr) : at.enrollmentNo}</T></F1>
@@ -119,12 +117,11 @@ export function HomeTrainee() {
           </>
         ) : null}
 
-        {quizzes.length || (SELLS && owed.length) ? (
+        {quizzes.length ? (
           <>
             <Sec t={t('مطلوب منك', 'Asked of you')} />
             <View style={{ paddingHorizontal: 20 }}>
               {quizzes.map(({ p, m }) => <Row key={m.module} icon="clipboard-check" k="go" t={t(`اختبار: ${m.titleAr}`, `Quiz: ${m.titleEn || m.titleAr}`)} s={t(p.titleAr, p.titleEn || p.titleAr)} onPress={() => router.push(`/quiz/${m.module}` as any)} />)}
-              {(SELLS ? owed : []).map((x) => <Row key={x.id} icon="credit-card" k={x.late ? 'bad' : ''} t={`${x.no ? t(`القسط ${x.no}`, `Instalment ${x.no}`) : t('المتبقي', 'Remaining')} ${money(x.amount, x.currency, lang)}`} s={x.at ? (x.late ? t(`كان مستحقاً ${date(x.at, lang)}`, `Was due ${date(x.at, lang)}`) : t(`مستحق ${date(x.at, lang)}`, `Due ${date(x.at, lang)}`)) : x.name} onPress={() => router.push('/orders' as any)} />)}
             </View>
           </>
         ) : null}

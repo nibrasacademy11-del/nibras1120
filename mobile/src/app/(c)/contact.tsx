@@ -1,6 +1,8 @@
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Btn, Chip, Cl, Field, Ib, Page, Phone, Row, Rw, T, useTheme } from '@/kit';
+import { useCatalog, type Level } from '@/lib/catalog';
 import { useAppConfig } from '@/lib/config';
 import { ltr } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
@@ -9,6 +11,7 @@ import { Sent } from '@/screens/sent';
 import { call, mailTo, openUrl, useTalk } from '@/screens/talk';
 
 const TOPICS: [string, string][] = [['استفسار عام', 'General'], ['الدورات', 'Courses'], ['الدبلومات', 'Diplomas'], ['الماجستير', 'Master'], ['الدكتوراه', 'Doctorate'], ['تدريب الشركات', 'Company training'], ['مراكز التدريب', 'Training centres'], ['الدفع والرسوم', 'Payment and fees'], ['الشهادات', 'Certificates']];
+const LEVEL_TOPIC: Record<Level, number> = { course: 1, diploma: 2, master: 3, phd: 4 };
 export default function Contact() {
   const { t } = useI18n();
   const { c } = useTheme();
@@ -16,8 +19,13 @@ export default function Contact() {
   const talk = useTalk();
   const w = useWho();
   const { busy, send } = useInquiry();
-  const [at, setAt] = useState(0);
-  const [msg, setMsg] = useState('');
+  // Opened from a program: the question starts with its name
+  const { program } = useLocalSearchParams<{ program?: string }>();
+  const about = useCatalog().get(program || '');
+  const [picked, setAt] = useState<number | null>(null);
+  const [typed, setMsg] = useState<string | null>(null);
+  const at = picked ?? (about ? LEVEL_TOPIC[about.level] : 0);
+  const msg = typed ?? (about ? t(`أرغب في معرفة المزيد عن: ${about.title}`, `I would like to know more about: ${about.title}`) : '');
   const [done, setDone] = useState(false);
   const go = async () => { if (await send({ name: w.name, phone: w.phone, email: w.email, inquiryType: TOPICS[at][0], subject: TOPICS[at][0], message: msg })) { setMsg(''); setDone(true); } };
   const map = (q: string) => openUrl(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`);

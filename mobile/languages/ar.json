@@ -1,0 +1,13 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "نبراس",
+    "NSFaceIDUsageDescription": "يستخدم نبراس بصمة الوجه لتدخل حسابك بسرعة وأمان.",
+    "NSCameraUsageDescription": "يحتاج نبراس إلى الكاميرا لتصوير المستندات ومسح الرموز، ومنها رمز التحقق من الشهادة ورمز الحضور.",
+    "NSPhotoLibraryUsageDescription": "يحتاج نبراس إلى الصور لتختار صورة ترسلها إلى مجموعتك أو ترفقها بملفك.",
+    "NSCalendarsUsageDescription": "يحتاج نبراس إلى التقويم ليضيف مواعيد محاضراتك.",
+    "NSCalendarsFullAccessUsageDescription": "يحتاج نبراس إلى التقويم ليضيف مواعيد محاضراتك."
+  },
+  "android": {
+    "app_name": "نبراس"
+  }
+}

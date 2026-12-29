@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
-import { Acc, Glyph, Icon, Page, Row, Rw, T, Tap, useTheme, type IconName } from '@/kit';
+import { surf, Acc, Glyph, Icon, Page, Row, Rw, T, Tap, useTheme, type IconName } from '@/kit';
 import { useAppConfig } from '@/lib/config';
 import { FAQ } from '@/lib/faq';
 import { useI18n } from '@/lib/i18n';
@@ -14,7 +14,7 @@ export default function Help() {
   const ways: [IconName | 'wa', string, () => void][] = [['wa', t('واتساب', 'WhatsApp'), () => talk()], ['phone', t('اتصال', 'Call'), () => call(`+${whatsapp}`)], ['mail', t('راسلنا', 'Write to us'), () => router.push('/contact' as any)]];
   return (
     <Page t={t('مركز المساعدة', 'Help centre')}>
-      <Rw g={12} style={{ marginTop: 6 }}>{ways.map(([ic, w, f]) => <Tap key={w} onPress={f} style={{ flex: 1, alignItems: 'center', gap: 7 }}><View style={{ alignSelf: 'stretch', height: 84, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: c.fld }}>{ic === 'wa' ? <Glyph k="wa" s={28} c="ok" /> : <Icon n={ic} s={26} c="brt" />}</View><T f="b" size={14.5}>{w}</T></Tap>)}</Rw>
+      <Rw g={12} style={{ marginTop: 6 }}>{ways.map(([ic, w, f]) => <Tap key={w} onPress={f} style={{ flex: 1, alignItems: 'center', gap: 7 }}><View style={{ alignSelf: 'stretch', height: 84, borderRadius: 18, alignItems: 'center', justifyContent: 'center', ...surf(c) }}>{ic === 'wa' ? <Glyph k="wa" s={28} c="ok" /> : <Icon n={ic} s={26} c="brt" />}</View><T f="b" size={14.5}>{w}</T></Tap>)}</Rw>
       <T v="h2" style={{ marginTop: 28, marginBottom: 4 }}>{t('الأسئلة الشائعة', 'Common questions')}</T>
       {FAQ.map(([q, a], i) => <Acc key={i} t={t(...q)} first={!i}><T c="ink2" lh={27}>{t(...a)}</T></Acc>)}
       <T v="h2" style={{ marginTop: 26, marginBottom: 4 }}>{t('تحتاج شيئاً آخر؟', 'Need something else?')}</T>

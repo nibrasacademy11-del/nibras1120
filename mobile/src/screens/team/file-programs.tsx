@@ -1,6 +1,6 @@
 // The programmes a customer is enrolled in, how far each one is, and the groups they study with
 import { View } from 'react-native';
-import { Btn, F1, Fail, Icon, Loading, Rw, Sq, T, Tag, Tap, Void, useTheme } from '@/kit';
+import { Btn, F1, Fail, Icon, Loading, Rw, Sq, T, Tag, Tap, Void, WINEB, surf, useTheme } from '@/kit';
 import { date, ltr, num } from '@/lib/format';
 import { useQuery } from '@/lib/query';
 import { ENROLLED, MODULE, go, nameOf, useTeam, type Customer } from '@/lib/team';
@@ -20,8 +20,8 @@ export function FilePrograms({ x }: { x: Customer }) {
         const [w, k] = ENROLLED[e.status] || ['', ''], done = e.modules.filter((m: any) => DONE.includes(m.status)).length, at = g.data?.items.find((y) => y.cohort?._id === e.cohort?._id);
         return (
           <View key={e._id} style={{ marginBottom: 22 }}>
-            <Tap onPress={() => go(`/team/enrollment/${e._id}`)} scale={0.99} style={{ padding: 16, borderRadius: 20, backgroundColor: c.fld }}>
-              <Rw g={12}><View style={{ width: 52, height: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: c.br }}><Icon n="graduation-cap" s={27} c="#eac784" /></View><F1><T v="h3" lines={2}>{e.programTitleAr}</T><T size={13.5} lh={21} c="ink3" lines={2}>{[nameOf(e.cohort) || (e.waitingSince ? 'مستني مجموعة تفتح' : 'من غير مجموعة'), ltr(e.enrollmentNo)].join(' · ')}</T></F1><Tag t={w} k={k} /></Rw>
+            <Tap onPress={() => go(`/team/enrollment/${e._id}`)} scale={0.99} style={{ padding: 16, borderRadius: 20, ...surf(c) }}>
+              <Rw g={12}><View style={{ width: 52, height: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center', ...WINEB }}><Icon n="graduation-cap" s={27} c="#f0d29a" /></View><F1><T v="h3" lines={2}>{e.programTitleAr}</T><T size={13.5} lh={21} c="ink3" lines={2}>{[nameOf(e.cohort) || (e.waitingSince ? 'مستني مجموعة تفتح' : 'من غير مجموعة'), ltr(e.enrollmentNo)].join(' · ')}</T></F1><Tag t={w} k={k} /></Rw>
               {e.modules.length ? <Rw g={12} style={{ marginTop: 14 }}><F1><Sq n={e.modules.length} done={done} big max={26} /></F1><T f="d" size={14}>{ltr(`${num(done)}/${num(e.modules.length)}`)}</T></Rw> : null}
               {at?.held ? <T size={14} c="ink2" style={{ marginTop: 8 }}>حضر {num(at.attended)} من {num(at.held)} محاضرات ({num(at.rate)}%)</T> : null}
             </Tap>

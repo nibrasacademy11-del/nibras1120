@@ -32,7 +32,7 @@ export default function AlertSettings() {
       <Toggle icon="list-checks" t="المهام والمتابعات" s="مهمة جديدة، وميعاد متابعة" {...kind('tasks')} />
       <Toggle icon="users-round" t="الفريق" s={leads || big ? 'طلبات، إجازات، تصاريح' : 'إجازاتك، وتصاريحك، وتقييمك'} {...kind('team')} />
       <Lab t="وقت الراحة" />
-      <Toggle icon="moon" t="من غير صوت بعد الدوام" s="من 6:00 مساءً لـ 9:00 صباحاً" on={quiet} onChange={(on) => { setQuiet(on); writeJson('quiet', on); }} />
+      <Toggle icon="moon" t="من غير صوت بعد الدوام" s="من 6:00 مساءً لـ 9:00 صباحاً" on={quiet} onChange={(on) => { setQuiet(on); writeJson('quiet', on); syncDevice(); }} />
       <T v="sm" c="ink3" style={{ paddingTop: 14 }}>كل التنبيهات بتفضل في القايمة حتى لو قافل صوتها.</T>
     </Page>
   );

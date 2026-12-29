@@ -1,0 +1,13 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Nibras",
+    "NSFaceIDUsageDescription": "Nibras uses Face ID so you can open your account quickly and safely.",
+    "NSCameraUsageDescription": "Nibras uses the camera to photograph documents and scan codes, such as a certificate’s verification code or an attendance code.",
+    "NSPhotoLibraryUsageDescription": "Nibras needs your photos so you can choose one to send to your group or attach to your file.",
+    "NSCalendarsUsageDescription": "Nibras uses the calendar to add your lecture times.",
+    "NSCalendarsFullAccessUsageDescription": "Nibras uses the calendar to add your lecture times."
+  },
+  "android": {
+    "app_name": "Nibras"
+  }
+}

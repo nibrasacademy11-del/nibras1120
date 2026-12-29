@@ -76,12 +76,12 @@ test('reports flow', { skip }, async (t) => {
             }
         });
 
-        await t.test('Excel export and the audit trail', async () => {
-            const res = await a('GET', '/api/v2/reports/customers/xlsx?lang=ar', null, true);
+        await t.test('PDF download and the audit trail', async () => {
+            const res = await a('GET', '/api/v2/reports/customers/pdf?lang=ar', null, true);
             assert.equal(res.status, 200);
-            assert.match(res.headers.get('content-type'), /spreadsheetml/);
+            assert.match(res.headers.get('content-type'), /application\/pdf/);
             const buf = Buffer.from(await res.arrayBuffer());
-            assert.equal(buf.readUInt32LE(0), 0x04034b50);
+            assert.equal(buf.subarray(0, 5).toString(), '%PDF-');
             const log = await a('GET', '/api/v2/audit?action=report.exported');
             assert.ok(log.data.items.length >= 1);
         });
@@ -89,7 +89,7 @@ test('reports flow', { skip }, async (t) => {
         await t.test('an employee is kept to their reports', async () => {
             assert.equal((await e('GET', '/api/v2/reports/audit')).status, 403);
             assert.equal((await e('GET', '/api/v2/reports/revenue_expenses')).status, 403);
-            assert.equal((await e('GET', '/api/v2/reports/customers/xlsx', null, true)).status, 403, 'employees have no export permission by default');
+            assert.equal((await e('GET', '/api/v2/reports/customers/pdf', null, true)).status, 403, 'employees have no export permission by default');
             assert.equal((await e('GET', '/api/v2/analytics')).status, 403);
             assert.equal((await e('GET', '/api/v2/reports/customers')).status, 200);
         });

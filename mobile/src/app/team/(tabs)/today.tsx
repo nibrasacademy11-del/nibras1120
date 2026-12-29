@@ -1,6 +1,5 @@
 // The first screen, built for the position: whom to reach today, what waits, how the month goes
 import { View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Body, Link, Q, Rw, Sec, T, Tag } from '@/kit';
 import { count, monthName, parts } from '@/lib/format';
 import { useQuery } from '@/lib/query';
@@ -74,12 +73,11 @@ function ChiefTop() {
 export default function Today() {
   const { owner, role, leads, service, big } = useTeam();
   const q = useDay();
-  const { bottom } = useSafeAreaInsets();
   if (owner) return <OwnerHome />;
   const g = leads ? q.data?.target.teams : q.data?.target.me ? [q.data.target.me] : [];
   return (
     <View style={{ flex: 1 }}>
-      <Body bottom={96 + bottom} refresh={q}>
+      <Body bottom={96} refresh={q}>
         <Hello>
           {(g || []).map((x) => <GoalBox key={x.id} g={x} t={leads ? `هدف ${x.name}` : `هدف ${thisMonth()}`} onPress={() => go(leads ? '/team/people' : '/team/goal')} />)}
           <Punch />

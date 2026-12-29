@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { Body, Clock, Edge, Empty, F1, Fly, Ib, Icon, List, Loading, N, OX, PHOTO, Pic, Row, Rw, Shade, Sq, T, Tabs, useFly, useTheme } from '@/kit';
+import { Body, Clock, Edge, Empty, F1, Fly, Ib, Icon, List, Loading, N, PHOTO, Pic, Row, Rw, Shade, Sq, T, Tabs, WINE, useFly, useTheme } from '@/kit';
 import { LV, useCatalog } from '@/lib/catalog';
 import { count, date } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
@@ -41,9 +41,9 @@ export default function Course() {
       <Clock light={!solid} />
       <Body onScroll={onScroll} refresh={{ refreshing: q.refreshing, refresh: () => { q.refresh(); enr.refresh(); } }}>
         <Pic src={PHOTO.desk} pos="50% 20%" style={{ width: '100%', height: 228 }} /><Shade h={110} o={0.46} />
-        <View style={{ backgroundColor: OX, paddingTop: 16, paddingHorizontal: 20, paddingBottom: 22 }}>
+        <View style={{ ...WINE, paddingTop: 16, paddingHorizontal: 20, paddingBottom: 22 }}>
           <Edge />
-          <T v="sm" f="b" c="#eac784">{[p ? LV[p.level].one[lang] : '', STATUS[e.status]?.[lang]].filter(Boolean).join(' · ')}</T>
+          <T v="sm" f="b" c="#f0d29a">{[p ? LV[p.level].one[lang] : '', STATUS[e.status]?.[lang]].filter(Boolean).join(' · ')}</T>
           <T v="h1" c="#fff">{name}</T>
           {b ? <Rw g={12} style={{ marginTop: 12 }}><F1><Sq n={b} done={a} big light /></F1><N size={14} c="#fff">{`${a}/${b}`}</N></Rw> : null}
         </View>
@@ -54,7 +54,7 @@ export default function Course() {
             return (
               <View key={x.key} style={{ borderBottomWidth: 1, borderColor: c.line, paddingBottom: on ? 12 : 0 }}>
                 <Pressable onPress={() => setOpen(on ? '-' : x.key)} accessibilityRole="button" accessibilityState={{ expanded: on }} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 72 }}>
-                  <View style={{ width: 40, height: 40, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: x.done ? c.oks : x === here ? c.gold : c.fld }}>{x.done ? <Icon n="check" s={20} c="ok" /> : <T f="d" size={17} c={x === here ? '#2c030a' : 'ink2'}>{i + 1}</T>}</View>
+                  <View style={{ width: 40, height: 40, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: x.done ? c.oks : x === here ? c.gold : c.fld }}>{x.done ? <Icon n="check" s={20} c="ok" /> : <T f="d" size={17} c={x === here ? '#3a0712' : 'ink2'}>{i + 1}</T>}</View>
                   <F1><T f="b" size={16} lh={24}>{x.title}</T><T size={13.5} lh={20} c="ink3">{x.done ? t('مكتمل', 'Completed') : x.lectures.length ? (seen ? t(`حضرت ${seen} من ${x.lectures.length}`, `${seen} of ${x.lectures.length} attended`) : t(count(x.lectures.length, ['محاضرة واحدة', 'محاضرتان', 'محاضرات', 'محاضرة']), `${x.lectures.length} lectures`)) : t('تُحدد المواعيد قريباً', 'Times come soon')}</T></F1>
                   <View style={{ transform: [{ rotate: on ? '180deg' : '0deg' }] }}><Icon n="chevron-down" s={20} c="ink3" /></View>
                 </Pressable>

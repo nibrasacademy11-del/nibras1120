@@ -80,7 +80,7 @@ function Mine() {
         {many && teams.length > 1 ? <Seg at={at} onPick={(k) => setTab({ from: p.team, k })} items={teams.map((x) => ({ k: x._id, t: x.nameAr }))} style={{ marginTop: 12 }} /> : null}
         {team ? (
           <InkBox>
-            <Rw style={{ justifyContent: 'space-between' }}><T f="b" size={15} c="#fff" lines={1} style={{ flexShrink: 1 }}>{many ? (team.leader ? `القائد: ${team.leader}` : 'من غير قائد') : goal ? 'هدف الشهر' : `${num(members.length)} في الفريق`}</T>{goal ? <T size={14.5} c="#fff"><T f="d" size={15} c="#fff">{goalText(goal)[0]}</T> من {goalText(goal)[1]}</T> : <T size={13.5} c="#d9c4b8">الهدف لسه ما اتحددش</T>}</Rw>
+            <Rw style={{ justifyContent: 'space-between' }}><T f="b" size={15} c="#fff" lines={1} style={{ flexShrink: 1 }}>{many ? (team.leader ? `القائد: ${team.leader}` : 'من غير قائد') : goal ? 'هدف الشهر' : `${num(members.length)} في الفريق`}</T>{goal ? <T size={14.5} c="#fff"><T f="d" size={15} c="#fff">{goalText(goal)[0]}</T> من {goalText(goal)[1]}</T> : <T size={13.5} c="#dfcdc8">الهدف لسه ما اتحددش</T>}</Rw>
             {goal ? <View style={{ marginTop: 9 }}><GoalBar g={goal} light /></View> : null}
           </InkBox>
         ) : null}

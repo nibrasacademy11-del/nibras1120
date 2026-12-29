@@ -86,8 +86,8 @@ export function Toaster({ up = 96 }: { up?: number }) {
   if (!m) return null;
   return (
     <Animated.View pointerEvents="none" accessibilityLiveRegion="polite" accessibilityRole="alert"
-      style={{ position: 'absolute', bottom: b + up, start: 16, end: 16, flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 52, paddingVertical: 10, paddingHorizontal: 16, borderRadius: 15, backgroundColor: '#1e0a0e', opacity: o, transform: [{ translateY: o.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }}>
-      <View style={{ width: 12, height: 12, backgroundColor: m.bad ? '#ff9d94' : '#eac784' }} />
+      style={{ position: 'absolute', bottom: b + up, start: 16, end: 16, flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 52, paddingVertical: 10, paddingHorizontal: 16, borderRadius: 15, backgroundColor: '#34151f', opacity: o, transform: [{ translateY: o.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }}>
+      <View style={{ width: 12, height: 12, backgroundColor: m.bad ? '#ffa593' : '#f0d29a' }} />
       <F1><T f="b" size={15} lh={23} c="#fff">{m.t}</T></F1>
     </Animated.View>
   );

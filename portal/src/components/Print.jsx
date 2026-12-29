@@ -74,12 +74,12 @@ export function PrintHeader({ title, subtitle }) {
 }
 
 // Prints the page (the browser's "Save as PDF" makes the PDF) and records it in the audit log
-export function PrintButton({ what, title, filters, landscape, className = 'btn btn--ghost' }) {
+export function PrintButton({ what, title, filters, landscape, text, className = 'btn btn--ghost' }) {
   const { t } = useI18n();
   const print = () => {
     document.body.classList.toggle('print-landscape', !!landscape);
     api('/api/v2/reports/printed', { method: 'POST', body: { what, title, filters } }).catch(() => {});
     setTimeout(() => window.print(), 50);
   };
-  return <button type="button" className={`${className} no-print`} onClick={print}>{t('printPdf')}</button>;
+  return <button type="button" className={`${className} no-print`} onClick={print}>{text || t('printPdf')}</button>;
 }

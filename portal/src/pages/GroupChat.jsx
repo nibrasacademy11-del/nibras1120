@@ -11,6 +11,7 @@ export default function GroupChat({ id }) {
   const [more, setMore] = useState(false);
   const [text, setText] = useState('');
   const [reported, setReported] = useState(false);
+  const [stopped, setStopped] = useState([]);   // the members who may not write here
   const { busy, error, run } = useAction();
   const path = `/api/v2/my/groups/${id}/messages`;
   const put = (list, m) => list.map((x) => (x._id === m._id ? m : x));
@@ -25,11 +26,13 @@ export default function GroupChat({ id }) {
       return [...before, ...d.items];
     });
   }), [path]);
+  const people = useCallback(() => api(`/api/v2/my/groups/${id}`).then((d) => setStopped(d.stopped || [])), [id]);
   useEffect(() => {
     run(load).catch(() => {});
+    people().catch(() => {});
     const timer = setInterval(() => { if (document.visibilityState === 'visible') load().catch(() => {}); }, 20000);
     return () => clearInterval(timer);
-  }, [load, run]);
+  }, [load, people, run]);
 
   const older = () => run(async () => { const d = await api(`${path}?before=${items[0]._id}`); setItems([...d.items, ...items]); setMore(d.more); }).catch(() => {});
   const send = (e) => {
@@ -39,10 +42,18 @@ export default function GroupChat({ id }) {
   };
   const remove = (m) => window.confirm(t('gc_removeAsk')) && run(async () => { const r = await api(`/api/v2/my/messages/${m._id}`, { method: 'DELETE' }); setItems((l) => put(l, r)); }).catch(() => {});
 
+  const stop = (m) => window.confirm(t('gc_stopAsk').replace('{name}', m.name)) && run(async () => { await api(`/api/v2/my/messages/${m._id}/stop`, { method: 'POST' }); await people(); }).catch(() => {});
+  const allow = (p) => run(async () => { await api(`/api/v2/my/groups/${id}/allow`, { method: 'POST', body: { person: p._id } }); await people(); }).catch(() => {});
+
   const shown = (items || []).filter((m) => !reported || (m.reports > 0 && !m.deleted));
   return (
     <section className="card gchat">
       <label className="check"><input type="checkbox" checked={reported} onChange={(e) => setReported(e.target.checked)} /> {t('gc_onlyReported')}</label>
+      {stopped.length > 0 && (
+        <div className="gchat__stopped"><strong>{t('gc_stopped')}</strong>
+          {stopped.map((p) => <span key={p._id}>{p.name} <button type="button" className="link" disabled={busy} onClick={() => allow(p)}>{t('gc_allow')}</button></span>)}
+        </div>
+      )}
       <ErrorBox error={error} />
       {more && <button type="button" className="btn btn--small btn--ghost" disabled={busy} onClick={older}>{t('gc_older')}</button>}
       {!items ? !error && <p className="muted">{t('loading')}</p> : !shown.length ? <p className="muted">{t('gc_empty')}</p> : (
@@ -57,6 +68,7 @@ export default function GroupChat({ id }) {
                   {m.file && <p><a href={`/api/v2/my/messages/${m._id}/file`}>{m.file.name}</a></p>}
                   {m.poll && <><p><strong>{m.poll.question}</strong></p><ul className="plain-list">{m.poll.options.map((o, i) => <li key={i}><span>{o.text}</span><b>{o.n} {t('gc_votes')}</b></li>)}</ul></>}
                   <button type="button" className="link" disabled={busy} onClick={() => remove(m)}>{t('gc_remove')}</button>
+                  {!m.mine && !m.staff && <button type="button" className="link gchat__stop" disabled={busy} onClick={() => stop(m)}>{t('gc_stop')}</button>}
                 </>
               )}
             </li>

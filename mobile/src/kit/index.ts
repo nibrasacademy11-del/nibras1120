@@ -1,3 +1,4 @@
+export * from './bar-space';
 export * from './brand';
 export * from './cover';
 export * from './form';

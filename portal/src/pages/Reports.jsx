@@ -79,6 +79,27 @@ function formatCell(v, type, lang) {
   return String(v);
 }
 
+// The report as a PDF on the academy's paper, made by the server when it is asked for
+function DownloadPdf({ href, name }) {
+  const { t } = useI18n();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const get = async () => {
+    setBusy(true); setError('');
+    try {
+      const r = await fetch(href, { credentials: 'same-origin' });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || t('pdfFailed'));
+      const url = URL.createObjectURL(await r.blob());
+      const a = document.createElement('a');
+      a.href = url; a.download = `${name} ${new Date().toLocaleDateString('en-CA')}.pdf`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (e) { setError(e.message || t('pdfFailed')); }
+    setBusy(false);
+  };
+  return <>{error && <span className="error" role="alert">{error}</span>}<button type="button" className="btn btn--primary" onClick={get} disabled={busy}>{busy ? t('pdfMaking') : t('downloadPdf')}</button></>;
+}
+
 export function ReportView() {
   const { id } = useParams();
   const { t, label, lang, en } = useI18n();
@@ -101,8 +122,8 @@ export function ReportView() {
         </div>
         {state.data && (
           <div className="row">
-            <PrintButton what={`report:${id}`} title={title} filters={applied} landscape={def.orientation === 'landscape'} className="btn btn--primary" />
-            {def.canExport && <a className="btn btn--ghost" href={`/api/v2/reports/${id}/xlsx?${q}&lang=${lang}`}>{t('exportExcel')}</a>}
+            {def.canExport && <DownloadPdf href={`/api/v2/reports/${id}/pdf?${q}&lang=${lang}`} name={title} />}
+            <PrintButton what={`report:${id}`} title={title} filters={applied} landscape={def.orientation === 'landscape'} text={def.canExport ? t('print') : ''} className={def.canExport ? 'btn btn--ghost' : 'btn btn--primary'} />
           </div>
         )}
       </div>

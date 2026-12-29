@@ -43,9 +43,9 @@ export function OwnerHome() {
       <Hello>
         <Hs g={8} style={{ marginTop: 16, marginHorizontal: -20 }}>{PER.map((t, i) => <Chip key={t} dark t={t} on={p === i} onPress={() => setP(i)} />)}</Hs>
         <View style={{ marginTop: 16, minHeight: 96 }}>
-          <T size={14.5} c="#d9c4b8">المحصّل</T>
+          <T size={14.5} c="#dfcdc8">المحصّل</T>
           {d ? (d.collected.length ? d.collected : [{ currency: 'SAR', amount: 0 }]).map((x, i) => <T key={x.currency} f="d" size={i ? 21 : 36} lh={i ? 32 : 50} c="#fff">{num(x.amount)}<T f="b" size={15} c="#fff">{' '}{curName(x.currency)}</T></T>) : <T f="d" size={36} lh={50} c="#fff">…</T>}
-          {up !== null ? <Rw g={6}><View style={up < 0 ? { transform: [{ scaleY: -1 }] } : null}><Icon n="trending-up" s={18} c="#eac784" /></View><T f="s" size={14} c="#eac784">{up < 0 ? 'أقل' : 'أعلى'} {num(Math.abs(up))}% من الفترة اللي قبلها</T></Rw> : null}
+          {up !== null ? <Rw g={6}><View style={up < 0 ? { transform: [{ scaleY: -1 }] } : null}><Icon n="trending-up" s={18} c="#f0d29a" /></View><T f="s" size={14} c="#f0d29a">{up < 0 ? 'أقل' : 'أعلى'} {num(Math.abs(up))}% من الفترة اللي قبلها</T></Rw> : null}
         </View>
       </Hello>
       <Q q={q}>{(x) => (

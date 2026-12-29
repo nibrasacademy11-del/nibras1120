@@ -41,3 +41,6 @@ example
 # generated native folders
 /ios
 /android
+
+# the Firebase file of the Android app (a copy of .secrets/google-services.json)
+google-services.json

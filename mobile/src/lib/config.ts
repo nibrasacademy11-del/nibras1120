@@ -7,7 +7,7 @@ export type AppConfig = {
   minVersion?: string; latestVersion?: string;
   stores?: { ios?: string; android?: string };
   support?: { whatsapp?: string; email?: string };
-  features?: { alerts?: boolean; checkout?: boolean; groups?: boolean; push?: boolean };
+  features?: { alerts?: boolean; checkout?: boolean; groups?: boolean; push?: boolean; pushIos?: boolean };
 };
 const PATH = '/api/auth/app/config';
 export function useAppConfig() {

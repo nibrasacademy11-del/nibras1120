@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { T } from '@/kit';
 import { initial } from '@/lib/format';
 
-const INK: readonly (readonly [string, string])[] = [['#5a020e', '#eac784'], ['#c8973e', '#2c030a'], ['#f4e3bd', '#5a020e'], ['#1e0a0e', '#eac784'], ['#e2d3bd', '#3a2025']];
+const INK: readonly (readonly [string, string])[] = [['#7c1027', '#f0d29a'], ['#f3d9a6', '#6b1022'], ['#f4d3cc', '#7c1027'], ['#3d1a26', '#f0d29a'], ['#ead9cb', '#4a1f2a']];
 export function Avatar({ name, s = 44, r }: { name?: string | null; s?: number; r?: number }) {
   const n = String(name || '').trim();
   const [bg, fg] = INK[[...n].reduce((a, ch) => a + ch.charCodeAt(0), 0) % INK.length];

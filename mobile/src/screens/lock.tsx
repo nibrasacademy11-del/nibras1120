@@ -4,7 +4,7 @@ import * as Application from 'expo-application';
 import { useEffect, useState } from 'react';
 import { BackHandler, Linking, Platform, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Btn, Clock, F1, INKD, Mark, Rise, Sheet, T } from '@/kit';
+import { Btn, Clock, F1, INK, Mark, Rise, Sheet, T } from '@/kit';
 import { API_URL } from '@/lib/api';
 import { older, useAppConfig } from '@/lib/config';
 import { firstName } from '@/lib/format';
@@ -21,16 +21,16 @@ export function Lock() {
     return () => s.remove();
   }, [unlock]);
   return (
-    <View style={{ position: 'absolute', top: 0, bottom: 0, start: 0, end: 0, backgroundColor: INKD, paddingTop: top + 40, paddingBottom: Math.max(bottom, 16) + 10, paddingHorizontal: 24, alignItems: 'center' }}>
+    <View style={{ position: 'absolute', top: 0, bottom: 0, start: 0, end: 0, ...INK, paddingTop: top + 40, paddingBottom: Math.max(bottom, 16) + 10, paddingHorizontal: 24, alignItems: 'center' }}>
       <Clock light />
       <F1 />
-      <Rise w={120} a="#c8973e" style={{ marginBottom: 6, alignSelf: 'center' }} />
+      <Rise w={120} a="#cf9f52" style={{ marginBottom: 6, alignSelf: 'center' }} />
       <Mark s={128} />
       <T v="h1" c="#fff" center style={{ marginTop: 22 }}>{t(`أهلاً ${firstName(me?.user.name)}`, `Hello ${firstName(me?.user.name)}`)}</T>
-      <T c="#d9c4b8" center>{t('التطبيق مقفول ببصمتك.', 'The app is locked with your fingerprint or face.')}</T>
+      <T c="#dfcdc8" center>{t('التطبيق مقفول ببصمتك.', 'The app is locked with your fingerprint or face.')}</T>
       <F1 />
       <Btn t={t('افتح التطبيق', 'Unlock')} k="g" icon="scan-face" onPress={() => { unlock().catch(() => {}); }} style={{ alignSelf: 'stretch' }} />
-      <Btn t={t('ادخل بكلمة المرور', 'Use the password instead')} k="t" color="#eac784" onPress={() => { signOut(); }} style={{ marginTop: 8 }} />
+      <Btn t={t('ادخل بكلمة المرور', 'Use the password instead')} k="t" color="#f0d29a" onPress={() => { signOut(); }} style={{ marginTop: 8 }} />
     </View>
   );
 }

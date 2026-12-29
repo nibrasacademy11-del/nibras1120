@@ -1,7 +1,6 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
-import { Btn, CoverBig, Empty, Page, PriceOf, T, openProgram, useTheme } from '@/kit';
-import { SELLS } from '@/lib/shop';
+import { Btn, CoverBig, Empty, Page, T, openProgram, useTheme } from '@/kit';
 import { useBrowse } from '@/lib/browse';
 import { LV, useCatalog, type Program } from '@/lib/catalog';
 import { count } from '@/lib/format';
@@ -26,7 +25,6 @@ export default function Compare() {
     <Page t={t('مقارنة البرامج', 'Compare programs')}>
       <View style={{ flexDirection: 'row', gap: 14 }}>{list.map((p) => <View key={p.id} style={{ flex: 1, minWidth: 0 }}><CoverBig p={p} h={112} r={16} /><T f="b" size={15.5} lh={24} style={{ marginTop: 10 }}>{p.name}</T></View>)}</View>
       {line(t('المستوى', 'Level'), (p) => <T f="s">{LV[p.level].one[lang]}</T>)}
-      {SELLS ? line(t('الرسوم', 'Fee'), (p) => <PriceOf p={p} />) : null}
       {line(t('المدة', 'Length'), (p) => <T f="s">{p.duration}</T>)}
       {line(t('المحاور', 'Topics'), (p) => <>{p.topics.length ? <T f="b">{t(count(p.topics.length, ['محور واحد', 'محوران', 'محاور', 'محوراً']), `${p.topics.length} topics`)}</T> : null}{words(p.topics)}</>)}
       {line(t('لمن هذا البرنامج', 'Who it is for'), (p) => words(p.who))}

@@ -1,4 +1,4 @@
-// The CRM's reports as Excel files, for the dates that are chosen
+// The CRM's reports as PDF files on the academy's paper, for the dates that are chosen
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Btn, DateField, Empty, Fields, Page, Q, Row, Rw, Select, Sheet, toast, type IconName } from '@/kit';
@@ -13,7 +13,6 @@ import { Chips } from '@/screens/team/sheets';
 
 type Report = { id: string; group: string; titleAr: string; filters: { key: string; type: string }[]; canExport: boolean };
 const GROUPS: [string, string, IconName][] = [['crm', 'العملاء والمتابعة', 'contact'], ['learning', 'التعليم والشهادات', 'graduation-cap'], ['finance', 'المالية والعمولات', 'credit-card'], ['hr', 'الموظفين والحضور', 'users-round'], ['admin', 'النظام', 'shield-check']];
-const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 export default function Reports() {
   const q = useQuery<{ items: Report[] }>('/api/v2/reports', { fresh: 600 });
   const [x, setX] = useState<Report | null>(null);
@@ -37,11 +36,11 @@ function Get({ x, onClose }: { x: Report; onClose: () => void }) {
     if (has('period')) p.set('period', f.period);
     if (f.owner) p.set('owner', f.owner);
     setBusy(true);
-    try { await openFile(`/api/v2/reports/${x.id}/xlsx?${p}`, `${x.titleAr}.xlsx`, XLSX); onClose(); } catch (e) { toast(errorText(e, 'ar'), true); }
+    try { await openFile(`/api/v2/reports/${x.id}/pdf?${p}`, `${x.titleAr}.pdf`, 'application/pdf'); onClose(); } catch (e) { toast(errorText(e, 'ar'), true); }
     setBusy(false);
   };
   return (
-    <Sheet open onClose={onClose} t={x.titleAr} s="ملف Excel تفتحه أو تبعته" full foot={<Btn t="نزّل التقرير" icon="download" onPress={get} loading={busy} style={{ flex: 1 }} />}>
+    <Sheet open onClose={onClose} t={x.titleAr} s="ملف PDF بهوية نبراس، تفتحه أو تبعته" full foot={<Btn t="نزّل التقرير" icon="download" onPress={get} loading={busy} style={{ flex: 1 }} />}>
       <Fields>
         {has('from') ? <Chips at={f.span} onPick={span} items={[['month', 'الشهر ده'], ['last', 'الشهر اللي فات'], ['year', 'السنة دي'], ['pick', 'فترة تانية'], ['all', 'من الأول']]} /> : null}
         {has('from') && f.span === 'pick' ? <Rw g={12}><View style={{ flex: 1 }}><DateField label="من" value={f.from} max={today} onChange={(from) => set({ ...f, from })} /></View><View style={{ flex: 1 }}><DateField label="إلى" value={f.to} min={f.from} onChange={(to) => set({ ...f, to })} /></View></Rw> : null}

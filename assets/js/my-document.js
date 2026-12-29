@@ -40,7 +40,10 @@
         const q = new URLSearchParams(window.location.search);
         const type = ['receipt', 'issued', 'account'].includes(q.get('type')) ? q.get('type') : 'account';
         const id = q.get('id') || '';
-        const back = `<a class="pf-btn pf-btn--ghost" href="/pages/${L}/profile.html#payments"><i class="fas fa-arrow-${L === 'en' ? 'left' : 'right'}" aria-hidden="true"></i> ${esc(T.back)}</a>`;
+        // Opened from the phone app: no menu, cart or links, only the paper
+        const bare = q.get('bare') === '1';
+        if (bare) document.querySelectorAll('.navbar, .mobile-menu, .footer, .cart-sidebar, .cart-overlay, .floating-cart, .whatsapp-float').forEach((el) => el.style.setProperty('display', 'none', 'important'));
+        const back = bare ? '' : `<a class="pf-btn pf-btn--ghost" href="/pages/${L}/profile.html#payments"><i class="fas fa-arrow-${L === 'en' ? 'left' : 'right'}" aria-hidden="true"></i> ${esc(T.back)}</a>`;
         document.querySelectorAll('.lang-switch-btn').forEach((el) => { el.href = `${el.getAttribute('href').split('?')[0]}${window.location.search}`; });
         page.innerHTML = `<div class="pf-loading"><span class="pf-spinner" aria-hidden="true"></span>${esc(T.loading)}</div>`;
         try {

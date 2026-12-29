@@ -261,6 +261,16 @@ function initLayout() {
             }
         }
 
+        // On a phone the language lives here, not in the top bar (29 Dec 2026)
+        const barLang = document.querySelector('.nav-actions .lang-switch-btn');
+        const menuList = mobileMenu.querySelector('ul');
+        if (barLang && menuList && !menuList.querySelector('.lang-switch-btn')) {
+            const item = document.createElement('li');
+            item.className = 'mobile-lang';
+            item.appendChild(barLang.cloneNode(true));
+            menuList.insertBefore(item, document.getElementById('mobileNavAuth'));
+        }
+
         // Close menu when any internal link or button is clicked
         mobileMenu.querySelectorAll('a').forEach(a => {
             a.addEventListener('click', () => {
@@ -1329,6 +1339,7 @@ function drawHeroes(data) {
 
 function renderSiteContent(data, isEN) {
     const lang = isEN ? 'en' : 'ar';
+    renderStores(data);
     renderSiteLinks(data);
     renderMasterCompare(data, isEN);
     const pick = (item, field) => (isEN && item[`${field}En`]) || item[`${field}Ar`] || '';
@@ -1695,6 +1706,19 @@ async function initCheckout(isEN) {
             button.disabled = false;
             button.innerHTML = original;
         }
+    });
+}
+
+// The app in the two stores, in every footer. Nothing shows until the app is published.
+function renderStores(data) {
+    const s = (data && data.stores) || {};
+    const isEN = document.documentElement.lang === 'en';
+    const html = [['ios', 'fab fa-apple', 'App Store'], ['android', 'fab fa-google-play', 'Google Play']]
+        .filter(([k]) => /^https:\/\//i.test(s[k] || ''))
+        .map(([k, icon, name]) => `<a href="${esc(s[k])}" target="_blank" rel="noopener"><i class="${icon}" aria-hidden="true"></i><span><small>${isEN ? 'Get the app on' : 'حمّل التطبيق من'}</small><b dir="ltr">${name}</b></span></a>`).join('');
+    if (!html) return;
+    document.querySelectorAll('.footer-pay').forEach((el) => {
+        if (!el.parentElement.querySelector('.footer-apps')) el.insertAdjacentHTML('afterend', `<div class="footer-apps">${html}</div>`);
     });
 }
 

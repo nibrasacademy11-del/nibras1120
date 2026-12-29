@@ -1,7 +1,7 @@
 // What each advertisement cost, and who came from it
 import { useState } from 'react';
 import { View } from 'react-native';
-import { Btn, Cl, DateField, Empty, F1, Field, Fields, Ib, Label, Page, Q, Rw, Select, Sheet, T, Tag, useTheme } from '@/kit';
+import { Btn, Cl, DateField, Empty, F1, Field, Fields, Ib, Label, Page, Q, Rw, Select, Sheet, T, Tag, surf, useTheme } from '@/kit';
 import { money, num, todayKey } from '@/lib/format';
 import { useQuery } from '@/lib/query';
 import { copy } from '@/lib/share';
@@ -28,7 +28,7 @@ export default function Ads() {
     <Page t="الإعلانات" home="/team/admin" refresh={q} right={<Ib n="plus" s={24} label="إعلان جديد" onPress={() => setAdd(true)} />}>
       <Q q={q}>{(d) => (d.items.length ? (
         <Cl g={14}>{d.items.map((x) => (
-          <View key={x.id} style={{ padding: 16, borderRadius: 20, backgroundColor: c.fld, opacity: x.active ? 1 : 0.65 }}>
+          <View key={x.id} style={{ padding: 16, borderRadius: 20, ...surf(c), opacity: x.active ? 1 : 0.65 }}>
             <Rw g={10}><F1><T v="h3" lines={2}>{x.name}</T><T size={13.5} c="ink3">{PLATFORMS[x.platform] || ''} · {num(x.visits)} زيارة</T></F1>{x.active ? null : <Tag t="واقف" />}<Ib n="copy" s={20} label={`انسخ لينك ${x.name}`} onPress={() => copy(x.url, 'اتنسخ لينك الإعلان')} /></Rw>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 12, marginTop: 12 }}>
               {([['اتصرف', sums(x.spend, 'لسه')], ['عملاء', num(x.customers)], ['سجّلوا', num(x.won)], ['تكلفة العميل', x.perCustomer ? money(x.perCustomer.amount, x.perCustomer.currency) : '—'], ['محصّل منهم', sums(x.collected)]] as const).map(([k, v]) => <View key={k} style={{ width: '50%' }}><T size={13.5} lh={20} c="ink3">{k}</T><T f="d" size={16.5} lh={26}>{v}</T></View>)}

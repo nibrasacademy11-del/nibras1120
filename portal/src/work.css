@@ -174,3 +174,5 @@ p.muted.op-facts { display: block; }
 .gchat__list > li p { margin: 6px 0; white-space: pre-wrap; }
 .gchat__list > li.is-mine { background: rgba(90, 2, 14, .05); }
 .gchat__list > li.is-reported { border-color: #b3261e; }
+.gchat__stop { margin-inline-start: 16px; }
+.gchat__stopped { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; }

@@ -7,8 +7,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { errorText } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import type { Query } from '@/lib/query';
+import { useBarSpace } from './bar-space';
 import { Icon, Rise, type IconName } from './brand';
-import { OX, useTheme } from './theme';
+import { OX, WINE, useTheme } from './theme';
 import { Btn, Clock, F1, Ib, Rw, T } from './ui';
 
 export const goBack = (home = '/') => (router.canGoBack() ? router.back() : router.replace(home as any));
@@ -30,9 +31,10 @@ export function Body({ children, px, refresh, onScroll, style, bottom = 28, grow
   children: ReactNode; px?: number; refresh?: { refreshing: boolean; refresh: () => void } | null; onScroll?: (y: number) => void; style?: StyleProp<ViewStyle>; bottom?: number; grow?: boolean;
 }) {
   const { c } = useTheme();
+  const room = useBarSpace();
   return (
     <ScrollView
-      style={{ flex: 1 }} contentContainerStyle={[{ paddingHorizontal: px, paddingBottom: bottom }, grow ? { flexGrow: 1 } : null, style]} showsVerticalScrollIndicator={false}
+      style={{ flex: 1 }} contentContainerStyle={[{ paddingHorizontal: px, paddingBottom: bottom + room }, grow ? { flexGrow: 1 } : null, style]} showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" scrollEventThrottle={32}
       onScroll={onScroll ? (e: NativeSyntheticEvent<NativeScrollEvent>) => onScroll(e.nativeEvent.contentOffset.y) : undefined}
       refreshControl={refresh ? <RefreshControl refreshing={refresh.refreshing} onRefresh={refresh.refresh} tintColor={c.gold} colors={[OX]} progressBackgroundColor={c.card} /> : undefined}
@@ -104,7 +106,7 @@ export function Void({ icon, t, s, children }: { icon: IconName; t: string; s: s
   return (
     <View style={{ alignItems: 'center', paddingTop: 50, paddingBottom: 40, paddingHorizontal: 34 }}>
       <Rise w={150} a={c.gold} b={c.fld2} />
-      <View style={{ width: 104, height: 78, marginTop: -4, marginBottom: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: c.br, borderBottomStartRadius: 22, borderBottomEndRadius: 22 }}><Icon n={icon} s={40} c="#fff" /></View>
+      <View style={{ width: 104, height: 78, marginTop: -4, marginBottom: 22, alignItems: 'center', justifyContent: 'center', ...WINE, borderBottomStartRadius: 22, borderBottomEndRadius: 22 }}><Icon n={icon} s={40} c="#fff" /></View>
       <T v="h2" center>{t}</T>
       <T c="ink2" center style={{ marginTop: 6, marginBottom: 18 }}>{s}</T>
       {children}

@@ -24,7 +24,7 @@ test('phone app services', { skip }, async (t) => {
     const [User, Customer, Course, Cohort, CohortMember, Notification, DeviceToken] = ['User', 'Customer', 'Course', 'Cohort', 'CohortMember', 'Notification', 'DeviceToken'].map(M);
     await require('../../config/db')();
     // "one alert" rests on a unique index, which a new database is still building when the server answers
-    await Promise.all([Notification, DeviceToken, M('GroupRead')].map((m) => m.init()));
+    await Promise.all([Notification, DeviceToken, M('GroupRead'), M('ChatBlock')].map((m) => m.init()));
     await M('RateHit').deleteMany({});
     const server = app.listen(0);
     const base = `http://127.0.0.1:${server.address().port}`;
@@ -66,7 +66,7 @@ test('phone app services', { skip }, async (t) => {
         const cookie = r.headers.getSetCookie().find((x) => x.startsWith('nibras_token=')).split(';')[0];
         assert.equal((await (await fetch(`${base}/api/v2/my/checkout`, { headers: { Cookie: cookie } })).json()).email, a.email);
         const cfg = await (await fetch(`${base}/api/auth/app/config`)).json();
-        assert.deepEqual([cfg.features.checkout, cfg.features.groups, cfg.features.alerts, cfg.features.push], [true, true, true, false]);
+        assert.deepEqual([cfg.features.checkout, cfg.features.groups, cfg.features.alerts, cfg.features.push, cfg.features.pushIos], [true, true, true, false, false]);
     });
 
     await t.test('a new account is announced', async () => {
@@ -84,7 +84,8 @@ test('phone app services', { skip }, async (t) => {
 
     await t.test('phones and a customer’s alerts', async () => {
         const token = `phone-${tag}-0123456789`;
-        assert.equal((await A('POST', '/api/v2/me/devices', { token, platform: 'android', off: ['group_message', '$bad'] })).s, 200);
+        assert.equal((await A('POST', '/api/v2/me/devices', { token, platform: 'android', off: ['group_message', '$bad'], quiet: true })).s, 200);
+        assert.deepEqual([(await DeviceToken.findOne({ token }).lean()).off, (await DeviceToken.findOne({ token }).lean()).quiet], [['group_message'], true]);
         assert.equal((await B('POST', '/api/v2/me/devices', { token })).s, 200);
         const d = await DeviceToken.find({ token }).lean();
         assert.deepEqual([d.length, String(d[0].user), d[0].off.length], [1, String(b._id), 0], 'the phone belongs to who signed in last');
@@ -153,6 +154,52 @@ test('phone app services', { skip }, async (t) => {
         assert.deepEqual([(await O('DELETE', `/api/v2/my/messages/${first.j._id}`)).j.deleted], [true]);
         const changed = (await B('GET', `${at}/messages?since=${encodeURIComponent(cut)}`)).j.items;
         assert.deepEqual(changed.map((m) => [m._id, m.deleted, m.text]), [[first.j._id, true, undefined]], 'only what changed, without the removed words');
+        // the rules, once
+        assert.equal((await B('GET', `${at}/messages`)).j.rules, false);
+        await B('POST', '/api/v2/my/chat-rules');
+        assert.equal((await B('GET', `${at}/messages`)).j.rules, true);
+        assert.equal((await O('GET', `${at}/messages`)).j.rules, true, 'not asked of staff');
+        // bad words, in a message, a poll and a file's name
+        const count = await M('GroupMessage').countDocuments({ cohort: g._id });
+        assert.deepEqual([(await A('POST', `${at}/messages`, { text: 'you f.u.c.k' })).j.code, (await A('POST', `${at}/messages`, { poll: { question: 'سؤال', options: ['نعم', 'يا كلب'] } })).j.code], ['BAD_WORDS', 'BAD_WORDS']);
+        const rude = new FormData(); rude.append('file', new Blob([Buffer.from('%PDF-1.4 x')], { type: 'application/pdf' }), 'a.pdf'); rude.append('fileName', 'shit.pdf');
+        assert.equal((await A('POST', `${at}/messages`, rude)).s, 400);
+        assert.equal(await M('GroupMessage').countDocuments({ cohort: g._id }), count);
+        // a block: their words are gone for the one who blocked, and only for them
+        const ugly = (await A('POST', `${at}/messages`, { text: 'كلام مزعج' })).j;
+        const quote = (await O('POST', `${at}/messages`, { text: 'رد الأكاديمية', replyTo: ugly._id })).j;
+        await new Promise((r) => setTimeout(r, 200));
+        assert.equal((await B('POST', `/api/v2/my/messages/${p.j._id}/block`)).j.code, 'STAFF');
+        assert.equal((await A('POST', `/api/v2/my/messages/${ugly._id}/block`)).s, 400, 'not oneself');
+        assert.equal((await C('POST', `/api/v2/my/messages/${ugly._id}/block`)).s, 404);
+        assert.deepEqual((await B('POST', `/api/v2/my/messages/${ugly._id}/block`)).j, { ok: true, name: 'App a' });
+        assert.equal((await O('GET', `${at}/messages`)).j.items.find((m) => m._id === ugly._id).reports, 1, 'the academy is told');
+        const mineNow = (await B('GET', `${at}/messages`)).j.items;
+        assert.equal(mineNow.some((m) => m.name === 'App a'), false);
+        assert.equal(mineNow.find((m) => m._id === quote._id).replyTo, null, 'not in a reply either');
+        assert.equal((await B('GET', at)).j.files.length, 0);
+        const told = await Notification.countDocuments({ user: b._id, type: 'group_message' });
+        await A('POST', `${at}/messages`, { text: 'لا يراها' });
+        await new Promise((r) => setTimeout(r, 250));
+        assert.equal(await Notification.countDocuments({ user: b._id, type: 'group_message' }), told);
+        l = (await B('GET', '/api/v2/my/groups')).j;
+        assert.deepEqual([l.unread, l.items[0].last.text], [0, 'رد الأكاديمية']);
+        const list = (await B('GET', '/api/v2/my/blocks')).j.items;
+        assert.deepEqual(list.map((x) => x.name), ['App a']);
+        assert.equal((await A('DELETE', `/api/v2/my/blocks/${list[0]._id}`)).s, 404, 'only by the one who blocked');
+        assert.equal((await B('DELETE', `/api/v2/my/blocks/${list[0]._id}`)).s, 200);
+        assert.equal((await B('GET', `${at}/messages`)).j.items.some((m) => m._id === ugly._id), true);
+        // stopped from writing, by whoever runs the groups
+        assert.equal((await B('POST', `/api/v2/my/messages/${ugly._id}/stop`)).s, 403);
+        assert.equal((await O('POST', `/api/v2/my/messages/${ugly._id}/stop`)).s, 200);
+        assert.equal((await A('POST', `${at}/messages`, { text: 'محاولة' })).j.code, 'STOPPED');
+        assert.equal((await A('GET', `${at}/messages`)).j.stopped, true);
+        assert.equal((await B('GET', at)).j.stopped, undefined, 'members are not told who');
+        const st = (await O('GET', at)).j.stopped;
+        assert.deepEqual(st.map((x) => x.name), ['App a']);
+        assert.equal((await B('POST', `${at}/allow`, { person: st[0]._id })).s, 404);
+        assert.equal((await O('POST', `${at}/allow`, { person: st[0]._id })).s, 200);
+        assert.equal((await A('POST', `${at}/messages`, { text: 'شكراً' })).s, 201);
         // muted: no alert
         await B('POST', `${at}/mute`, { muted: true });
         const before = await Notification.countDocuments({ user: b._id, type: 'group_message' });

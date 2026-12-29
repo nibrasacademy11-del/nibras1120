@@ -61,6 +61,8 @@ const userSchema = new mongoose.Schema({
         passEnc: { type: String, default: '', select: false },
         connectedAt: { type: Date, default: null }
     },
+    // when they agreed to the rules of the groups' conversations, in the phone app
+    chatRulesAt: { type: Date, default: null },
     lastLoginAt: Date
 }, { timestamps: true });
 

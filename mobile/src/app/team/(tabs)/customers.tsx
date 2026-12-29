@@ -2,8 +2,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Body, Btn, Chip, Empty, Fail, Gap, Hs, Ib, Icon, Loading, Rw, T, Tabs, Tap, useTheme } from '@/kit';
+import { Body, Btn, Chip, Empty, Fail, Gap, Hs, Ib, Icon, Loading, Rw, T, Tabs, Tap, surf, useTheme } from '@/kit';
 import { api } from '@/lib/api';
 import { ago, ltr, num } from '@/lib/format';
 import { useQuery } from '@/lib/query';
@@ -24,7 +23,6 @@ export default function Customers() {
   const [picked, setList] = useState<string | null>(null);
   const [own, setOwn] = useState<{ id: string; name: string } | null | undefined>(undefined);
   const [who, setWho] = useState(false);
-  const { bottom } = useSafeAreaInsets();
   const list = picked ?? (p.list || '');
   const owner = own === undefined ? (p.owner ? { id: p.owner, name: p.ownerName || '' } : null) : own;
   const mine = role === 'employee';
@@ -44,7 +42,7 @@ export default function Customers() {
   const plain = !list && !owner;
   return (
     <View style={{ flex: 1 }}>
-      <Body bottom={96 + bottom} refresh={board ? counts : q}>
+      <Body bottom={96} refresh={board ? counts : q}>
         <TabHead t={mine ? 'عملائي' : 'العملاء'} back={back}>
           {big ? <Ib n="copy" s={21} label="الملفات المكررة" onPress={() => go('/team/duplicates')} /> : null}
           <Ib n={board ? 'list' : 'layout'} s={21} kind="f" label={board ? 'قائمة' : 'لوحة المتابعة'} onPress={() => setBoard(!board)} />
@@ -79,7 +77,7 @@ export default function Customers() {
 function FindBar() {
   const { c } = useTheme();
   return (
-    <Tap onPress={() => go('/team/find')} scale={0.99} accessibilityLabel="بحث عن عميل" style={{ marginTop: 10, marginHorizontal: 20, height: 52, borderRadius: 16, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: c.fld }}>
+    <Tap onPress={() => go('/team/find')} scale={0.99} accessibilityLabel="بحث عن عميل" style={{ marginTop: 10, marginHorizontal: 20, height: 52, borderRadius: 16, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10, ...surf(c) }}>
       <Icon n="search" s={21} c="ink3" /><T c="ink3">اسم، موبايل، أو رقم العميل</T>
     </Tap>
   );
@@ -90,10 +88,10 @@ function Board({ col }: { col: Record<string, { total: number; items: Card[] }> 
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, gap: 12, alignItems: 'flex-start' }}>
       {['lead', 'interested', 'customer', 'lost'].map((k) => (
-        <View key={k} style={{ width: 258, padding: 12, borderRadius: 20, backgroundColor: c.fld, gap: 8 }}>
+        <View key={k} style={{ width: 258, padding: 12, borderRadius: 20, gap: 8, ...surf(c) }}>
           <Rw style={{ justifyContent: 'space-between', paddingHorizontal: 4 }}><T v="h3">{STATUS[k][0]}</T><T f="d" c="ink2">{num(col[k]?.total || 0)}</T></Rw>
           {(col[k]?.items || []).map((x) => (
-            <Tap key={x.id} onPress={() => openFileOf(x.id)} style={{ padding: 13, borderRadius: 14, backgroundColor: c.bg }}>
+            <Tap key={x.id} onPress={() => openFileOf(x.id)} style={{ padding: 13, borderRadius: 14, backgroundColor: c.fld }}>
               <T f="b" lines={1}>{x.name}</T><T size={13.5} lh={20} c="ink3" lines={1}>{x.owner || 'من غير موظف'}</T>
               <T size={13} lh={20} f="s" c={x.lastContactAt ? 'ink3' : 'bad'}>{x.lastContactAt ? `آخر تواصل ${ago(x.lastContactAt, 'ar', true)}` : 'لسه محدش كلمه'}</T>
             </Tap>

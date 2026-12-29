@@ -3,7 +3,6 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, Platform } from 'react-native';
 import { Page, Row, T, Toggle, ask, toast } from '@/kit';
-import { SELLS } from '@/lib/shop';
 import { allowed, askAgain, syncDevice } from '@/lib/alerts';
 import { useI18n } from '@/lib/i18n';
 import { useRemind } from '@/lib/mine';
@@ -13,7 +12,7 @@ import { Lab } from '@/screens/bits';
 import { DeleteAccountRow } from '@/screens/delete-account';
 import { LangSeg, LookSeg, SecurityRows } from '@/screens/security';
 
-const KINDS = { groups: ['group_message'], money: ['payment_reminder', 'payment_rejected'] };
+const KINDS = { groups: ['group_message'] };
 export default function Settings() {
   const { t } = useI18n();
   const { me } = useSession();
@@ -23,7 +22,7 @@ export default function Settings() {
   useEffect(() => { if (Platform.OS !== 'web') allowed().then(setMay); }, []);
   const allow = async () => { if (may === 'ask') setMay((await askAgain()) ? 'yes' : 'no'); else Linking.openSettings(); };
   const kind = (k: keyof typeof KINDS) => ({ on: !KINDS[k].some((x) => off.includes(x)), onChange: (on: boolean) => { setOff(on ? off.filter((x) => !KINDS[k].includes(x)) : [...off, ...KINDS[k]]); syncDevice(); } });
-  const wipe = async () => { if (await ask({ t: t('مسح بيانات هذا الجهاز؟', 'Wipe this phone’s data?'), s: SELLS ? t('تُحذف المفضلة والسلة والملاحظات من هذا الجهاز، ولا يمكن استرجاعها.', 'Favourites, cart and notes on this phone are deleted and cannot be brought back.') : t('تُحذف المفضلة والملاحظات من هذا الجهاز، ولا يمكن استرجاعها.', 'Favourites and notes on this phone are deleted and cannot be brought back.'), yes: t('امسح', 'Wipe'), bad: true })) { forgetSaved(); toast(t('مُسحت بيانات الجهاز', 'This phone is wiped')); } };
+  const wipe = async () => { if (await ask({ t: t('مسح بيانات هذا الجهاز؟', 'Wipe this phone’s data?'), s: t('تُحذف المفضلة والملاحظات من هذا الجهاز، ولا يمكن استرجاعها.', 'Favourites and notes on this phone are deleted and cannot be brought back.'), yes: t('امسح', 'Wipe'), bad: true })) { forgetSaved(); toast(t('مُسحت بيانات الجهاز', 'This phone is wiped')); } };
   return (
     <Page t={t('الإعدادات', 'Settings')}>
       {me ? (
@@ -32,7 +31,6 @@ export default function Settings() {
           {may === 'yes' ? null : <Row icon="bell-off" k="bad" t={t('الإشعارات مقفولة على هذا الهاتف', 'Alerts are off on this phone')} s={t('اضغط لتشغيلها', 'Press to turn them on')} onPress={allow} />}
           <Toggle icon="calendar-clock" t={t('تذكير المحاضرات', 'Lecture reminders')} s={t('قبل الموعد بساعة وبعشر دقائق', 'An hour before, and 10 minutes before')} on={remind} onChange={setRemind} />
           <Toggle icon="messages-square" t={t('رسائل المجموعات', 'Group messages')} {...kind('groups')} />
-          {SELLS ? <Toggle icon="credit-card" t={t('الأقساط والمدفوعات', 'Instalments and payments')} {...kind('money')} /> : null}
         </>
       ) : null}
       <Lab t={t('المظهر', 'Look')} first={!me} /><LookSeg />
@@ -40,7 +38,8 @@ export default function Settings() {
       {me ? <><Lab t={t('الدخول والأمان', 'Sign-in and security')} /><SecurityRows /></> : null}
       <Lab t={t('الخصوصية', 'Privacy')} />
       <Row icon="file-text" t={t('سياسة الخصوصية', 'Privacy policy')} onPress={() => router.push('/policy/privacy' as any)} />
-      <Row icon="eraser" t={t('مسح بيانات هذا الجهاز', 'Wipe this phone’s data')} s={SELLS ? t('المفضلة والسلة والملاحظات', 'Favourites, cart and notes') : t('المفضلة والملاحظات', 'Favourites and notes')} onPress={wipe} />
+      {me ? <Row icon="ban" t={t('الأشخاص المحظورون', 'Blocked people')} s={t('في محادثات المجموعات', 'In the group chats')} onPress={() => router.push('/blocks' as any)} /> : null}
+      <Row icon="eraser" t={t('مسح بيانات هذا الجهاز', 'Wipe this phone’s data')} s={t('المفضلة والملاحظات', 'Favourites and notes')} onPress={wipe} />
       {me ? <DeleteAccountRow /> : null}
       <T v="sm" c="ink3" center style={{ paddingTop: 22 }}>{t(`نبراس، الإصدار ${Application.nativeApplicationVersion || '1.0.0'}`, `Nibras, version ${Application.nativeApplicationVersion || '1.0.0'}`)}</T>
     </Page>

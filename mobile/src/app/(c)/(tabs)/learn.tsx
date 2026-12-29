@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Body, Btn, Chip, Cl, Clock, Cover, F1, Ib, Icon, N, Note, OX, Rise, Row, Rw, Seg, Sq, T, Tap, Void, toast, useTheme, Loading, type IconName } from '@/kit';
+import { Body, Btn, Chip, Cl, Clock, Cover, F1, Ib, Icon, Loading, N, Note, Rise, Row, Rw, Seg, Sq, T, Tap, Void, WINE, surf, toast, useTheme, type IconName } from '@/kit';
 import { API_URL, errorText } from '@/lib/api';
 import { seePrograms, setLearn, useLearn, type LearnTab } from '@/lib/browse';
 import { useCatalog } from '@/lib/catalog';
@@ -59,15 +59,15 @@ function Mine() {
           const p = get(e.program), name = p?.name || t(e.programTitleAr, e.programTitleEn || e.programTitleAr), [a, b] = progressOf(e), group = groups.data?.items.find((g) => g._id === e.cohort?._id);
           const open = () => router.push(`/course/${e._id}` as any);
           if (i) return (
-            <Tap key={e._id} onPress={open} style={{ padding: 16, borderRadius: 18, backgroundColor: c.fld }}>
+            <Tap key={e._id} onPress={open} style={{ padding: 16, borderRadius: 18, ...surf(c) }}>
               <Rw g={14}><Cover p={p || { level: 'course', key: 'professional', image: '' }} size={60} /><F1><T v="h3" lines={2}>{name}</T><T v="sm" c="ink3">{STATUS[e.status]?.[lang]}</T></F1><Icon n="chevron-left" s={21} c="ink" /></Rw>
               {b ? <Rw g={12} style={{ marginTop: 14 }}><F1><Sq n={b} done={a} big /></F1><N size={14}>{`${a}/${b}`}</N></Rw> : null}
             </Tap>
           );
-          const gold = done, fg = gold ? '#2c030a' : '#fff';
+          const gold = done, fg = gold ? '#3a0712' : '#fff';
           return (
-            <PhotoCard key={e._id} photo={gold ? 'team' : 'desk'} pos={gold ? '50% 30%' : '50% 24%'} h={gold ? 150 : 162} bg={gold ? '#c8973e' : OX}>
-              <T v="sm" f="b" c={gold ? '#2c030a' : '#eac784'} lines={1}>{[STATUS[e.status]?.[lang], e.cohort ? t(e.cohort.nameAr, e.cohort.nameEn || e.cohort.nameAr) : ''].filter(Boolean).join(' · ')}</T>
+            <PhotoCard key={e._id} photo={gold ? 'team' : 'desk'} pos={gold ? '50% 30%' : '50% 24%'} h={gold ? 150 : 162} fill={gold ? 'gold' : 'wine'}>
+              <T v="sm" f="b" c={gold ? '#6b4713' : '#f0d29a'} lines={1}>{[STATUS[e.status]?.[lang], e.cohort ? t(e.cohort.nameAr, e.cohort.nameEn || e.cohort.nameAr) : ''].filter(Boolean).join(' · ')}</T>
               <T v="h2" c={fg} lines={2}>{name}</T>
               {b ? <Rw g={12} style={{ marginTop: 12, marginBottom: 16 }}><F1><Sq n={b} done={a} big light={!gold} /></F1><N size={14} c={fg}>{`${a}/${b}`}</N></Rw> : <View style={{ height: 14 }} />}
               <Rw g={10}>
@@ -92,10 +92,10 @@ function EventCard({ l, now }: { l: Session; now: number }) {
   return (
     <Rw g={12} style={{ alignItems: 'flex-start', marginBottom: 12 }}>
       <View style={{ width: 58, paddingTop: 14 }}><T f="d" size={15.5} lh={22}>{ltr(time(l.startsAt, lang).split(' ')[0])}</T><T f="b" size={13} lh={18} c="ink3">{time(l.startsAt, lang, true).split(' ').slice(1).join(' ')}</T></View>
-      <Tap onPress={() => router.push(`/lecture/${l._id}` as any)} style={{ flex: 1, padding: 15, borderRadius: 18, backgroundColor: on ? OX : c.fld }}>
-        <Rw g={8} style={{ marginBottom: 3 }}><Icon n={ic} s={17} c={on ? '#eac784' : 'gk'} /><T v="xs" f="b" c={on ? '#eac784' : 'gk'}>{word}</T></Rw>
+      <Tap onPress={() => router.push(`/lecture/${l._id}` as any)} style={{ flex: 1, padding: 15, borderRadius: 18, ...(on ? WINE : surf(c)) }}>
+        <Rw g={8} style={{ marginBottom: 3 }}><Icon n={ic} s={17} c={on ? '#f0d29a' : 'gk'} /><T v="xs" f="b" c={on ? '#f0d29a' : 'gk'}>{word}</T></Rw>
         <T v="h3" c={on ? '#fff' : 'ink'} style={off ? { textDecorationLine: 'line-through' } : undefined}>{t(l.titleAr, l.titleEn || l.titleAr)}</T>
-        <T size={13.5} lh={21.5} c={on ? '#ecd9cf' : 'ink3'}>{off && l.cancelReason ? l.cancelReason : [t(l.programAr, l.programEn), t(`${l.durationMin} دقيقة`, `${l.durationMin} min`)].join(' · ')}</T>
+        <T size={13.5} lh={21.5} c={on ? '#f3dfd6' : 'ink3'}>{off && l.cancelReason ? l.cancelReason : [t(l.programAr, l.programEn), t(`${l.durationMin} دقيقة`, `${l.durationMin} min`)].join(' · ')}</T>
       </Tap>
     </Rw>
   );
@@ -122,7 +122,7 @@ function Week() {
       <View style={{ paddingHorizontal: 20, paddingTop: 20 }}>
         {!q.data && q.loading ? <Loading /> : today.length ? today.map((l) => <EventCard key={l._id} l={l} now={now} />) : (
           <View style={{ alignItems: 'center', paddingVertical: 20 }}>
-            <Rise w={96} a="#c8973e" b="#c8973e" />
+            <Rise w={96} a="#cf9f52" b="#cf9f52" />
             <T v="h3" style={{ marginTop: 14 }}>{t('لا مواعيد في هذا اليوم', 'Nothing on this day')}</T>
             <T v="sm" c="ink2" center>{later ? t(`أقرب موعد ${near(later.startsAt, 'ar')}، ${clock12(later.startsAt, 'ar')}.`, `The next one is ${near(later.startsAt, 'en')}, ${clock12(later.startsAt, 'en')}.`) : t('عند إضافة موعد يظهر هنا، ويصلك تنبيه.', 'A new time shows here, and you are alerted.')}</T>
           </View>
@@ -157,23 +157,23 @@ function Certs() {
     <Body refresh={{ refreshing: q.refreshing, refresh: () => { q.refresh(); enr.refresh(); } }}>
       {x ? (
         <>
-          <View style={{ backgroundColor: OX, marginTop: 4, paddingVertical: 24 }}>
+          <View style={{ ...WINE, marginTop: 4, paddingVertical: 24 }}>
             <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEnabled={list.length > 1} onMomentumScrollEnd={(e) => { const i = Math.round(Math.abs(e.nativeEvent.contentOffset.x) / width); setAt(Math.min(i, list.length - 1)); setFlip(false); }}>
               {list.map((z, i) => (
                 <View key={z._id} style={{ width, alignItems: 'center' }}>
                   {flip && i === at ? (
-                    <View style={{ width: 214, height: 303, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: '#fff' }}><Qr text={link} /><T f="d" size={16} c="#2c030a">{t('امسح للتحقق', 'Scan to check')}</T><N size={14} c="#2c030a">{z.cert_num}</N></View>
+                    <View style={{ width: 214, height: 303, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: '#fff' }}><Qr text={link} /><T f="d" size={16} c="#3a0712">{t('امسح للتحقق', 'Scan to check')}</T><N size={14} c="#3a0712">{z.cert_num}</N></View>
                   ) : <CertPaper w={214} name={z.nameEn || z.trainee_name} program={z.moduleNameEn || z.programNameEn || z.moduleName || z.program_name} />}
                 </View>
               ))}
             </ScrollView>
-            {list.length > 1 ? <Rw g={6} style={{ justifyContent: 'center', marginTop: 16 }}>{list.map((z, i) => <View key={z._id} style={{ width: 9, height: 9, backgroundColor: i === at ? '#eac784' : 'rgba(255,255,255,.28)' }} />)}</Rw> : null}
+            {list.length > 1 ? <Rw g={6} style={{ justifyContent: 'center', marginTop: 16 }}>{list.map((z, i) => <View key={z._id} style={{ width: 9, height: 9, backgroundColor: i === at ? '#f0d29a' : 'rgba(255,255,255,.28)' }} />)}</Rw> : null}
           </View>
           <View style={{ paddingHorizontal: 20 }}>
             <Rw g={12} style={{ marginTop: 18 }}><F1><T v="h2" lines={2}>{title(x)}</T><T v="sm" c="ink3">{x.issue_date ? t(`صدرت ${date(x.issue_date, 'ar', { year: true })} · `, `Issued ${date(x.issue_date, 'en', { year: true })} · `) : ''}{ltr(x.cert_num)}</T></F1><Ib n="copy" s={20} kind="f" label={t('نسخ رقم الشهادة', 'Copy the number')} onPress={() => copy(x.cert_num, t('نُسخ رقم الشهادة', 'Number copied'))} /></Rw>
             <Rw g={8} style={{ marginTop: 18 }}>
               {([['download', t('تحميل', 'Download'), save], ['share-2', t('مشاركة', 'Share'), () => share(`${title(x)}\n${link}`)], [flip ? 'award' : 'grid', flip ? t('الشهادة', 'Certificate') : t('رمز QR', 'QR code'), () => setFlip(!flip)], ['shield-check', t('تحقّق', 'Check'), () => router.push(`/verify?code=${encodeURIComponent(x.cert_num)}` as any)]] as [IconName, string, () => void][]).map(([ic, w, f]) => (
-                <Tap key={w} onPress={f} disabled={busy} style={{ flex: 1, alignItems: 'center', gap: 7 }}><View style={{ width: 56, height: 52, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: c.fld }}><Icon n={ic} s={22} c="brt" /></View><T f="b" size={13.5} lh={20}>{w}</T></Tap>
+                <Tap key={w} onPress={f} disabled={busy} style={{ flex: 1, alignItems: 'center', gap: 7 }}><View style={{ width: 56, height: 52, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: c.rs }}><Icon n={ic} s={22} c="brt" /></View><T f="b" size={13.5} lh={20}>{w}</T></Tap>
               ))}
             </Rw>
           </View>

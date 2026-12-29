@@ -19,7 +19,7 @@ export default function Blog() {
           if (!list.length) return <Empty icon="search" t={n ? t('لا توجد مقالات بهذا الاسم', 'No article by that name') : t('لا توجد مقالات بعد', 'No articles yet')} s={n ? t('جرّب كلمة أخرى.', 'Try another word.') : undefined} />;
           if (grid) return <Grid>{list.map((a) => <Tap key={a._id} onPress={() => openArticle(a)}><Pic src={articlePic(a)} style={{ width: '100%', height: 132, borderRadius: 16 }} /><T f="b" size={15} lh={23} lines={3} style={{ marginTop: 9 }}>{t(a.titleAr, a.titleEn || a.titleAr)}</T></Tap>)}</Grid>;
           const [top, ...rest] = list;
-          return <><PhotoCard photo={articlePic(top) as any} h={190} onPress={() => openArticle(top)}><T v="h2" c="#fff">{t(top.titleAr, top.titleEn || top.titleAr)}</T>{top.excerptAr ? <T v="sm" c="#ecd9cf" lines={2}>{t(top.excerptAr, top.excerptEn || top.excerptAr)}</T> : null}</PhotoCard><Cl g={16} style={{ marginTop: 20 }}>{rest.map((a) => <ArticleRow key={a._id} a={a} />)}</Cl></>;
+          return <><PhotoCard photo={articlePic(top) as any} h={190} onPress={() => openArticle(top)}><T v="h2" c="#fff">{t(top.titleAr, top.titleEn || top.titleAr)}</T>{top.excerptAr ? <T v="sm" c="#f3dfd6" lines={2}>{t(top.excerptAr, top.excerptEn || top.excerptAr)}</T> : null}</PhotoCard><Cl g={16} style={{ marginTop: 20 }}>{rest.map((a) => <ArticleRow key={a._id} a={a} />)}</Cl></>;
         }}
       </Q>
     </Page>

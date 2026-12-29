@@ -1,12 +1,12 @@
 // The signed-in customer's own things, as the server gives them
 import { useSession } from './session';
 import { useAppConfig } from './config';
-import { addDays, dayKey, time } from './format';
+import { addDays, time } from './format';
 import type { Lang } from './i18n';
 import { stateAt, type LectureState } from './lectures';
 import type { Alert, Reminder } from './alerts';
 import { useQuery } from './query';
-import { allowedAlerts } from './shop';
+import { allowedAlerts } from './sells-nothing';
 import { useRemindCell } from './saved';
 
 export type MyLecture = {
@@ -59,13 +59,4 @@ export function lectureReminders(d: LecturesAnswer, t: (ar: string, en: string) 
 }
 // "Remind me before lectures": on until the person turns it off
 export const useRemind = (): [boolean, (v: boolean) => void] => useRemindCell();
-// What is still to be paid, soonest first
-export function dues(f: Finance | null) {
-  const today = dayKey(new Date());
-  return (f?.charges || []).flatMap((c) => {
-    const open = (c.installmentStatus || []).filter((i) => i.remaining > 0);
-    if (open.length) return open.map((i) => ({ id: `${c._id}:${i.no}`, no: i.no, of: c.installmentStatus.length, name: c.description, amount: i.remaining, currency: c.currency, at: i.dueDate as string | null, late: !!i.dueDate && dayKey(new Date(i.dueDate)) < today }));
-    return c.balance.remaining > 0 ? [{ id: c._id, no: 0, of: 0, name: c.description, amount: c.balance.remaining, currency: c.currency, at: null as string | null, late: false }] : [];
-  }).sort((a, b) => (a.at || '9').localeCompare(b.at || '9'));
-}
 export const weekFrom = (start: string) => Array.from({ length: 7 }, (_, i) => addDays(start, i));

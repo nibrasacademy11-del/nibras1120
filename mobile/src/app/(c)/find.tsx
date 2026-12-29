@@ -1,8 +1,7 @@
 // Two questions, one suggestion
 import { useState } from 'react';
 import { View } from 'react-native';
-import { Btn, Cl, CoverBig, Edge, F1, Icon, Link, Loading, OX, PHOTO, Page, Pic, Price, ProgramRow, Rw, Sq, T, Tap, openProgram, specName, useTheme } from '@/kit';
-import { SELLS } from '@/lib/shop';
+import { Btn, Cl, CoverBig, Edge, F1, Icon, Link, Loading, PHOTO, Page, Pic, ProgramRow, Rw, Sq, T, Tap, WINE, WINE_LOW, openProgram, specName, surf, useTheme } from '@/kit';
 import { takeGoal } from '@/lib/browse';
 import { LEVELS, LV, specsOf, useCatalog, type Level } from '@/lib/catalog';
 import { useI18n } from '@/lib/i18n';
@@ -24,7 +23,7 @@ export default function Find() {
           <T v="h1" size={23} lh={34} style={{ marginBottom: 16 }}>{t('ما الذي تريد الوصول إليه؟', 'Where do you want to get to?')}</T>
           <Cl g={12}>
             {LEVELS.map((l) => (
-              <Tap key={l} onPress={() => setLevel(l)} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingEnd: 16, borderRadius: 18, overflow: 'hidden', backgroundColor: c.fld }}>
+              <Tap key={l} onPress={() => setLevel(l)} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingEnd: 16, borderRadius: 18, overflow: 'hidden', ...surf(c) }}>
                 <Pic src={PHOTO[LV[l].pic]} pos={LV[l].pos} style={{ width: 116, height: 116 }} />
                 <F1><T f="d" size={16.5} lh={25}>{LV[l].goal[lang]}</T><T f="s" size={13.5} lh={21} c="ink3">{LV[l].all[lang]} · {LV[l].dur[lang]}</T></F1>
                 <Icon n="arrow-left" s={21} c="brt" />
@@ -41,14 +40,14 @@ export default function Find() {
       ) : (
         <>
           <T v="h1" size={23} lh={34} style={{ marginBottom: 14 }}>{t('نرشّح لك', 'We suggest')}</T>
-          <View style={{ borderRadius: 22, overflow: 'hidden', backgroundColor: OX }}>
+          <View style={{ borderRadius: 22, overflow: 'hidden', backgroundColor: WINE_LOW }}>
             <CoverBig p={p} h={190} r={0} />
-            <View style={{ backgroundColor: OX, padding: 18 }}>
+            <View style={{ ...WINE, padding: 18 }}>
               <Edge />
-              <T v="sm" f="s" c="#eac784">{LV[p.level].one[lang]} · {p.duration}</T>
+              <T v="sm" f="s" c="#f0d29a">{LV[p.level].one[lang]} · {p.duration}</T>
               <T v="h1" size={22} lh={33} c="#fff">{p.name}</T>
-              {p.about ? <T v="sm" c="#ecd9cf" lines={2} style={{ marginTop: 4 }}>{p.about}</T> : null}
-              <Rw g={12} style={{ justifyContent: 'space-between', marginTop: 16 }}>{SELLS ? <Price n={p.price} cur={p.currency} size={18} c="#fff" /> : null}<Btn k="g" sm after="arrow-left" t={t('شاهد التفاصيل', 'See the details')} onPress={() => openProgram(p)} style={{ minHeight: 50 }} /></Rw>
+              {p.about ? <T v="sm" c="#f3dfd6" lines={2} style={{ marginTop: 4 }}>{p.about}</T> : null}
+              <Rw g={12} style={{ marginTop: 16 }}><Btn k="g" sm after="arrow-left" t={t('شاهد التفاصيل', 'See the details')} onPress={() => openProgram(p)} style={{ minHeight: 50 }} /></Rw>
             </View>
           </View>
           {more.length ? <><T v="h2" style={{ marginTop: 28, marginBottom: 14 }}>{t(`في مجال ${specName(spec, 'ar')}`, `Also in ${specName(spec, 'en')}`)}</T><Cl g={20}>{more.map((x) => <ProgramRow key={x.id} p={x} />)}</Cl></> : null}

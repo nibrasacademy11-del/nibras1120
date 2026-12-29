@@ -2,7 +2,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Body, Empty, Q, Seg, T } from '@/kit';
 import { dayKey, todayKey } from '@/lib/format';
 import { useQuery } from '@/lib/query';
@@ -16,7 +15,6 @@ export default function Tasks() {
   const { big, leads } = useTeam();
   const p = useLocalSearchParams<{ of?: string; assignee?: string; name?: string }>();
   const back = useTabBack('tasks');
-  const { bottom } = useSafeAreaInsets();
   const [at, setAt] = useState('now');
   const [all, setAll] = useState(false);
   const many = big || leads;
@@ -26,7 +24,7 @@ export default function Tasks() {
   const now = (x: Task) => !!x.dueAt && dayKey(x.dueAt) <= today;
   return (
     <View style={{ flex: 1 }}>
-      <Body bottom={96 + bottom} refresh={q}>
+      <Body bottom={96} refresh={q}>
         <TabHead t={p.assignee ? `مهام ${p.name || 'الموظف'}` : 'المهام'} back={back} />
         <View style={{ paddingHorizontal: 20, paddingTop: 10, gap: 10 }}>
           <Seg at={at} onPick={setAt} items={[{ k: 'now', t: 'النهارده' }, { k: 'next', t: 'الجاية' }, { k: 'done', t: 'خلصت' }]} />

@@ -8,7 +8,7 @@ import { useI18n } from '@/lib/i18n';
 import { pick, type PickFrom } from '@/lib/pick';
 import { Icon, Pic, type IconName } from './brand';
 import { ask, buzz, Sheet, toast } from './sheet';
-import { F, useTheme } from './theme';
+import { F, surf, useTheme } from './theme';
 import { Btn, Cl, F1, Ib, Row, Rw, T, Tap, WEB, type SqKind } from './ui';
 
 // An email or a phone is typed from the left, inside an Arabic form too. iPhones swap left and
@@ -37,7 +37,7 @@ export function Field({ label, hint, need, value, onChange, ltr: left, secure, l
   return (
     <View style={style}>
       {label ? <Label t={label} hint={hint} need={need} /> : null}
-      <View style={{ flexDirection: 'row', alignItems: lines ? 'flex-start' : 'center', minHeight: 54, borderRadius: 15, borderWidth: 2, borderColor: error ? c.bad : on ? c.brt : 'transparent', backgroundColor: on ? c.bg : c.fld }}>
+      <View style={{ flexDirection: 'row', alignItems: lines ? 'flex-start' : 'center', minHeight: 54, borderRadius: 15, borderWidth: 1.5, borderColor: error ? c.bad : on ? c.brt : c.line, backgroundColor: c.card }}>
         {prefix}
         <TextInput
           value={value} onChangeText={onChange} onFocus={() => setOn(true)} onBlur={() => setOn(false)}
@@ -85,7 +85,7 @@ export function Opener({ label, hint, need, value, placeholder, onPress, icon = 
   return (
     <View style={style}>
       {label ? <Label t={label} hint={hint} need={need} /> : null}
-      <Tap onPress={onPress} accessibilityLabel={`${label || ''} ${value || placeholder || ''}`} scale={0.99} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 54, paddingHorizontal: 14, borderRadius: 15, borderWidth: 2, borderColor: error ? c.bad : 'transparent', backgroundColor: c.fld }}>
+      <Tap onPress={onPress} accessibilityLabel={`${label || ''} ${value || placeholder || ''}`} scale={0.99} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 54, paddingHorizontal: 14, borderRadius: 15, borderWidth: 1.5, borderColor: error ? c.bad : c.line, backgroundColor: c.card }}>
         <F1><T f={value ? 's' : 'm'} size={16} lh={25} lines={1} c={value ? 'ink' : 'ink3'}>{value ? (isLtr ? ltr(value) : value) : placeholder || ''}</T></F1>
         <Icon n={icon} s={20} c="ink3" />
       </Tap>
@@ -116,7 +116,7 @@ export function Phone({ label, value, onChange, error, hint, need, style }: { la
     <View style={style}>
       {label ? <Label t={label} hint={hint} need={need} /> : null}
       <View style={{ flexDirection: 'row', gap: 10, direction: 'ltr' }}>
-        <Tap onPress={() => set(true)} accessibilityLabel={t('كود الدولة', 'Country code')} scale={0.98} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minWidth: 96, minHeight: 54, borderRadius: 15, backgroundColor: c.fld }}>
+        <Tap onPress={() => set(true)} accessibilityLabel={t('كود الدولة', 'Country code')} scale={0.98} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minWidth: 96, minHeight: 54, borderRadius: 15, borderWidth: 1.5, borderColor: c.line, backgroundColor: c.card }}>
           <T f="ds" size={16}>{ltr('+' + code)}</T><Icon n="chevron-down" s={18} c="ink3" />
         </Tap>
         <PhoneBox value={rest} onChange={type} error={!!error} label={label} />
@@ -132,7 +132,7 @@ function PhoneBox({ value, onChange, error, label }: { value: string; onChange: 
   return (
     <TextInput value={value} onChangeText={onChange} keyboardType="phone-pad" textContentType="telephoneNumber" autoComplete="tel" accessibilityLabel={label} placeholder="55 012 3456" placeholderTextColor={c.ink3} selectionColor={c.gold} maxFontSizeMultiplier={1.3}
       onFocus={() => setOn(true)} onBlur={() => setOn(false)}
-      style={[{ flex: 1, minWidth: 0, minHeight: 54, borderRadius: 15, borderWidth: 2, borderColor: error ? c.bad : on ? c.brt : 'transparent', backgroundColor: on ? c.bg : c.fld, paddingHorizontal: 14, fontFamily: F.ds, fontSize: 16, color: c.ink, textAlign: 'left', writingDirection: 'ltr' }, WEB ? ({ outlineStyle: 'none' } as object) : { includeFontPadding: false }]} />
+      style={[{ flex: 1, minWidth: 0, minHeight: 54, borderRadius: 15, borderWidth: 1.5, borderColor: error ? c.bad : on ? c.brt : c.line, backgroundColor: c.card, paddingHorizontal: 14, fontFamily: F.ds, fontSize: 16, color: c.ink, textAlign: 'left', writingDirection: 'ltr' }, WEB ? ({ outlineStyle: 'none' } as object) : { includeFontPadding: false }]} />
   );
 }
 
@@ -140,10 +140,10 @@ export function Find({ value, onChange, placeholder, style, autoFocus, onSubmit,
   const { c } = useTheme();
   const { t, rtl } = useI18n();
   return (
-    <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingStart: 16, paddingEnd: 6, borderRadius: 16, backgroundColor: white ? '#fff' : c.fld }, style]}>
-      <Icon n={icon} s={21} c={white ? '#5a020e' : 'brt'} />
-      <TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={white ? '#6d5d60' : c.ink3} accessibilityLabel={placeholder} autoFocus={autoFocus} returnKeyType={icon === 'search' ? 'search' : 'send'} onSubmitEditing={onSubmit} autoCorrect={false} selectionColor={c.gold} maxFontSizeMultiplier={1.3}
-        style={[{ flex: 1, minWidth: 0, minHeight: 50, padding: 0, fontFamily: value ? F.s : F.m, fontSize: 16, color: white ? '#1c1013' : c.ink }, WEB ? ({ outlineStyle: 'none', textAlign: rtl ? 'right' : 'left' } as object) : { includeFontPadding: false }]} />
+    <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingStart: 16, paddingEnd: 6, borderRadius: 16, borderWidth: white ? 0 : 1, borderColor: c.line, backgroundColor: white ? '#fff' : c.card }, style]}>
+      <Icon n={icon} s={21} c={white ? '#7c1027' : 'brt'} />
+      <TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={white ? '#7a6366' : c.ink3} accessibilityLabel={placeholder} autoFocus={autoFocus} returnKeyType={icon === 'search' ? 'search' : 'send'} onSubmitEditing={onSubmit} autoCorrect={false} selectionColor={c.gold} maxFontSizeMultiplier={1.3}
+        style={[{ flex: 1, minWidth: 0, minHeight: 50, padding: 0, fontFamily: value ? F.s : F.m, fontSize: 16, color: white ? '#2a1117' : c.ink }, WEB ? ({ outlineStyle: 'none', textAlign: rtl ? 'right' : 'left' } as object) : { includeFontPadding: false }]} />
       {value ? <Ib n="x" s={19} label={t('مسح', 'Clear')} onPress={() => onChange('')} c="ink3" /> : <View style={{ width: 6 }} />}
     </View>
   );
@@ -261,7 +261,7 @@ export function FileBox({ file, onPick, onClear, t, s, busy, k = 'br' as SqKind 
   if (file) {
     const isPic = file.mime.startsWith('image/');
     return (
-      <Rw g={14} style={{ padding: 12, borderRadius: 20, backgroundColor: c.fld }}>
+      <Rw g={14} style={{ padding: 12, borderRadius: 20, ...surf(c) }}>
         {isPic ? <Pic src={{ uri: file.uri }} style={{ width: 72, height: 72, borderRadius: 14, backgroundColor: c.fld2 }} /> : <View style={{ width: 72, height: 72, borderRadius: 14, backgroundColor: c.br, alignItems: 'center', justifyContent: 'center' }}><Icon n="file-text" s={32} c="#fff" /></View>}
         <F1><T f="b" lines={1}>{isPic ? w('الصورة جاهزة', 'The picture is ready') : file.name}</T><T v="sm" c="ink3">{w('تأكد إن المبلغ والتاريخ واضحين.', 'Check that the amount and date are clear.')}</T></F1>
         {busy ? <ActivityIndicator color={c.gold} /> : onClear ? <Ib n="x" label={w('حذف الملف', 'Remove the file')} onPress={onClear} /> : null}
@@ -270,7 +270,7 @@ export function FileBox({ file, onPick, onClear, t, s, busy, k = 'br' as SqKind 
   }
   return (
     <>
-      <Tap onPress={f.open} accessibilityLabel={t} style={{ alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 190, borderRadius: 20, backgroundColor: c.fld, borderWidth: 2, borderStyle: 'dashed', borderColor: c.fld2, padding: 18 }}>
+      <Tap onPress={f.open} accessibilityLabel={t} style={{ alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 190, borderRadius: 20, backgroundColor: c.card, borderWidth: 2, borderStyle: 'dashed', borderColor: c.fld2, padding: 18 }}>
         <View style={{ width: 72, height: 72, borderRadius: 18, marginBottom: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: k === 'br' ? c.br : c.ik }}><Icon n="receipt-text" s={34} c="#fff" /></View>
         <T v="h3" center>{t}</T>{s ? <T v="sm" c="ink3" center>{s}</T> : null}
       </Tap>

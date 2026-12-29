@@ -1,20 +1,15 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Acc, Body, Btn, COVER, Cl, Clock, Cover, Edge, Empty, F1, Fail, FavButton, Fly, Foot, Glyph, Hs, Ib, Loading, Note, Option, Pic, Price, ProgramCard, Rise, Rw, Sec, Shade, Sheet, T, Tabs, Tag, useFly, useTheme } from '@/kit';
-import { SELLS } from '@/lib/shop';
-import { API_URL, mediaUrl } from '@/lib/api';
+import { Acc, Body, Btn, Cl, Clock, Edge, Empty, Fail, FavButton, Fly, Foot, Glyph, Hs, LEVEL, Loading, Note, Pic, ProgramCard, Rise, Rw, Sec, Shade, T, Tabs, useFly, useTheme } from '@/kit';
+import { mediaUrl } from '@/lib/api';
 import { seePrograms } from '@/lib/browse';
 import { LV, toProgram, useCatalog, type Program } from '@/lib/catalog';
 import { count } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { useQuery } from '@/lib/query';
-import { putInCart, useCart } from '@/lib/saved';
-import { share } from '@/lib/share';
 import { FactRow, Steps, Ticks } from '@/screens/bits';
 import { CertPaper } from '@/screens/cert-paper';
-import { useTalk } from '@/screens/talk';
 
 // Names of certificates that belong to other bodies: the page says what this course gives
 const OWNED = /\b(PMP|CAPM|SHRM|CMA|FMAA|CCXP|MOS|PHRi|CISA|CIA)\b/i;
@@ -33,36 +28,29 @@ export default function ProgramPage() {
 function Show({ p, same }: { p: Program; same: Program[] }) {
   const { t, lang } = useI18n();
   const { c } = useTheme();
-  const bottom = useSafeAreaInsets().bottom;
-  const talk = useTalk();
   const { solid, onScroll } = useFly(230);
-  const cart = useCart().find((x) => x.id === p.id);
   const [tab, setTab] = useState<'a' | 'b' | 'c' | 'd'>('a');
-  const [pdf, setPdf] = useState(!!cart?.pdf);
-  const [added, setAdded] = useState(false);
-  const [bg, shape] = COVER[p.level], dark = p.level === 'master' || p.level === 'phd', course = p.level === 'course' && p.pdf > 0;
-  const price = course && pdf ? p.pdf : p.price;
+  const { fill, top: bg, shape } = LEVEL[p.level], dark = p.level === 'master' || p.level === 'phd', course = p.level === 'course' && p.pdf > 0;
   const faq: [string, string][] = [
     [t('ما مدة البرنامج؟', 'How long is it?'), t(`مدة البرنامج ${p.duration}.`, `The program takes ${p.duration}.`)],
     [t('كيف تتم الدراسة؟', 'How do I study?'), t('عن بُعد، بمحاضرات مباشرة ومسجلة، مع حساب خاص تتابع منه تقدّمك.', 'Online, with live and recorded lectures, and your own account to follow your progress.')],
     [t('متى تصدر الشهادة؟', 'When is the certificate issued?'), t('بعد إتمام متطلبات البرنامج وسداد الرسوم كاملة.', 'After you finish the program and pay the full fee.')],
-    ...(SELLS ? [[t('هل يمكن التقسيط؟', 'Can I pay in instalments?'), t('تواصل معنا، ونوضّح لك المتاح لبرنامجك.', 'Talk to us, and we will tell you what is available for your program.')]] as [string, string][] : []),
   ];
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <Clock light={!solid && (dark || !!p.image)} />
       <Body onScroll={onScroll} bottom={28}>
-        <View style={{ backgroundColor: bg }}>
+        <View style={fill}>
           {p.image ? <><Pic src={{ uri: mediaUrl(p.image) }} pos="52% 26%" style={{ width: '100%', height: 300 }} /><Shade /></> : (
-            <View style={{ height: 264, backgroundColor: bg, overflow: 'hidden' }}>
+            <View style={{ height: 264, overflow: 'hidden' }}>
               <View style={{ position: 'absolute', end: 26, bottom: 4 }}><Glyph k={p.key} h={148} c={shape} /></View>
               <Rise w={96} a={shape} b={shape} style={{ position: 'absolute', start: 22, bottom: 18 }} />
             </View>
           )}
-          <View style={{ backgroundColor: bg, paddingTop: 16, paddingHorizontal: 20, paddingBottom: 22 }}>
-            {p.image ? <Edge c={bg} b={dark ? '#eac784' : '#5a020e'} /> : null}
-            <T v="sm" f="b" c={dark ? '#eac784' : '#5a020e'}>{LV[p.level].one[lang]}</T>
-            <T v="h1" c={dark ? '#fff' : '#2c030a'} accessibilityRole="header">{p.name}</T>
+          <View style={{ ...(p.image ? fill : null), paddingTop: 16, paddingHorizontal: 20, paddingBottom: 22 }}>
+            {p.image ? <Edge c={bg} b={dark ? '#f0d29a' : '#7c1027'} /> : null}
+            <T v="sm" f="b" c={dark ? '#f0d29a' : '#7c1027'}>{LV[p.level].one[lang]}</T>
+            <T v="h1" c={dark ? '#fff' : '#3a0712'} accessibilityRole="header">{p.name}</T>
           </View>
         </View>
         <Rw style={{ alignItems: 'flex-start', paddingVertical: 20, paddingHorizontal: 20 }}>
@@ -70,13 +58,6 @@ function Show({ p, same }: { p: Program; same: Program[] }) {
             <View key={b} style={{ flex: 1, paddingHorizontal: i ? 12 : 0, paddingEnd: 12, borderStartWidth: i ? 1 : 0, borderColor: c.line }}><T f="d" size={15.5} lh={24}>{a}</T><T f="s" size={13} lh={19} c="ink3">{b}</T></View>
           ))}
         </Rw>
-        {SELLS && course ? (
-          <Cl g={10} px={20} style={{ marginBottom: 22 }}>
-            <T v="h2">{t('شكل الشهادة', 'Your certificate')}</T>
-            <Option on={!pdf} onPress={() => { setPdf(false); if (cart) putInCart(p.id, false); }} t={t('مطبوعة وتصلك إلى بيتك', 'Printed, delivered to you')} s={t('ومعها نسخة رقمية', 'With a digital copy')} end={<Price n={p.price} cur={p.currency} />} />
-            <Option on={pdf} onPress={() => { setPdf(true); if (cart) putInCart(p.id, true); }} t={t('نسخة PDF فقط', 'PDF only')} s={t('تحمّلها من التطبيق', 'You download it from the app')} end={<Price n={p.pdf} cur={p.currency} />} />
-          </Cl>
-        ) : null}
         <Tabs at={tab} onPick={setTab} items={[{ k: 'a', t: t('نظرة عامة', 'Overview') }, { k: 'b', t: t('المحاور', 'Topics') }, { k: 'c', t: t('الشهادة', 'Certificate') }, { k: 'd', t: t('الأسئلة', 'Questions') }]} />
         <Cl g={30} px={20} style={{ paddingTop: 20 }}>
           {tab === 'a' ? (
@@ -104,16 +85,8 @@ function Show({ p, same }: { p: Program; same: Program[] }) {
         </Cl>
         {same.length ? <><Sec t={t('في المجال نفسه', 'In the same field')} more={t('الكل', 'All')} onMore={() => seePrograms({ spec: p.key })} /><Hs g={14}>{same.map((x) => <ProgramCard key={x.id} p={x} />)}</Hs></> : null}
       </Body>
-      {SELLS ? <Foot>
-          <F1><Price n={price} cur={p.currency} size={20} /><T v="xs" f="s" c="ink3">{course ? (pdf ? t('بشهادة PDF', 'With a PDF certificate') : t('مع توصيل الشهادة', 'Certificate delivered')) : p.priceNote || t('شامل كل شيء', 'Everything included')}</T></F1>
-          <Ib glyph="wa" kind="f" s={25} c="ok" box={54} label={t('استفسار على واتساب', 'Ask on WhatsApp')} onPress={() => talk(t(`مرحباً نبراس، أرغب في الاستفسار عن: ${p.title}`, `Hello Nibras, I would like to ask about: ${p.title}`))} />
-          {cart ? <Btn k="s" icon="check" t={t('في السلة', 'In the cart')} onPress={() => router.push('/cart' as any)} style={{ width: 160 }} /> : <Btn t={t('أضف إلى السلة', 'Add to cart')} onPress={() => { putInCart(p.id, course && pdf); setAdded(true); }} style={{ width: 160 }} />}
-      </Foot> : null}
-      <Fly solid={solid} t={p.name} right={(s) => <>{SELLS ? <Ib n="share-2" s={21} kind={s ? undefined : 'o'} label={t('مشاركة', 'Share')} onPress={() => share(`${p.title}\n${API_URL}${lang === 'en' ? '/en' : ''}/programs/${encodeURIComponent(p.slug)}`)} /> : null}<FavButton id={p.id} kind={s ? undefined : 'o'} /></>} />
-      <Sheet open={added} onClose={() => setAdded(false)}>
-        <Rw g={14} style={{ marginBottom: 18 }}><Cover p={p} size={72} /><F1><Tag k="ok" icon="check" t={t('أُضيف إلى السلة', 'Added to the cart')} style={{ alignSelf: 'flex-start' }} /><T v="h3" style={{ marginTop: 4 }}>{p.name}</T></F1></Rw>
-        <Cl g={10} style={{ paddingBottom: bottom ? 0 : 6 }}><Btn t={t('أكمل التسجيل', 'Finish registering')} onPress={() => { setAdded(false); router.push('/cart' as any); }} /><Btn k="s" t={t('تابع التصفح', 'Keep browsing')} onPress={() => setAdded(false)} /></Cl>
-      </Sheet>
+      <Foot><Btn icon="messages-square" t={t('اسأل عن البرنامج', 'Ask about this program')} onPress={() => router.push({ pathname: '/contact', params: { program: p.id } } as any)} style={{ flex: 1 }} /></Foot>
+      <Fly solid={solid} t={p.name} right={(s) => <FavButton id={p.id} kind={s ? undefined : 'o'} />} />
     </View>
   );
 }
