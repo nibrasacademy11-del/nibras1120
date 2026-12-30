@@ -231,7 +231,8 @@ function sniffMedia(buffer) {
     if (buffer.length > 12 && buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
     if (buffer.length > 6 && /^GIF8[79]a$/.test(buffer.toString('ascii', 0, 6))) return 'image/gif';
     if (buffer.length > 4 && buffer.toString('ascii', 0, 4) === '%PDF') return 'application/pdf';
-    if (buffer.length > 12 && buffer.toString('ascii', 4, 8) === 'ftyp') return 'video/mp4';
+    // an iPhone's HEIC and an AVIF picture start like a video and are not one: browsers cannot show them all
+    if (buffer.length > 12 && buffer.toString('ascii', 4, 8) === 'ftyp') return /^(hei|hev|mif1|msf1|avi)/.test(buffer.toString('ascii', 8, 12)) ? null : 'video/mp4';
     return null;
 }
 

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { api, pickMessage } from '../api.js';
 import { useI18n } from '../i18n.jsx';
 import { light } from '../media.js';
+import { lighterPicture } from '../lighterPicture.js';
 import { useAuth } from '../auth.jsx';
 import { ErrorBox, Field, Loading, Modal, Pill, useAction, useLoad } from '../components/ui.jsx';
 import Articles from './Articles.jsx';
@@ -16,9 +17,19 @@ const STATUSES = ['available', 'coming_soon', 'unavailable', 'hidden'];
 const lines = (v) => (Array.isArray(v) ? v.join('\n') : v || '');
 const toList = (v) => String(v || '').split('\n').map((x) => x.trim()).filter(Boolean);
 
-// Website files are uploaded exactly as chosen, at full quality (9 Dec 2026): no shrinking, with
-// progress for big files. The server keeps the original bytes.
-export function uploadMediaFile(file, onProgress = () => {}) {
+// A website picture of any size (30 Dec 2026): made lighter first (lighterPicture.js), then sent, and
+// tried again by itself when the line drops.
+export async function uploadMediaFile(file, onProgress = () => {}) {
+  const ready = await lighterPicture(file);
+  for (let left = 2; ; left -= 1) {
+    try { return await send(ready, onProgress); } catch (err) {
+      if (!err.offline || !left) throw err;
+      await new Promise((r) => { setTimeout(r, 1500); });
+    }
+  }
+}
+
+function send(file, onProgress) {
   return new Promise((resolve, reject) => {
     const fd = new FormData();
     fd.append('image', file, file.name);
@@ -32,7 +43,7 @@ export function uploadMediaFile(file, onProgress = () => {}) {
       if (xhr.status >= 200 && xhr.status < 300 && d.url) resolve(d);
       else reject(new Error(d.message || (xhr.status === 413 ? 'الملف أكبر من المسموح. / The file is too large.' : `Upload failed (${xhr.status})`)));
     };
-    xhr.onerror = () => reject(new Error('مفيش اتصال بالسيرفر. / Could not reach the server.'));
+    xhr.onerror = () => reject(Object.assign(new Error('النت قطع والصورة ما اترفعتش. جرّب تاني. / The connection dropped and the picture was not uploaded. Try again.'), { offline: true }));
     xhr.send(fd);
   });
 }
@@ -40,7 +51,7 @@ export function uploadMediaFile(file, onProgress = () => {}) {
 export function ImagePick({ value, onChange }) {
   const { t, lang } = useI18n();
   const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState(0);
+  const [progress, setProgress] = useState(-1);
   const [error, setError] = useState('');
   const [fresh, setFresh] = useState(false);
   const pick = async (e) => {
@@ -48,7 +59,7 @@ export function ImagePick({ value, onChange }) {
     e.target.value = '';
     if (!file) return;
     setBusy(true);
-    setProgress(0);
+    setProgress(-1);
     setError('');
     try {
       const r = await uploadMediaFile(file, setProgress);
@@ -60,7 +71,7 @@ export function ImagePick({ value, onChange }) {
     <div className="image-pick">
       {value ? <img src={light(value, 800)} alt="" /> : <div className="image-empty">—</div>}
       <div className="row">
-        <label className="btn btn--small btn--ghost">{busy ? `${progress}%` : t('wsChooseImage')}<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden disabled={busy} onChange={pick} /></label>
+        <label className="btn btn--small btn--ghost">{!busy ? t('wsChooseImage') : progress < 0 ? t('wsPreparing') : progress < 100 ? `${progress}%` : t('wsSavingImage')}<input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp" hidden disabled={busy} onChange={pick} /></label>
         {value && <button type="button" className="btn btn--small btn--ghost" onClick={() => { onChange(''); setFresh(false); }}>{t('wsRemoveImage')}</button>}
       </div>
       {fresh && !error && <small className="ok-note">{t('wsSaveToPublish')}</small>}

@@ -1845,3 +1845,24 @@ window.NibrasArticles = (function () {
     }
     return { list, card };
 }());
+
+// The registration form's page names online payment as "coming soon" (30 Dec 2026: the gateway is on).
+// Once the server says so, that box says it is open and leads to the checkout.
+document.addEventListener('DOMContentLoaded', async () => {
+    const box = document.querySelector('.pay-way.is-soon');
+    if (!box) return;
+    let on;
+    try { on = await apiFetch('/api/pay/options'); } catch (e) { return; }
+    if (!on.on) return;
+    const en = document.documentElement.lang === 'en';
+    box.classList.remove('is-soon');
+    if (!on.applePay) box.querySelectorAll('.fa-cc-apple-pay').forEach((i) => i.remove());
+    const pill = box.querySelector('.soon-pill');
+    if (pill) pill.remove();
+    box.querySelector('p').textContent = en ? `By bank card${on.applePay ? ' or Apple Pay' : ''}, on the secure page of Fawaterak` : `بالبطاقة البنكية${on.applePay ? ' أو Apple Pay' : ''}، من خلال صفحة فواتيرك الآمنة`;
+    const go = document.createElement('a');
+    go.className = 'btn-primary';
+    go.href = `/pages/${en ? 'en' : 'ar'}/checkout.html`;
+    go.textContent = en ? 'Pay online' : 'ادفع أونلاين';
+    box.append(go);
+});

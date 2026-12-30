@@ -86,6 +86,9 @@ test('website media at full quality and any size; large customer documents', { s
         // anything that is not an image, a PDF or an MP4 is refused
         assert.equal((await send('/api/admin/media', 'image', Buffer.from('hello world, not an image'), 'x.txt', 'text/plain')).status, 400);
 
+        // an iPhone's HEIC picture is not kept as a video
+        assert.equal((await send('/api/admin/media', 'image', Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypheic'), crypto.randomBytes(500)]), 'IMG_1.HEIC', 'image/heic')).status, 400);
+
         // a customer document past the old 4MB limit
         const big = Buffer.concat([Buffer.from('%PDF-1.4\n'), crypto.randomBytes(9 * 1024 * 1024)]);
         const doc = await send(`/api/v2/customers/${cust._id}/documents`, 'file', big, 'passport.pdf', 'application/pdf');
