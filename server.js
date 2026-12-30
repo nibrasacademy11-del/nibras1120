@@ -286,6 +286,8 @@ app.get(['/', '/index.html'], (req, res) => {
     res.sendFile(path.join(__dirname, 'index.html'));
 });
 app.get('/favicon.ico', (req, res) => res.sendFile(path.join(__dirname, 'assets/img/favicon.png')));
+// The picture an iPhone puts on its home screen; it asks for these two names by itself
+app.get(['/apple-touch-icon.png', '/apple-touch-icon-precomposed.png'], (req, res) => res.sendFile(path.join(__dirname, 'assets/img/apple-touch-icon.png'), { maxAge: '1d' }));
 app.get('/logo.png', (req, res) => {
     res.sendFile(path.join(__dirname, 'assets/img/logo.png'));
 });
