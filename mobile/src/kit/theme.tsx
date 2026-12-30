@@ -52,7 +52,7 @@ export const F = {
 
 export type Mode = 'auto' | 'light' | 'dark';
 type Ctx = { c: Colors; isDark: boolean; mode: Mode; setMode: (m: Mode) => void };
-const ThemeCtx = createContext<Ctx>({ c: light, isDark: false, mode: 'light', setMode: () => {} });
+export const ThemeCtx = createContext<Ctx>({ c: light, isDark: false, mode: 'light', setMode: () => {} });
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const system = useColorScheme();

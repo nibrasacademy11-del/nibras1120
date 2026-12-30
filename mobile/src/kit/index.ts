@@ -5,6 +5,7 @@ export * from './form';
 export * from './photos';
 export * from './screen';
 export * from './sheet';
+export { SheetHost } from './sheet-host';
 export * from './theme';
 export * from './ui';
 export * from './tabbar';

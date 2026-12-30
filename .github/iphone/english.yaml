@@ -1,0 +1,26 @@
+appId: com.nibrasac.app
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+    permissions: { all: allow }
+- extendedWaitUntil:
+    visible: "تخطّي"
+    timeout: 30000
+- tapOn: "تخطّي"
+- tapOn: "English"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 41-start
+- tapOn: "See the programs"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 42-home
+- openLink: "nibras:///programs"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 43-programs
+- openLink: "nibras:///settings"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 44-settings

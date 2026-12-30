@@ -40,10 +40,11 @@ export function OldVersion() {
   const { min, stores } = useAppConfig();
   const [later, setLater] = useState(false);
   const mine = Application.nativeApplicationVersion || '';
-  const url = Platform.OS === 'ios' ? stores.ios : stores.android;
+  // An iPhone gets new versions from the App Store only; the website's page offers the Android file
+  const url = Platform.OS === 'ios' ? stores.ios : stores.android || `${API_URL}/app`;
   return (
-    <Sheet open={!!mine && older(mine, min) && !later} onClose={() => setLater(true)} t={t('نسخة جديدة من التطبيق', 'A new version of the app')} s={t('هذه النسخة قديمة وقد لا تعمل بعض الصفحات فيها.', 'This version is old, and some pages may not work in it.')}>
-      <Btn t={t('نزّل النسخة الجديدة', 'Get the new version')} onPress={() => { Linking.openURL(url || `${API_URL}/app`); }} />
+    <Sheet open={!!url && !!mine && older(mine, min) && !later} onClose={() => setLater(true)} t={t('نسخة جديدة من التطبيق', 'A new version of the app')} s={t('هذه النسخة قديمة وقد لا تعمل بعض الصفحات فيها.', 'This version is old, and some pages may not work in it.')}>
+      <Btn t={t('نزّل النسخة الجديدة', 'Get the new version')} onPress={() => { if (url) Linking.openURL(url); }} />
     </Sheet>
   );
 }

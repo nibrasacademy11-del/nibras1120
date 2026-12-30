@@ -1,0 +1,62 @@
+appId: com.nibrasac.app
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+    permissions: { all: allow }
+- extendedWaitUntil:
+    visible: "تخطّي"
+    timeout: 30000
+- tapOn: "تخطّي"
+- tapOn: "دخول فريق نبراس.*"
+- extendedWaitUntil:
+    visible: "كل واحد يشوف شغله حسب منصبه."
+    timeout: 30000
+- tapOn: "إيميل الشغل"
+- inputText: "owner@demo.nibras"
+- tapOn: "كلمة المرور"
+- inputText: "Demo-Nibras-2026"
+- waitForAnimationToEnd:
+    timeout: 6000
+- pressKey: Enter
+- waitForAnimationToEnd:
+    timeout: 6000
+- extendedWaitUntil:
+    visible: "أهلاً.*"
+    timeout: 30000
+- takeScreenshot: 31-today
+- openLink: "nibras:///team/admin"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 32-admin
+- openLink: "nibras:///team/finance"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 33-finance
+- openLink: "nibras:///team/expense"
+- waitForAnimationToEnd:
+    timeout: 6000
+- tapOn: "المبلغ"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 34-amount-keyboard
+- tapOn: "تم"
+- tapOn: "اتدفع من.*"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 35-list
+- tapOn: "إغلاق"
+- openLink: "nibras:///team/customers"
+- waitForAnimationToEnd:
+    timeout: 6000
+- tapOn: "محمد علي حسن.*"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 36-customer
+- tapOn: "مهمة"
+- waitForAnimationToEnd:
+    timeout: 6000
+- tapOn: "الساعة.*"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 37-pop-up-in-pop-up

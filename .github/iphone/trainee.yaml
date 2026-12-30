@@ -1,0 +1,69 @@
+appId: com.nibrasac.app
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+    permissions: { all: allow }
+- extendedWaitUntil:
+    visible: "تخطّي"
+    timeout: 30000
+- tapOn: "تخطّي"
+- tapOn: "تسجيل الدخول"
+- extendedWaitUntil:
+    visible: "أهلاً بعودتك"
+    timeout: 30000
+- tapOn: "البريد الإلكتروني"
+- inputText: "learner@demo.nibras"
+- tapOn: "كلمة المرور"
+- inputText: "Demo-Nibras-2026"
+- takeScreenshot: 11-login
+- pressKey: Enter
+- waitForAnimationToEnd:
+    timeout: 6000
+- extendedWaitUntil:
+    visible: "تعلّمي"
+    timeout: 30000
+- takeScreenshot: 12-home
+- openLink: "nibras:///learn"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 13-learn
+- openLink: "nibras:///groups"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 14-groups
+- openLink: "nibras:///orders"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 15-receipts
+- tapOn: "إيصال.*"
+- waitForAnimationToEnd:
+    timeout: 12000
+- takeScreenshot: 16-receipt-paper
+- launchApp:
+    stopApp: true
+- waitForAnimationToEnd:
+    timeout: 6000
+- openLink: "nibras:///settings"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 17-settings
+- scrollUntilVisible:
+    element: "حذف الحساب"
+    direction: DOWN
+- tapOn: "حذف الحساب"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 18-delete-account
+- tapOn: "إغلاق"
+- openLink: "nibras:///me"
+- waitForAnimationToEnd:
+    timeout: 6000
+- scrollUntilVisible:
+    element: "تسجيل الخروج"
+    direction: DOWN
+- tapOn: "تسجيل الخروج"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 19-sign-out-question
+- tapOn: "رجوع"

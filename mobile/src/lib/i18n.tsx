@@ -21,7 +21,7 @@ const make = (lang: Lang, setLang: (l: Lang) => void): Ctx => ({
   t: (ar, en) => (lang === 'en' && en ? en : ar),
   pick: (ar, en) => String((lang === 'en' ? en || ar : ar || en) || ''),
 });
-const I18nCtx = createContext<Ctx>(make('ar', () => {}));
+export const I18nCtx = createContext<Ctx>(make('ar', () => {}));
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [lang, set] = useState<Lang>(() => readJson<Lang>('lang', 'ar'));
@@ -42,5 +42,9 @@ export function ArabicOnly({ children }: { children: ReactNode }) {
   const value = useMemo(() => make('ar', outer.setLang), [outer.setLang]);
   return <I18nCtx.Provider value={value}>{children}</I18nCtx.Provider>;
 }
+
+// The side a page is written from. An iPhone is told both, so the very first opening is already
+// right-to-left; Android has it from the app itself and is told only when the page turns to English.
+export const sideOf = (rtl: boolean) => (rtl ? (Platform.OS === 'ios' ? 'rtl' as const : undefined) : 'ltr' as const);
 
 export const useI18n = () => useContext(I18nCtx);

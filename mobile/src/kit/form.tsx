@@ -42,6 +42,7 @@ export function Field({ label, hint, need, value, onChange, ltr: left, secure, l
         <TextInput
           value={value} onChangeText={onChange} onFocus={() => setOn(true)} onBlur={() => setOn(false)}
           secureTextEntry={secure && !eye} keyboardType={keyboard} autoCapitalize={isLtr ? 'none' : 'sentences'} autoCorrect={!isLtr && type === 'text'}
+          inputAccessoryViewButtonLabel={type === 'phone' || type === 'number' || type === 'decimal' ? t('تم', 'Done') : undefined}
           multiline={!!lines} accessibilityLabel={label || p.placeholder} placeholderTextColor={c.ink3} selectionColor={c.gold} cursorColor={c.brt} maxFontSizeMultiplier={1.3}
           style={[
             { flex: 1, minWidth: 0, minHeight: lines ? 26 * lines + 24 : 50, paddingHorizontal: 14, paddingVertical: lines ? 12 : 6, fontFamily: value || on ? F.s : F.m, fontSize: 16, color: c.ink, textAlignVertical: lines ? 'top' : 'center' },
@@ -128,9 +129,10 @@ export function Phone({ label, value, onChange, error, hint, need, style }: { la
 }
 function PhoneBox({ value, onChange, error, label }: { value: string; onChange: (v: string) => void; error: boolean; label?: string }) {
   const { c } = useTheme();
+  const { t } = useI18n();
   const [on, setOn] = useState(false);
   return (
-    <TextInput value={value} onChangeText={onChange} keyboardType="phone-pad" textContentType="telephoneNumber" autoComplete="tel" accessibilityLabel={label} placeholder="55 012 3456" placeholderTextColor={c.ink3} selectionColor={c.gold} maxFontSizeMultiplier={1.3}
+    <TextInput value={value} onChangeText={onChange} keyboardType="phone-pad" inputAccessoryViewButtonLabel={t('تم', 'Done')} textContentType="telephoneNumber" autoComplete="tel" accessibilityLabel={label} placeholder="55 012 3456" placeholderTextColor={c.ink3} selectionColor={c.gold} maxFontSizeMultiplier={1.3}
       onFocus={() => setOn(true)} onBlur={() => setOn(false)}
       style={[{ flex: 1, minWidth: 0, minHeight: 54, borderRadius: 15, borderWidth: 1.5, borderColor: error ? c.bad : on ? c.brt : c.line, backgroundColor: c.card, paddingHorizontal: 14, fontFamily: F.ds, fontSize: 16, color: c.ink, textAlign: 'left', writingDirection: 'ltr' }, WEB ? ({ outlineStyle: 'none' } as object) : { includeFontPadding: false }]} />
   );

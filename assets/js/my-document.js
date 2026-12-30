@@ -10,7 +10,7 @@
     let kit;
     const loadKit = () => (kit = kit || new Promise((resolve, reject) => {
         const s = document.createElement('script');
-        s.src = '/assets/js/doc-nibras.js?v=20261228b';
+        s.src = '/assets/js/doc-nibras.js?v=20261231';
         s.onload = () => resolve(window.NibrasDoc);
         s.onerror = () => { kit = null; s.remove(); reject(new Error('The document design could not be loaded.')); };
         document.head.appendChild(s);

@@ -114,6 +114,8 @@
             holder.className = 'cert-render';
             holder.innerHTML = $('certScaled').innerHTML;
             document.body.appendChild(holder);
+            // Safari draws the pictures only from the second time
+            if (nibras && /^((?!chrome|android).)*safari/i.test(navigator.userAgent)) await window.htmlToImage.toCanvas(holder.firstElementChild, { pixelRatio: 1, backgroundColor: '#ffffff' });
             const canvas = nibras
                 ? await window.htmlToImage.toCanvas(holder.firstElementChild, { pixelRatio: 3, backgroundColor: '#ffffff' })
                 : await window.html2canvas(holder.firstElementChild, { scale: 3, useCORS: true, backgroundColor: '#fffdf8', logging: false });
@@ -123,7 +125,8 @@
             const pdf = new jsPDF({ orientation: portrait ? 'portrait' : 'landscape', unit: 'mm', format: 'a4', compress: true });
             pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, portrait ? 210 : 297, portrait ? 297 : 210);
             pdf.setProperties({ title: `Nibras Academy certificate ${num}`, author: 'Nibras Academy' });
-            pdf.save(`${fileName || `Nibras-certificate-${num}`}.pdf`);
+            const file = `${fileName || `Nibras-certificate-${num}`}.pdf`;
+            if (window.NibrasSavePdf) window.NibrasSavePdf(pdf, file); else pdf.save(file);
         } catch (e) {
             console.error('The certificate PDF could not be made:', String((e && (e.message || e.type)) || e));
             showToast(T.failed, true);

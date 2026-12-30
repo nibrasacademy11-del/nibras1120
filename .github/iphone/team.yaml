@@ -1,0 +1,40 @@
+appId: com.nibrasac.app
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+    permissions: { all: allow }
+- extendedWaitUntil:
+    visible: "تخطّي"
+    timeout: 30000
+- tapOn: "تخطّي"
+- tapOn: "دخول فريق نبراس.*"
+- extendedWaitUntil:
+    visible: "كل واحد يشوف شغله حسب منصبه."
+    timeout: 30000
+- tapOn: "إيميل الشغل"
+- inputText: "ahmed@demo.nibras"
+- tapOn: "كلمة المرور"
+- inputText: "Demo-Nibras-2026"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 21-team-login
+- pressKey: Enter
+- waitForAnimationToEnd:
+    timeout: 6000
+- extendedWaitUntil:
+    visible: "شغل النهارده"
+    timeout: 30000
+- takeScreenshot: 22-today
+- openLink: "nibras:///team/customers"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 23-customers
+- openLink: "nibras:///team/tasks"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 24-tasks
+- openLink: "nibras:///team/me"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 25-me

@@ -14,9 +14,9 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { Asker, ThemeProvider, Toaster, useTheme } from '@/kit';
+import { Asker, SheetHost, ThemeProvider, Toaster, useTheme } from '@/kit';
 import { onAlertTap } from '@/lib/alerts';
-import { I18nProvider, useI18n } from '@/lib/i18n';
+import { I18nProvider, sideOf, useI18n } from '@/lib/i18n';
 import { openLink } from '@/lib/links';
 import { SessionProvider, useSession } from '@/lib/session';
 import { Lock, OldVersion } from '@/screens/lock';
@@ -45,7 +45,7 @@ function Gate({ fonts }: { fonts: boolean }) {
   // the browser build is told its side by name; the phone takes it from the app's own setting
   const side = Platform.OS === 'web' ? { dir: rtl ? 'rtl' : 'ltr' } : {};
   return (
-    <View {...side} style={{ flex: 1, backgroundColor: c.bg, direction: rtl ? undefined : 'ltr' }}>
+    <View {...side} style={{ flex: 1, backgroundColor: c.bg, direction: sideOf(rtl) }}>
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }}>
         <Stack.Screen name="index" options={{ animation: 'none' }} />
         <Stack.Protected guard={!me}>
@@ -60,9 +60,10 @@ function Gate({ fonts }: { fonts: boolean }) {
         <Stack.Protected guard={!must && !staff}><Stack.Screen name="(c)" options={{ animation: 'fade' }} /></Stack.Protected>
         <Stack.Protected guard={!must && staff}><Stack.Screen name="team" options={{ animation: 'fade' }} /></Stack.Protected>
       </Stack>
-      <Toaster />
       <Asker />
       <OldVersion />
+      <SheetHost />
+      <Toaster />
       {locked && me ? <Lock /> : null}
     </View>
   );

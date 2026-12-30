@@ -393,7 +393,10 @@
             return pdf;
         });
     }
-    async function download(s, opts) { (await toPdf(s, opts)).save(`${clean(s.file)}.pdf`); }
+    async function download(s, opts) {
+        const pdf = await toPdf(s, opts), file = `${clean(s.file)}.pdf`;
+        if (root.NibrasSavePdf) root.NibrasSavePdf(pdf, file); else pdf.save(file);
+    }
 
     async function print(s, opts = {}) {
         await offscreen(s, opts, async (sheets, holder) => {

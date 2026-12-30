@@ -1,0 +1,49 @@
+appId: com.nibrasac.app
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+    permissions: { all: allow }
+- extendedWaitUntil:
+    visible: "تخطّي"
+    timeout: 30000
+- takeScreenshot: 01-welcome
+- tapOn: "تخطّي"
+- extendedWaitUntil:
+    visible: "كيف تحب أن تبدأ؟"
+    timeout: 30000
+- takeScreenshot: 02-start
+- tapOn: "تصفّح البرامج"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 03-home
+- scroll
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 04-home-down
+- openLink: "nibras:///programs"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 05-programs
+- tapOn: "تصفية"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 06-filter
+- tapOn: "إغلاق"
+- openLink: "nibras:///register"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 07-register
+- tapOn: "كود الدولة"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 08-country
+- tapOn: "إغلاق"
+- tapOn: "رقم الجوال"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 09-number-keyboard
+- openLink: "nibras:///verify"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 10-verify
